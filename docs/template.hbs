@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en-US">
+    <head>
+        <meta charset="utf8" />
+        <title>{{title}}</title>
+        <meta description="{{{templateOptions.metaDescription}}}">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <link rel="stylesheet" href="./assets/index.css" />
+        {{{redocHead}}}
+        {{#unless disableGoogleFont}}
+            <link
+                href="https://fonts.googleapis.com/css?family=Montserrat:300,400,700|Roboto:300,400,700"
+                rel="stylesheet">
+        {{/unless}}
+    </head>
+    <body>
+    <header>
+        <img src="https://my-cdn.com/logo.png" alt="My Logo"/>
+    </header>
+      {{{redocHTML}}}
+    </body>
+</html>
