@@ -1,0 +1,307 @@
+package color
+
+import (
+	"reflect"
+	"testing"
+)
+
+func TestNewInSRM(t *testing.T) {
+	type args struct {
+		amount float64
+	}
+	tests := []struct {
+		name string
+		args args
+		want Color
+	}{
+		{
+			name: "Should create in SRM",
+			args: args{
+				amount: 1,
+			},
+			want: Color{
+				unit:   SRM,
+				amount: 1,
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := NewInSRM(tt.args.amount); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("NewInSRM() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestNewInEBC(t *testing.T) {
+	type args struct {
+		v float64
+	}
+	tests := []struct {
+		name string
+		args args
+		want Color
+	}{
+		{
+			name: "Should create in EBC",
+			args: args{
+				v: 1,
+			},
+			want: Color{
+				unit:   EBC,
+				amount: 1,
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := NewInEBC(tt.args.v); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("NewInEBC() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestNewInLovibond(t *testing.T) {
+	type args struct {
+		value float64
+	}
+	tests := []struct {
+		name string
+		args args
+		want Color
+	}{
+		{
+			name: "Should create in Lovibond",
+			args: args{
+				value: 1,
+			},
+			want: Color{
+				unit:   Lovibond,
+				amount: 1,
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := NewInLovibond(tt.args.value); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("NewInLovibond() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestColor_String(t *testing.T) {
+	type fields struct {
+		amount float64
+		unit   Unit
+	}
+	tests := []struct {
+		name   string
+		fields fields
+		want   string
+	}{
+		{
+			name: "Should print 10 SRM",
+			fields: fields{
+				amount: 10,
+				unit:   SRM,
+			},
+			want: "10 SRM",
+		},
+		{
+			name: "Should print 8 EBC",
+			fields: fields{
+				amount: 8,
+				unit:   EBC,
+			},
+			want: "8 EBC",
+		},
+		{
+			name: "Should print 9°L",
+			fields: fields{
+				amount: 9,
+				unit:   Lovibond,
+			},
+			want: "9°L",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := Color{
+				unit:   tt.fields.unit,
+				amount: tt.fields.amount,
+			}
+			if got := c.String(); got != tt.want {
+				t.Errorf("String() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestColor_RGBA(t *testing.T) {
+	type fields struct {
+		amount float64
+		unit   Unit
+	}
+	tests := []struct {
+		name   string
+		fields fields
+		wantR  uint32
+		wantG  uint32
+		wantB  uint32
+		wantA  uint32
+	}{
+		{
+			name: "Should convert SRM value to RGBA",
+			fields: fields{
+				amount: 24,
+				unit:   SRM,
+			},
+			wantR: 130,
+			wantG: 30,
+			wantB: 0,
+			wantA: 255,
+		},
+		{
+			name: "Should convert SRM lower than 1 to RGBA",
+			fields: fields{
+				amount: 0,
+				unit:   SRM,
+			},
+			wantR: 255,
+			wantG: 230,
+			wantB: 153,
+			wantA: 255,
+		},
+		{
+			name: "Should convert SRM grater than 40 to RGBA",
+			fields: fields{
+				amount: 41,
+				unit:   SRM,
+			},
+			wantR: 54,
+			wantG: 8,
+			wantB: 10,
+			wantA: 255,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := &Color{
+				amount: tt.fields.amount,
+				unit:   tt.fields.unit,
+			}
+			gotR, gotG, gotB, gotA := c.RGBA()
+			if gotR != tt.wantR {
+				t.Errorf("RGBA() gotR = %v, want %v", gotR, tt.wantR)
+			}
+			if gotG != tt.wantG {
+				t.Errorf("RGBA() gotG = %v, want %v", gotG, tt.wantG)
+			}
+			if gotB != tt.wantB {
+				t.Errorf("RGBA() gotB = %v, want %v", gotB, tt.wantB)
+			}
+			if gotA != tt.wantA {
+				t.Errorf("RGBA() gotA = %v, want %v", gotA, tt.wantA)
+			}
+		})
+	}
+}
+
+func TestColor_InSRM(t *testing.T) {
+	type fields struct {
+		amount float64
+		unit   Unit
+	}
+	tests := []struct {
+		name   string
+		fields fields
+		want   float64
+	}{
+		{
+			name: "Should return float value in SRM properly from SRM",
+			fields: fields{
+				amount: 10,
+				unit:   SRM,
+			},
+			want: 10,
+		},
+		{
+			name: "Should return float value in SRM properly from EBC",
+			fields: fields{
+				amount: 10,
+				unit:   EBC,
+			},
+			want: 5.08,
+		},
+		{
+			name: "Should return float value in SRM properly from Lovibond",
+			fields: fields{
+				amount: 10,
+				unit:   Lovibond,
+			},
+			want: 12.786,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := &Color{
+				amount: tt.fields.amount,
+				unit:   tt.fields.unit,
+			}
+			if got := c.InSRM(); got != tt.want {
+				t.Errorf("InSRM() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestColor_InEBC(t *testing.T) {
+	type fields struct {
+		amount float64
+		unit   Unit
+	}
+	tests := []struct {
+		name   string
+		fields fields
+		want   float64
+	}{
+		{
+			name: "Should return float value in EBC properly from SRM",
+			fields: fields{
+				amount: 10,
+				unit:   SRM,
+			},
+			want: 19.7,
+		},
+		{
+			name: "Should return float value in EBC properly from EBC",
+			fields: fields{
+				amount: 10,
+				unit:   EBC,
+			},
+			want: 10,
+		},
+		{
+			name: "Should return float value in EBC properly from Lovibond",
+			fields: fields{
+				amount: 10,
+				unit:   Lovibond,
+			},
+			want: 25.188419999999997,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := &Color{
+				amount: tt.fields.amount,
+				unit:   tt.fields.unit,
+			}
+			if got := c.InEBC(); got != tt.want {
+				t.Errorf("InEBC() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
