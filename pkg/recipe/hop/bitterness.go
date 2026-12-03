@@ -2,9 +2,6 @@ package hop
 
 import (
 	"math"
-
-	"gobrew/pkg/measure/density"
-	"gobrew/pkg/measure/volume"
 )
 
 // Method is a bitterness estimation formula.
@@ -62,15 +59,14 @@ func (t rangeTable) get(target int) float64 {
 	return t.above
 }
 
-// calculateGravityBoiling returns the gravity the boil would have if all the
-// batch volume were boiled (used when water is added after the boil).
-func calculateGravityBoiling(wortGravity density.Density, wortVolume, batchSize volume.Volume) float64 {
-	return (wortGravity.InSG()-1)*batchSize.InUSGallons()/wortVolume.InUSGallons() + 1
-}
-
-// calculateGravityAdjustment returns the Rager/Daniels gravity adjustment for
-// boil gravity gb. Worts at or below cutoffGravity need no adjustment, so it
-// is never negative.
+// calculateGravityAdjustment returns the Rager/Daniels/Garetz gravity
+// adjustment for boil gravity gb. Worts at or below cutoffGravity need no
+// adjustment, so it is never negative.
+//
+// gb is the gravity of the wort while it boils. The callers use the gravity
+// at the end of the boil, before any water is added, which is exactly what
+// the API receives as the wort gravity; it must not be scaled by the
+// final/boil volume ratio, since it is not a diluted original gravity.
 func calculateGravityAdjustment(gb float64) float64 {
 	return max(0, (gb-cutoffGravity)/0.2)
 }

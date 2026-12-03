@@ -27,13 +27,17 @@ make lint         # run golangci-lint (configured in .golangci.yml)
 
 ## IBU formulas
 
+The formulas give an unrounded value; the API rounds it to the nearest integer.
+
 ### Gravity boiling
 
-$$GB = \frac{(sg-1) \times V_b}{V_f} + 1$$
+$$GB = sg$$
 
-- *sg* = specific gravity at the end of the boil
-- *V<sub>b</sub>* = final batch volume, in US gallons
-- *V<sub>f</sub>* = wort volume at the end of the boil, in US gallons
+- *sg* = specific gravity at the end of the boil, before any water is added
+
+`wort_gravity` already is the gravity of the boiling wort, so it is used as is.
+It must not be scaled by *V<sub>b</sub>* / *V<sub>f</sub>*: that conversion
+only applies to an original gravity measured after the top-up water is added.
 
 ### Gravity adjustment
 
@@ -54,15 +58,18 @@ $$IBU = \frac{uf \times w \times α \times 7462}{V_b \times (1 + GA)}$$
 
 ### Daniels
 
-| Boil time (min) | Utilization factor |
-|-----------------|--------------------|
-| 0 – 9           | 0.05               |
-| 10 – 19         | 0.12               |
-| 20 – 29         | 0.15               |
-| 30 – 44         | 0.19               |
-| 45 – 59         | 0.22               |
-| 60 – 74         | 0.24               |
-| 75 or more      | 0.27               |
+Ray Daniels, *Designing Great Beers*, gives a utilization factor table for each
+hop form:
+
+| Boil time (min) | Whole hops | Pellets |
+|-----------------|------------|---------|
+| 0 – 9           | 0.05       | 0.06    |
+| 10 – 19         | 0.12       | 0.15    |
+| 20 – 29         | 0.15       | 0.19    |
+| 30 – 44         | 0.19       | 0.24    |
+| 45 – 59         | 0.22       | 0.27    |
+| 60 – 74         | 0.24       | 0.30    |
+| 75 or more      | 0.27       | 0.34    |
 
 $$IBU = \frac{uf \times w \times α \times 7489}{V_b \times (1 + GA)}$$
 
@@ -81,3 +88,6 @@ $$IBU = \frac{α \times w \times 1000}{V_b} \times \frac{BF \times BTF}{4.15}$$
 - *α* = hop alpha acids, as a decimal fraction
 - *w* = hop weight, in grams
 - *V<sub>b</sub>* = final batch volume, in liters
+
+Tinseth fitted the formula on whole hops and published no pellet factor, so
+the hop form is ignored.
