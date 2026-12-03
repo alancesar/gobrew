@@ -11,9 +11,9 @@ import (
 )
 
 const (
-	// ebcInSrm and srmInEbc are the linear factors between EBC and SRM.
-	ebcInSrm = 0.508
-	srmInEbc = 1.97
+	// ebcPerSRM is the standard EBC = SRM * 1.97 relation. It is the single
+	// source of truth: SRM = EBC / ebcPerSRM, so the conversions are reciprocal.
+	ebcPerSRM = 1.97
 
 	// Lovibond ↔ SRM uses the Morey approximation:
 	// SRM = 1.3546 × °L − 0.76.
@@ -94,18 +94,24 @@ func (c Color) InLovibond() float64 {
 	return c.In(Lovibond)
 }
 
-// RGBA returns the 8-bit (0–255) red, green, blue and alpha components of the
-// beer shade for this color. The SRM value is rounded and clamped to the 1–40
+// RGBA implements [image/color.Color]. It returns the alpha-premultiplied
+// 16-bit (0–0xffff) components of the beer shade for this color; the color is
+// always fully opaque. See [Color.RGB8] for the 8-bit values.
+func (c Color) RGBA() (r, g, b, a uint32) {
+	r8, g8, b8 := c.RGB8()
+
+	return uint32(r8) * 0x101, uint32(g8) * 0x101, uint32(b8) * 0x101, 0xffff
+}
+
+// RGB8 returns the 8-bit (0–255) red, green and blue components of the beer
+// shade for this color. The SRM value is rounded and clamped to the 1–40
 // range before the lookup, so very pale or very dark colors map to the palest
 // or darkest shade available.
-//
-// Although the signature matches [image/color.Color], the components are
-// 8-bit, not the 16-bit (0–65535) values that interface expects.
-func (c Color) RGBA() (r, g, b, a uint32) {
+func (c Color) RGB8() (r, g, b uint8) {
 	srm := int(math.Round(c.In(SRM)))
 	srm = max(minSRMValue, min(srm, maxSRMValue))
 
-	return srmToRGB[srm].ToRGBA()
+	return srmToRGB[srm].RGB8()
 }
 
 // String formats the color for display, e.g. "10 SRM", "8 EBC" or "9°L".
@@ -122,7 +128,7 @@ func (c Color) String() string {
 func (c Color) toSRM() float64 {
 	switch c.unit {
 	case EBC:
-		return ebcInSrm * c.amount
+		return c.amount / ebcPerSRM
 	case Lovibond:
 		return lovibondToSRM(c.amount)
 	default:
@@ -133,9 +139,9 @@ func (c Color) toSRM() float64 {
 func (c Color) toEBC() float64 {
 	switch c.unit {
 	case SRM:
-		return srmInEbc * c.amount
+		return c.amount * ebcPerSRM
 	case Lovibond:
-		return lovibondToSRM(c.amount) * srmInEbc
+		return lovibondToSRM(c.amount) * ebcPerSRM
 	default:
 		return c.amount
 	}
@@ -146,7 +152,7 @@ func (c Color) toLovibond() float64 {
 	case SRM:
 		return srmToLovibond(c.amount)
 	case EBC:
-		return srmToLovibond(c.amount * ebcInSrm)
+		return srmToLovibond(c.amount / ebcPerSRM)
 	default:
 		return c.amount
 	}

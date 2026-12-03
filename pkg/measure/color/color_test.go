@@ -1,6 +1,7 @@
 package color
 
 import (
+	"math"
 	"reflect"
 	"testing"
 
@@ -161,10 +162,10 @@ func TestColor_RGBA(t *testing.T) {
 				amount: 24,
 				unit:   SRM,
 			},
-			wantR: 130,
-			wantG: 30,
+			wantR: 33410, // 130 * 0x101
+			wantG: 7710,  // 30 * 0x101
 			wantB: 0,
-			wantA: 255,
+			wantA: 0xffff,
 		},
 		{
 			name: "Should convert SRM lower than 1 to RGBA",
@@ -172,10 +173,10 @@ func TestColor_RGBA(t *testing.T) {
 				amount: 0,
 				unit:   SRM,
 			},
-			wantR: 255,
-			wantG: 230,
-			wantB: 153,
-			wantA: 255,
+			wantR: 65535, // 255 * 0x101
+			wantG: 59110, // 230 * 0x101
+			wantB: 39321, // 153 * 0x101
+			wantA: 0xffff,
 		},
 		{
 			name: "Should convert SRM grater than 40 to RGBA",
@@ -183,10 +184,10 @@ func TestColor_RGBA(t *testing.T) {
 				amount: 41,
 				unit:   SRM,
 			},
-			wantR: 54,
-			wantG: 8,
-			wantB: 10,
-			wantA: 255,
+			wantR: 13878, // 54 * 0x101
+			wantG: 2056,  // 8 * 0x101
+			wantB: 2570,  // 10 * 0x101
+			wantA: 0xffff,
 		},
 	}
 	for _, tt := range tests {
@@ -236,7 +237,8 @@ func TestColor_InSRM(t *testing.T) {
 				amount: 10,
 				unit:   EBC,
 			},
-			want: 5.08,
+			// 10 / 1.97 = 5.0761421...
+			want: 5.076142131979695,
 		},
 		{
 			name: "Should return float value in SRM properly from Lovibond",
@@ -253,7 +255,7 @@ func TestColor_InSRM(t *testing.T) {
 				amount: tt.fields.amount,
 				unit:   tt.fields.unit,
 			}
-			if got := c.InSRM(); got != tt.want {
+			if got := c.InSRM(); math.Abs(got-tt.want) > 1e-9 {
 				t.Errorf("InSRM() = %v, want %v", got, tt.want)
 			}
 		})
