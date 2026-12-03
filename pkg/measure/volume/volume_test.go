@@ -163,3 +163,22 @@ func TestUnit_Symbol_NoSurroundingSpaces(t *testing.T) {
 		}
 	}
 }
+
+func TestVolume_InUSGallons(t *testing.T) {
+	tests := []struct {
+		name   string
+		volume Volume
+		want   float64
+	}{
+		{name: "Should return 5 US gal from 5 US gal", volume: NewInUSGallon(5), want: 5},
+		{name: "Should return 1 US gal from 3.78541 l", volume: NewInLiter(3.78541), want: 1},
+		{name: "Should return 1.20095 US gal from 1 imperial gal", volume: NewInGallon(1), want: 1.20095},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.volume.InUSGallons(); !numeric.Compare(got, tt.want, 5) {
+				t.Errorf("InUSGallons() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}

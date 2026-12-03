@@ -54,7 +54,7 @@ func (t minMaxValue) between(target int) bool {
 }
 
 func calculateGravityBoiling(wortGravity density.Density, wortVolume, batchSize volume.Volume) float64 {
-	return (wortGravity.InSG()-1)*batchSize.InGallons()/wortVolume.InGallons() + 1
+	return (wortGravity.InSG()-1)*batchSize.InUSGallons()/wortVolume.InUSGallons() + 1
 }
 
 func calculateGravityAdjustment(gb float64) float64 {

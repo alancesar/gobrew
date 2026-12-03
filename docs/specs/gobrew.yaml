@@ -121,16 +121,18 @@ components:
           example: 20
         unit:
           description: >
-            Volume, in <a href="https://en.wikipedia.org/wiki/Litre">Liter</a> or 
-            <a href="https://en.wikipedia.org/wiki/Imperial_units#Volume">Imperial</a> scale: 
+            Volume, in <a href="https://en.wikipedia.org/wiki/Litre">Liter</a>,
+            <a href="https://en.wikipedia.org/wiki/United_States_customary_units#Fluid_volume">US customary</a> or
+            <a href="https://en.wikipedia.org/wiki/Imperial_units#Volume">Imperial</a> scale:
               * `ml` - millilitre (or milliliter)
-              * `li` - litre (or liter)
-              * `gal` - gallon
-              * `fl. oz` - fluid ounce
-              * `qt` - quart
-              * `pt` - pint
+              * `l` - litre (or liter)
+              * `gal` - US gallon (~3.785 l)
+              * `imp_gal` - imperial gallon (~4.546 l)
+              * `fl_oz` - imperial fluid ounce
+              * `qt` - imperial quart
+              * `pt` - imperial pint
           type: string
-          enum: [ ml, l, gal, fl_oz, qt, pt ]
+          enum: [ ml, l, gal, imp_gal, fl_oz, qt, pt ]
           example: l
 
     Color:
