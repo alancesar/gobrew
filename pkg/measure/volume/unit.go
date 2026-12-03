@@ -12,8 +12,8 @@ const (
 	USQuart
 	USPint
 
-	gallonInLiters    = 4.54609
-	usGallonInLitters = 3.78541
+	gallonInLiters   = 4.54609
+	usGallonInLiters = 3.78541
 
 	milliliterSymbol = "ml"
 	literSymbol      = "l"
@@ -31,7 +31,7 @@ var (
 		USGallon:   "gal",
 		Ounce:      "fl. oz",
 		USOunce:    "fl. oz",
-		Quart:      "qt ",
+		Quart:      "qt",
 		USQuart:    "qt",
 		Pint:       "pt",
 		USPint:     "pt",
@@ -61,11 +61,11 @@ func (u Unit) inLiters() float64 {
 	case Pint:
 		return Gallon.inLiters() / 8
 	case USGallon:
-		return usGallonInLitters
+		return usGallonInLiters
 	case USOunce:
 		return USGallon.inLiters() / 128
 	case USQuart:
-		return USQuart.inLiters() / 4
+		return USGallon.inLiters() / 4
 	case USPint:
 		return USGallon.inLiters() / 8
 	default:
