@@ -98,3 +98,14 @@ $$IBU = \frac{α \times w \times 1000}{V_b} \times \frac{BF \times BTF}{4.15}$$
 
 Tinseth fitted the formula on whole hops and published no pellet factor, so
 the hop form is ignored.
+
+## References
+
+- Ray Daniels, *Designing Great Beers: The Ultimate Guide to Brewing Classic
+  Beer Styles*. Boulder: Brewers Publications, 1996, 2000.
+  ISBN 978-0-937381-50-2. Source of the gravity, color (MCU, chapter 7) and
+  bitterness (chapter 9) formulas in `pkg/recipe`.
+- Beer Judge Certification Program, *2015 Style Guidelines: Beer Style
+  Guidelines*, edited by Gordon Strong and Kristen England. BJCP, Inc., 2015.
+  Available at [bjcp.org](https://www.bjcp.org/). Source of the style
+  catalog in `seed/` (vital statistics, entry instructions and tags).
