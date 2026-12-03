@@ -55,10 +55,14 @@ func (fl List) ExpectedPreBoilGravity(efficiency float64, wortCollected volume.V
 
 // ExpectedColor estimates the beer color for the given batch size using the
 // Morey equation: SRM = 1.4922 × MCU^0.6859.
+//
+// MCU = Σ (malt rating in °L × lb) ÷ US gal in the fermenter, as defined by
+// Daniels ("Designing Great Beers", chapter 7). The malt rating comes from
+// [color.Color.MaltRating]: SRM and °L ratings are the same for malts.
 func (fl List) ExpectedColor(batchSize volume.Volume) color.Color {
 	var mcu float64
 	for _, f := range fl {
-		mcu += f.Quantity.InPounds() * f.Color.InLovibond() / batchSize.InUSGallons()
+		mcu += f.Quantity.InPounds() * f.Color.MaltRating() / batchSize.InUSGallons()
 	}
 
 	return color.NewInSRM(1.4922 * math.Pow(mcu, 0.6859))

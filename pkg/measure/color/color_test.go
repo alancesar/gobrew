@@ -349,3 +349,23 @@ func TestColor_InLovibond_RoundTrip(t *testing.T) {
 		t.Errorf("InLovibond() = %v, want %v", got, viaSRM)
 	}
 }
+
+func TestColor_MaltRating(t *testing.T) {
+	tests := []struct {
+		name  string
+		color Color
+		want  float64
+	}{
+		// Daniels treats SRM and °L as the same scale for malt ratings.
+		{name: "Should keep a rating in °L", color: NewInLovibond(40), want: 40},
+		{name: "Should use a rating in SRM as °L", color: NewInSRM(40), want: 40},
+		{name: "Should convert a rating in EBC with ÷ 1.97", color: NewInEBC(78.8), want: 40},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.color.MaltRating(); !numeric.Compare(got, tt.want, 9) {
+				t.Errorf("MaltRating() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
