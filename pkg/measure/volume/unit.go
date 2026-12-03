@@ -1,47 +1,42 @@
 package volume
 
+// Unit is a volume unit.
+type Unit uint8
+
+// Supported volume units. Unprefixed Gallon, Ounce, Quart and Pint are
+// imperial units; the US-prefixed ones are US customary units.
 const (
 	Milliliter Unit = iota
 	Liter
-	Gallon
-	Ounce
-	Quart
-	Pint
+	Gallon // imperial gallon (~4.546 l)
+	Ounce  // imperial fluid ounce (1/160 imperial gallon)
+	Quart  // imperial quart (1/4 imperial gallon)
+	Pint   // imperial pint (1/8 imperial gallon)
 	USGallon
-	USOunce
-	USQuart
-	USPint
+	USOunce // US fluid ounce (1/128 US gallon)
+	USQuart // US quart (1/4 US gallon)
+	USPint  // US pint (1/8 US gallon)
+)
 
+const (
 	gallonInLiters   = 4.54609
 	usGallonInLiters = 3.78541
-
-	milliliterSymbol = "ml"
-	literSymbol      = "l"
-	gallonSymbol     = "gal"
-	ounceSymbol      = "fl. oz"
-	quartSymbol      = "qt"
-	pintSymbol       = "pt"
 )
 
-var (
-	symbols = map[Unit]string{
-		Milliliter: "ml",
-		Liter:      "l",
-		Gallon:     "gal",
-		USGallon:   "gal",
-		Ounce:      "fl. oz",
-		USOunce:    "fl. oz",
-		Quart:      "qt",
-		USQuart:    "qt",
-		Pint:       "pt",
-		USPint:     "pt",
-	}
-)
+var symbols = map[Unit]string{
+	Milliliter: "ml",
+	Liter:      "l",
+	Gallon:     "gal",
+	USGallon:   "gal",
+	Ounce:      "fl. oz",
+	USOunce:    "fl. oz",
+	Quart:      "qt",
+	USQuart:    "qt",
+	Pint:       "pt",
+	USPint:     "pt",
+}
 
-type (
-	Unit uint8
-)
-
+// Symbol returns the display symbol of u, or "" for an unknown unit.
 func (u Unit) Symbol() string {
 	return symbols[u]
 }
@@ -55,19 +50,19 @@ func (u Unit) inLiters() float64 {
 	case Gallon:
 		return gallonInLiters
 	case Ounce:
-		return Gallon.inLiters() / 160
+		return gallonInLiters / 160
 	case Quart:
-		return Gallon.inLiters() / 4
+		return gallonInLiters / 4
 	case Pint:
-		return Gallon.inLiters() / 8
+		return gallonInLiters / 8
 	case USGallon:
 		return usGallonInLiters
 	case USOunce:
-		return USGallon.inLiters() / 128
+		return usGallonInLiters / 128
 	case USQuart:
-		return USGallon.inLiters() / 4
+		return usGallonInLiters / 4
 	case USPint:
-		return USGallon.inLiters() / 8
+		return usGallonInLiters / 8
 	default:
 		return 0
 	}

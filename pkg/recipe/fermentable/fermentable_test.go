@@ -1,15 +1,16 @@
 package fermentable
 
 import (
+	"reflect"
+	"testing"
+
 	"gobrew/pkg/measure/color"
 	"gobrew/pkg/measure/density"
 	"gobrew/pkg/measure/mass"
 	"gobrew/pkg/measure/volume"
-	"reflect"
-	"testing"
 )
 
-func TestFermentableList_ExpectedGravity(t *testing.T) {
+func TestList_ExpectedGravity(t *testing.T) {
 	type args struct {
 		efficiency  float64
 		attenuation float64
@@ -17,14 +18,14 @@ func TestFermentableList_ExpectedGravity(t *testing.T) {
 	}
 	tests := []struct {
 		name   string
-		fl     FermentableList
+		fl     List
 		args   args
 		wantOG density.Density
 		wantFG density.Density
 	}{
 		{
 			name: "Should calculate expected gravity properly",
-			fl: FermentableList{
+			fl: List{
 				{
 					PPG:      37,
 					Quantity: mass.NewInKilogram(7),
@@ -63,20 +64,20 @@ func TestFermentableList_ExpectedGravity(t *testing.T) {
 	}
 }
 
-func TestFermentableList_ExpectedPreBoilGravity(t *testing.T) {
+func TestList_ExpectedPreBoilGravity(t *testing.T) {
 	type args struct {
 		efficiency    float64
 		wortCollected volume.Volume
 	}
 	tests := []struct {
 		name string
-		fl   FermentableList
+		fl   List
 		args args
 		want density.Density
 	}{
 		{
 			name: "Should calculate expected pre boil gravity properly",
-			fl: FermentableList{
+			fl: List{
 				{
 					PPG:      37,
 					Quantity: mass.NewInKilogram(7),
@@ -109,19 +110,19 @@ func TestFermentableList_ExpectedPreBoilGravity(t *testing.T) {
 	}
 }
 
-func TestFermentableList_ExpectedColor(t *testing.T) {
+func TestList_ExpectedColor(t *testing.T) {
 	type args struct {
 		batchSize volume.Volume
 	}
 	tests := []struct {
 		name string
-		fl   FermentableList
+		fl   List
 		args args
 		want color.Color
 	}{
 		{
 			name: "Should calculate expected color properly",
-			fl: FermentableList{
+			fl: List{
 				{
 					Quantity: mass.NewInKilogram(4),
 					Color:    color.NewInSRM(3),

@@ -1,3 +1,13 @@
-swagger:
-	mkdir -p docs/dist
-	redocly build-docs docs/specs/gobrew.yaml -t docs/template.hbs --output docs/dist/index.html
+.PHONY: build test lint fmt
+
+build:
+	go build ./...
+
+test:
+	go test -race ./...
+
+lint:
+	golangci-lint run ./...
+
+fmt:
+	golangci-lint fmt ./...

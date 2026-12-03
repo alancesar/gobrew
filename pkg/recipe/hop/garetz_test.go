@@ -1,16 +1,17 @@
 package hop
 
 import (
-	"gobrew/pkg/measure/density"
-	mass2 "gobrew/pkg/measure/mass"
-	"gobrew/pkg/measure/volume"
 	"reflect"
 	"testing"
+
+	"gobrew/pkg/measure/density"
+	"gobrew/pkg/measure/mass"
+	"gobrew/pkg/measure/volume"
 )
 
-func TestGaretzCalculator(t *testing.T) {
+func TestExpectedGaretzBitterness(t *testing.T) {
 	type args struct {
-		request calculateBitternessRequest
+		request garetzRequest
 	}
 	tests := []struct {
 		name string
@@ -20,10 +21,10 @@ func TestGaretzCalculator(t *testing.T) {
 		{
 			name: "Should calculate bitterness using Garetz's formula",
 			args: args{
-				request: calculateBitternessRequest{
+				request: garetzRequest{
 					Hops: []Hop{
 						{
-							Quantity:   mass2.New(1.5, mass2.Ounce),
+							Quantity:   mass.New(1.5, mass.Ounce),
 							Form:       WholeHopForm,
 							AlphaAcids: 0.064,
 							Application: Application{
@@ -32,7 +33,7 @@ func TestGaretzCalculator(t *testing.T) {
 							},
 						},
 						{
-							Quantity:   mass2.New(1, mass2.Ounce),
+							Quantity:   mass.New(1, mass.Ounce),
 							Form:       WholeHopForm,
 							AlphaAcids: 0.05,
 							Application: Application{
@@ -51,7 +52,7 @@ func TestGaretzCalculator(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := GaretzBitternessCalculator(tt.args.request)
+			got := expectedGaretzBitterness(tt.args.request)
 			if !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("CalculateGaretz() = %v, want %v", got, tt.want)
 			}

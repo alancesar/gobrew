@@ -1,9 +1,10 @@
 package alcohol
 
 import (
-	"gobrew/pkg/measure/density"
 	"reflect"
 	"testing"
+
+	"gobrew/pkg/measure/density"
 )
 
 func Test_CalculateStrength(t *testing.T) {
