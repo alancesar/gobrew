@@ -1,6 +1,7 @@
 package color
 
 import (
+	"gobrew/pkg/numeric"
 	"reflect"
 	"testing"
 )
@@ -303,5 +304,45 @@ func TestColor_InEBC(t *testing.T) {
 				t.Errorf("InEBC() = %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestColor_InLovibond(t *testing.T) {
+	tests := []struct {
+		name  string
+		color Color
+		want  float64
+	}{
+		{
+			name:  "Should return float value in Lovibond properly from SRM",
+			color: NewInSRM(10),
+			want:  7.94,
+		},
+		{
+			name:  "Should return float value in Lovibond properly from EBC",
+			color: NewInEBC(20),
+			want:  8.06,
+		},
+		{
+			name:  "Should return float value in Lovibond properly from Lovibond",
+			color: NewInLovibond(10),
+			want:  10,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.color.InLovibond(); !numeric.Compare(got, tt.want, 2) {
+				t.Errorf("InLovibond() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestColor_InLovibond_RoundTrip(t *testing.T) {
+	// EBC -> Lovibond must match EBC -> SRM -> Lovibond
+	ebc := NewInEBC(30)
+	viaSRM := NewInSRM(ebc.InSRM()).InLovibond()
+	if got := ebc.InLovibond(); !numeric.Compare(got, viaSRM, 6) {
+		t.Errorf("InLovibond() = %v, want %v", got, viaSRM)
 	}
 }
