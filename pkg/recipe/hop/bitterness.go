@@ -3,7 +3,6 @@ package hop
 import (
 	"math"
 
-	"gobrew/pkg/measure/density"
 	"gobrew/pkg/measure/volume"
 )
 
@@ -62,17 +61,33 @@ func (t rangeTable) get(target int) float64 {
 	return t.above
 }
 
-// calculateGravityBoiling returns the gravity the boil would have if all the
-// batch volume were boiled (used when water is added after the boil).
-func calculateGravityBoiling(wortGravity density.Density, wortVolume, batchSize volume.Volume) float64 {
-	return (wortGravity.InSG()-1)*batchSize.InUSGallons()/wortVolume.InUSGallons() + 1
-}
-
-// calculateGravityAdjustment returns the Rager/Daniels gravity adjustment for
-// boil gravity gb. Worts at or below cutoffGravity need no adjustment, so it
-// is never negative.
+// calculateGravityAdjustment returns the Rager/Daniels/Garetz gravity
+// adjustment for boil gravity gb. Worts at or below cutoffGravity need no
+// adjustment, so it is never negative.
+//
+// gb is the gravity of the wort in the boil kettle. Daniels ("Designing Great
+// Beers", chapter 9, the C_gravity correction of equation IBU #1) defines it
+// as the specific gravity of the wort in the kettle and states that the
+// correction is never below 1. For a full boil it is the original gravity;
+// for a concentrated boil topped up in the fermenter it is the higher kettle
+// gravity. The callers pass the gravity at the end of the boil, before any
+// water is added, which already is that kettle gravity, so it must not be
+// scaled by the final/boil volume ratio.
 func calculateGravityAdjustment(gb float64) float64 {
 	return max(0, (gb-cutoffGravity)/0.2)
+}
+
+// finalVolume returns the volume V used by the IBU formulas. Daniels
+// ("Designing Great Beers", chapter 9, equation IBU #1) defines it as the
+// larger of the final kettle volume and the volume in the fermenter: water
+// added after the boil dilutes the iso-alpha acids, but wort lost after the
+// boil (trub, hops, kettle dead space) does not concentrate them.
+func finalVolume(wortVolume, batchSize volume.Volume) volume.Volume {
+	if wortVolume.InLiters() > batchSize.InLiters() {
+		return wortVolume
+	}
+
+	return batchSize
 }
 
 // calculateBignessFactor returns Tinseth's bigness factor, which accounts for

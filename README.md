@@ -27,13 +27,22 @@ make lint         # run golangci-lint (configured in .golangci.yml)
 
 ## IBU formulas
 
+The formulas give an unrounded value; round it when presenting it. The formulas
+follow Ray Daniels, *Designing Great Beers* (chapter 9), wherever the book
+covers them.
+
 ### Gravity boiling
 
-$$GB = \frac{(sg-1) \times V_b}{V_f} + 1$$
+$$GB = sg$$
 
-- *sg* = specific gravity at the end of the boil
-- *V<sub>b</sub>* = final batch volume, in US gallons
-- *V<sub>f</sub>* = wort volume at the end of the boil, in US gallons
+- *sg* = specific gravity at the end of the boil, before any water is added
+
+Daniels defines the boil gravity as the gravity of the wort in the kettle. For
+a full boil it equals the original gravity; for a concentrated boil topped up
+in the fermenter it is higher (the book's example: OG 1.040 boiled as 3 gal and
+diluted to 5 gal gives 1.066 in the kettle). The end-of-boil gravity already is
+that kettle gravity, so it is used as is and must not be scaled by a volume
+ratio. The pre-boil volume plays no part.
 
 ### Gravity adjustment
 
@@ -50,19 +59,24 @@ $$IBU = \frac{uf \times w \times α \times 7462}{V_b \times (1 + GA)}$$
 - *t* = boil time, in minutes
 - *w* = hop weight, in ounces
 - *α* = hop alpha acids, as a decimal fraction
-- *V<sub>b</sub>* = final batch volume, in US gallons
+- *V<sub>b</sub>* = final volume, in US gallons: the larger of the end-of-boil
+  volume and the volume in the fermenter (Daniels). Water added after the boil
+  dilutes the bitterness; wort lost after the boil does not concentrate it.
 
 ### Daniels
 
-| Boil time (min) | Utilization factor |
-|-----------------|--------------------|
-| 0 – 9           | 0.05               |
-| 10 – 19         | 0.12               |
-| 20 – 29         | 0.15               |
-| 30 – 44         | 0.19               |
-| 45 – 59         | 0.22               |
-| 60 – 74         | 0.24               |
-| 75 or more      | 0.27               |
+Ray Daniels, *Designing Great Beers*, table 9.3, gives a utilization factor for
+each hop form:
+
+| Boil time (min) | Whole hops | Pellets |
+|-----------------|------------|---------|
+| 0 – 9           | 0.05       | 0.06    |
+| 10 – 19         | 0.12       | 0.15    |
+| 20 – 29         | 0.15       | 0.19    |
+| 30 – 44         | 0.19       | 0.24    |
+| 45 – 59         | 0.22       | 0.27    |
+| 60 – 74         | 0.24       | 0.30    |
+| 75 or more      | 0.27       | 0.34    |
 
 $$IBU = \frac{uf \times w \times α \times 7489}{V_b \times (1 + GA)}$$
 
@@ -80,4 +94,7 @@ $$IBU = \frac{α \times w \times 1000}{V_b} \times \frac{BF \times BTF}{4.15}$$
 - *t* = boil time, in minutes
 - *α* = hop alpha acids, as a decimal fraction
 - *w* = hop weight, in grams
-- *V<sub>b</sub>* = final batch volume, in liters
+- *V<sub>b</sub>* = final volume, in liters (same rule as Rager)
+
+Tinseth fitted the formula on whole hops and published no pellet factor, so
+the hop form is ignored.

@@ -1,6 +1,7 @@
 package color
 
 import (
+	"math"
 	"reflect"
 	"testing"
 
@@ -161,10 +162,10 @@ func TestColor_RGBA(t *testing.T) {
 				amount: 24,
 				unit:   SRM,
 			},
-			wantR: 130,
-			wantG: 30,
+			wantR: 33410, // 130 * 0x101
+			wantG: 7710,  // 30 * 0x101
 			wantB: 0,
-			wantA: 255,
+			wantA: 0xffff,
 		},
 		{
 			name: "Should convert SRM lower than 1 to RGBA",
@@ -172,10 +173,10 @@ func TestColor_RGBA(t *testing.T) {
 				amount: 0,
 				unit:   SRM,
 			},
-			wantR: 255,
-			wantG: 230,
-			wantB: 153,
-			wantA: 255,
+			wantR: 65535, // 255 * 0x101
+			wantG: 59110, // 230 * 0x101
+			wantB: 39321, // 153 * 0x101
+			wantA: 0xffff,
 		},
 		{
 			name: "Should convert SRM grater than 40 to RGBA",
@@ -183,10 +184,10 @@ func TestColor_RGBA(t *testing.T) {
 				amount: 41,
 				unit:   SRM,
 			},
-			wantR: 54,
-			wantG: 8,
-			wantB: 10,
-			wantA: 255,
+			wantR: 13878, // 54 * 0x101
+			wantG: 2056,  // 8 * 0x101
+			wantB: 2570,  // 10 * 0x101
+			wantA: 0xffff,
 		},
 	}
 	for _, tt := range tests {
@@ -236,7 +237,8 @@ func TestColor_InSRM(t *testing.T) {
 				amount: 10,
 				unit:   EBC,
 			},
-			want: 5.08,
+			// 10 / 1.97 = 5.0761421...
+			want: 5.076142131979695,
 		},
 		{
 			name: "Should return float value in SRM properly from Lovibond",
@@ -253,7 +255,7 @@ func TestColor_InSRM(t *testing.T) {
 				amount: tt.fields.amount,
 				unit:   tt.fields.unit,
 			}
-			if got := c.InSRM(); got != tt.want {
+			if got := c.InSRM(); math.Abs(got-tt.want) > 1e-9 {
 				t.Errorf("InSRM() = %v, want %v", got, tt.want)
 			}
 		})
@@ -345,5 +347,25 @@ func TestColor_InLovibond_RoundTrip(t *testing.T) {
 	viaSRM := NewInSRM(ebc.InSRM()).InLovibond()
 	if got := ebc.InLovibond(); !numeric.Compare(got, viaSRM, 6) {
 		t.Errorf("InLovibond() = %v, want %v", got, viaSRM)
+	}
+}
+
+func TestColor_MaltRating(t *testing.T) {
+	tests := []struct {
+		name  string
+		color Color
+		want  float64
+	}{
+		// Daniels treats SRM and °L as the same scale for malt ratings.
+		{name: "Should keep a rating in °L", color: NewInLovibond(40), want: 40},
+		{name: "Should use a rating in SRM as °L", color: NewInSRM(40), want: 40},
+		{name: "Should convert a rating in EBC with ÷ 1.97", color: NewInEBC(78.8), want: 40},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.color.MaltRating(); !numeric.Compare(got, tt.want, 9) {
+				t.Errorf("MaltRating() = %v, want %v", got, tt.want)
+			}
+		})
 	}
 }

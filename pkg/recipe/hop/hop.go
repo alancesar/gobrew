@@ -64,25 +64,30 @@ func (h Hops) Filter(applicationType ApplicationType) Hops {
 	return output
 }
 
-// ExpectedBitterness estimates the bitterness of the boil additions, in IBU
-// rounded to the nearest integer, using method. It returns 0 for an unknown
-// method.
+// ExpectedBitterness estimates the bitterness of the boil additions, in IBU,
+// using method. The result is not rounded; round it when presenting it. It
+// returns 0 for an unknown method.
 //
-// wortGravity and wortVolume describe the wort at the end of the boil.
-// batchSize is the final batch volume, which is larger than wortVolume when
-// water is added after the boil; pass wortVolume when no water is added.
+// wortGravity is the gravity at the end of the boil, before any water is
+// added; it is used as is as the boil gravity by the gravity adjustment (it
+// is not a diluted original gravity). wortVolume is the volume at the end of
+// the boil and batchSize the volume in the fermenter, after any water is
+// added. The formulas use the larger of the two as the final volume, as
+// Daniels prescribes (see [finalVolume]).
 func (h Hops) ExpectedBitterness(
 	wortGravity density.Density,
 	wortVolume, batchSize volume.Volume,
 	method Method,
 ) float64 {
+	v := finalVolume(wortVolume, batchSize)
+
 	switch method {
 	case DanielsMethod:
-		return h.expectedDanielsBitterness(wortGravity, wortVolume, batchSize)
+		return h.expectedDanielsBitterness(wortGravity, v)
 	case RagerMethod:
-		return h.expectedRagerBitterness(wortGravity, wortVolume, batchSize)
+		return h.expectedRagerBitterness(wortGravity, v)
 	case TinsethMethod:
-		return h.expectedTinsethBitterness(wortGravity, batchSize)
+		return h.expectedTinsethBitterness(wortGravity, v)
 	default:
 		return 0
 	}
