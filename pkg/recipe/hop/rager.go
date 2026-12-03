@@ -15,7 +15,7 @@ func (h Hops) expectedRagerBitterness(wortGravity density.Density, wortVolume, b
 	for _, hop := range h.Filter(BoilApplication) {
 		w := hop.Quantity.InOunces()
 		a := hop.AlphaAcids
-		bv := batchSize.InGallons()
+		bv := batchSize.InUSGallons()
 		t := float64(hop.Application.Duration)
 		u := (18.11 + (13.86 * math.Tanh((t-31.32)/18.27))) / 100
 

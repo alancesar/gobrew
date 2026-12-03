@@ -44,10 +44,10 @@ func (fl FermentableList) ExpectedGravity(efficiency, attenuation float64, batch
 //
 //	points := (r.Fermentable.PPGMashingPoints() * r.Efficiency) + r.Fermentable.PPGNotMashingPoints()
 //
-//	og := density.NewInSG(((points / r.BatchSize.InGallons()) * 0.001) + 1)
+//	og := density.NewInSG(((points / r.BatchSize.InUSGallons()) * 0.001) + 1)
 //	fg := density.NewInSG(((og.InSG() - 1) * (1 - r.Attenuation)) + 1)
 //	return Gravity{
-//		PreBoil: density.NewInSG(((points / r.WortCollected.InGallons()) * 0.001) + 1),
+//		PreBoil: density.NewInSG(((points / r.WortCollected.InUSGallons()) * 0.001) + 1),
 //		OG:      og,
 //		FG:      fg,
 //	}
@@ -73,14 +73,14 @@ func (fl FermentableList) ExpectedPreBoilGravity(efficiency float64, wortCollect
 func (fl FermentableList) ExpectedColor(batchSize volume.Volume) color.Color {
 	mcu := 0.0
 	for _, fermentable := range fl {
-		mcu += fermentable.Quantity.InPounds() * fermentable.Color.InLovibond() / batchSize.InGallons()
+		mcu += fermentable.Quantity.InPounds() * fermentable.Color.InLovibond() / batchSize.InUSGallons()
 	}
 	srm := 1.4922 * math.Pow(mcu, 0.6859)
 	return color.NewInSRM(srm)
 }
 
 func calculateGravity(points float64, v volume.Volume) density.Density {
-	return density.NewInSG(((points / v.InGallons()) * 0.001) + 1)
+	return density.NewInSG(((points / v.InUSGallons()) * 0.001) + 1)
 }
 
 //func (fl FermentableList) PPGMashingPoints() (mashingPoints float64) {

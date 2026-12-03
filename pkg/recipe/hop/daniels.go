@@ -64,7 +64,7 @@ func (h Hops) expectedDanielsBitterness(wortGravity density.Density, wortVolume,
 		u := danielsUtilizationFactorTable.get(t)
 		w := input.Quantity.InOunces()
 		a := input.AlphaAcids
-		bv := batchSize.InGallons()
+		bv := batchSize.InUSGallons()
 
 		ibu += (u * w * a * 7489) / (bv * (1 + ga))
 	}

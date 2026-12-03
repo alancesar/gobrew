@@ -35,7 +35,7 @@ func TestHops_ExpectedBitterness(t *testing.T) {
 			args: args{
 				method: TinsethMethod,
 			},
-			want: 28,
+			want: 34,
 		},
 	}
 	for _, tt := range tests {
@@ -53,8 +53,8 @@ func TestHops_ExpectedBitterness(t *testing.T) {
 			}
 
 			wortGravity := density.NewInSG(1.040)
-			wortVolume := volume.NewInGallon(3)
-			batchSize := volume.NewInGallon(5)
+			wortVolume := volume.NewInUSGallon(3)
+			batchSize := volume.NewInUSGallon(5)
 
 			if got := h.ExpectedBitterness(wortGravity, wortVolume, batchSize, tt.args.method); got != tt.want {
 				t.Errorf("ExpectedBitterness() = %v, want %v", got, tt.want)

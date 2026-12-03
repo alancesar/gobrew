@@ -46,8 +46,8 @@ func TestFermentableList_ExpectedGravity(t *testing.T) {
 				attenuation: 0.72,
 				batchSize:   volume.NewInLiter(40),
 			},
-			wantOG: density.NewInSG(1.0958581931421851),
-			wantFG: density.NewInSG(1.0268402940798118),
+			wantOG: density.NewInSG(1.0798186051975123),
+			wantFG: density.NewInSG(1.0223492094553035),
 		},
 	}
 	for _, tt := range tests {
@@ -97,7 +97,7 @@ func TestFermentableList_ExpectedPreBoilGravity(t *testing.T) {
 				efficiency:    0.75,
 				wortCollected: volume.NewInLiter(64),
 			},
-			want: density.NewInSG(1.0599113707138657),
+			want: density.NewInSG(1.0498866282484451),
 		},
 	}
 	for _, tt := range tests {
@@ -138,7 +138,7 @@ func TestFermentableList_ExpectedColor(t *testing.T) {
 			args: args{
 				batchSize: volume.NewInLiter(40),
 			},
-			want: color.NewInSRM(6.824375129184325),
+			want: color.NewInSRM(6.018892996962753),
 		},
 	}
 	for _, tt := range tests {

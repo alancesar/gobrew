@@ -17,7 +17,7 @@ type (
 )
 
 func GaretzBitternessCalculator(request calculateBitternessRequest) float64 {
-	caFactor := request.BatchSize.InGallons() * calculateCombinedAdjustment(request)
+	caFactor := request.BatchSize.InUSGallons() * calculateCombinedAdjustment(request)
 
 	var ibu float64
 	for _, input := range request.Hops.Filter(BoilApplication) {
@@ -29,7 +29,7 @@ func GaretzBitternessCalculator(request calculateBitternessRequest) float64 {
 }
 
 func calculateCombinedAdjustment(request calculateBitternessRequest) float64 {
-	cf := request.BatchSize.InGallons() / request.WortCollected.InGallons()
+	cf := request.BatchSize.InUSGallons() / request.WortCollected.InUSGallons()
 	bg := (cf * (request.WortGravity.InSG() - 1)) + 1
 	gf := (bg-cutoffGravity)/0.2 + 1
 	// TODO 25 = expected IBU
