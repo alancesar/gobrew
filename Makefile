@@ -1,10 +1,7 @@
-.PHONY: build run test lint fmt swagger
+.PHONY: build test lint fmt
 
 build:
-	go build -o bin/gobrew .
-
-run:
-	go run .
+	go build ./...
 
 test:
 	go test -race ./...
@@ -14,7 +11,3 @@ lint:
 
 fmt:
 	golangci-lint fmt ./...
-
-swagger:
-	mkdir -p docs/dist
-	redocly build-docs docs/specs/gobrew.yaml -t docs/template.hbs --output docs/dist/index.html

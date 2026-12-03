@@ -2,9 +2,9 @@
 
 [![Go Version](https://img.shields.io/github/go-mod/go-version/alancesar/gobrew)](https://go.dev/)
 
-A homebrewing calculator written in Go: unit conversions for brewing
-measurements and an HTTP API that estimates recipe values such as bitterness
-(IBU).
+A homebrewing calculator library written in Go: immutable measurement types
+with unit conversions, and brewing formulas such as bitterness (IBU), gravity,
+color and alcohol.
 
 ## Getting started
 
@@ -12,82 +12,18 @@ Requirements: Go 1.26+ and, for linting,
 [golangci-lint](https://golangci-lint.run/) v2.
 
 ```sh
-make run          # serve the API on :8080
+make build        # compile every package
 make test         # run the tests with the race detector
 make lint         # run golangci-lint (configured in .golangci.yml)
-make build        # build bin/gobrew
 ```
-
-### Configuration
-
-| Environment variable | Default | Description                    |
-|----------------------|---------|--------------------------------|
-| `PORT`               | `8080`  | Port the HTTP server binds to. |
-
-The server logs JSON to stdout and shuts down gracefully on `SIGINT`/`SIGTERM`.
-
-## API
-
-The OpenAPI spec lives in [`docs/specs/gobrew.yaml`](docs/specs/gobrew.yaml)
-(`make swagger` renders it with Redocly).
-
-### `POST /recipe/calculate/bitterness`
-
-Estimates the bitterness of the boil hop additions. Dry hopping additions are
-accepted but do not add bitterness.
-
-```sh
-curl -s localhost:8080/recipe/calculate/bitterness -d '{
-  "method": "tinseth",
-  "wort_gravity": {"unit": "sg", "amount": 1.050},
-  "wort_volume":  {"unit": "l",  "amount": 20},
-  "batch_size":   {"unit": "l",  "amount": 23},
-  "hops": [{
-    "quantity": {"unit": "g", "amount": 30},
-    "alpha_acids": 0.12,
-    "form": "pellet",
-    "application": {"type": "boil", "duration": 60}
-  }]
-}'
-```
-
-```json
-{"method":"tinseth","ibu":36}
-```
-
-| Field          | Description                                                                         |
-|----------------|-------------------------------------------------------------------------------------|
-| `method`       | `tinseth`, `rager` or `daniels`.                                                    |
-| `wort_gravity` | Gravity at the end of the boil.                                                     |
-| `wort_volume`  | Volume at the end of the boil.                                                      |
-| `batch_size`   | Optional. Final volume, when water is added after the boil. Defaults to `wort_volume`. |
-| `hops[]`       | At least one addition. `alpha_acids` is a decimal fraction (`0.12` = 12%).          |
-
-Invalid requests get a `400` listing every failed rule:
-
-```json
-{"error":"invalid request","details":["hops[0].form: oneof=pellet whole"]}
-```
-
-### Units
-
-| Measure | Units                                                                                         |
-|---------|-----------------------------------------------------------------------------------------------|
-| Gravity | `sg` (specific gravity), `bx` (Brix)                                                          |
-| Volume  | `ml`, `l`, US `gal`, `qt`, `pt`, `fl_oz`, imperial `imp_gal`, `imp_qt`, `imp_pt`, `imp_fl_oz` |
-| Mass    | `mg`, `g`, `kg`, `lb`, `oz`                                                                   |
-| Color   | `srm`, `ebc`, `l` (degrees Lovibond)                                                          |
 
 ## Project layout
 
-| Path                    | Contents                                                          |
-|-------------------------|-------------------------------------------------------------------|
-| `main.go`               | HTTP server bootstrap.                                            |
-| `pkg/handler`           | HTTP routes and handlers.                                         |
-| `pkg/presenter`         | JSON request/response models, validation, conversion to domain.   |
-| `pkg/measure/...`       | Immutable measurement types (color, density, mass, pressure, temperature, volume) and unit conversions. |
-| `pkg/recipe/...`        | Brewing formulas: alcohol, fermentables (gravity, color), hops (IBU). |
-| `pkg/numeric`           | Float formatting, rounding and comparison helpers.                |
+| Path              | Contents                                                                                                |
+|-------------------|---------------------------------------------------------------------------------------------------------|
+| `pkg/measure/...` | Immutable measurement types (color, density, mass, pressure, temperature, volume) and unit conversions. |
+| `pkg/recipe/...`  | Brewing formulas: alcohol, fermentables (gravity, color), hops (IBU).                                   |
+| `pkg/numeric`     | Float formatting, rounding and comparison helpers.                                                      |
 
 ## IBU formulas
 
