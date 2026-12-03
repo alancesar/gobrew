@@ -93,7 +93,12 @@ func (c Color) RGBA() (r, g, b, a uint32) {
 
 func (c Color) String() string {
 	formatted := numeric.FormatWithPrecision(c.amount, 0)
-	return fmt.Sprintf("%s%s", formatted, c.unit.Symbol())
+	if c.unit == Lovibond {
+		// degree-style symbol (°L) is written attached to the value
+		return fmt.Sprintf("%s%s", formatted, c.unit.Symbol())
+	}
+
+	return fmt.Sprintf("%s %s", formatted, c.unit.Symbol())
 }
 
 func (c Color) toSRM() float64 {
@@ -123,7 +128,7 @@ func (c Color) toLovibond() float64 {
 	case SRM:
 		return srmToLovibond(c.amount)
 	case EBC:
-		return srmToLovibond(c.amount * srmInEbc)
+		return srmToLovibond(c.amount * ebcInSrm)
 	default:
 		return c.amount
 	}

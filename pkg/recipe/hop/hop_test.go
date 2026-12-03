@@ -35,7 +35,7 @@ func TestHops_ExpectedBitterness(t *testing.T) {
 			args: args{
 				method: TinsethMethod,
 			},
-			want: 47,
+			want: 28,
 		},
 	}
 	for _, tt := range tests {

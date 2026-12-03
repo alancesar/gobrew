@@ -52,7 +52,7 @@ func (h Hops) ExpectedBitterness(wortGravity density.Density, wortVolume, batchS
 	case RagerMethod:
 		return h.expectedRagerBitterness(wortGravity, wortVolume, batchSize)
 	case TinsethMethod:
-		return h.expectedTinsethBitterness(wortGravity, wortVolume)
+		return h.expectedTinsethBitterness(wortGravity, batchSize)
 	default:
 		return 0
 	}
