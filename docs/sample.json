@@ -24,7 +24,7 @@
         "unit": "g"
       },
       "alpha_acids": 0.15,
-      "format": "pellet",
+      "form": "pellet",
       "application": {
         "type": "boil",
         "duration": 45
@@ -36,7 +36,7 @@
         "unit": "g"
       },
       "alpha_acids": 0.5,
-      "format": "whole",
+      "form": "whole",
       "application": {
         "type": "boil",
         "duration": 15
@@ -48,7 +48,7 @@
         "unit": "g"
       },
       "alpha_acids": 0.2,
-      "format": "pellet",
+      "form": "pellet",
       "application": {
         "type": "dry_hopping",
         "duration": 4

@@ -1,9 +1,10 @@
 package pressure
 
 import (
-	"gobrew/pkg/numeric"
 	"reflect"
 	"testing"
+
+	"gobrew/pkg/numeric"
 )
 
 func TestPressure_InPSI(t *testing.T) {

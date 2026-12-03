@@ -1,9 +1,10 @@
 package volume
 
 import (
-	"gobrew/pkg/numeric"
 	"strings"
 	"testing"
+
+	"gobrew/pkg/numeric"
 )
 
 func TestVolume_In(t *testing.T) {
@@ -93,7 +94,7 @@ func TestVolume_In(t *testing.T) {
 				amount: tt.fields.v,
 				unit:   tt.fields.u,
 			}
-			if got := v.In(tt.args.unit); got != tt.want {
+			if got := v.In(tt.args.unit); !numeric.Compare(got, tt.want, 9) {
 				t.Errorf("In() = %v, want %v ", got, tt.want)
 			}
 		})

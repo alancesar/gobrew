@@ -1,11 +1,13 @@
 package presenter
 
 import (
-	"github.com/go-playground/validator/v10"
-	"gobrew/pkg/measure/volume"
-	"gobrew/pkg/numeric"
 	"reflect"
 	"testing"
+
+	"github.com/go-playground/validator/v10"
+
+	"gobrew/pkg/measure/volume"
+	"gobrew/pkg/numeric"
 )
 
 func TestVolume_ToDomain(t *testing.T) {

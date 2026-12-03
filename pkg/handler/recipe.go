@@ -1,62 +1,53 @@
 package handler
 
 import (
-	"encoding/json"
-	"errors"
-	"fmt"
+	"net/http"
+
 	"github.com/go-playground/validator/v10"
-	"gobrew/pkg/measure/volume"
+
 	"gobrew/pkg/presenter"
 	"gobrew/pkg/recipe/hop"
-	"net/http"
 )
 
-type (
-	Calculate struct{}
-)
-
-func NewCalculate() *Calculate {
-	return &Calculate{}
+// Recipe serves the recipe calculation endpoints. It is safe for concurrent
+// use.
+type Recipe struct {
+	validate *validator.Validate
 }
 
-func (c Calculate) Bitterness(w http.ResponseWriter, r *http.Request) {
+// NewRecipe returns a ready-to-use Recipe handler.
+func NewRecipe() *Recipe {
+	return &Recipe{validate: newValidator()}
+}
+
+// Bitterness handles POST /recipe/calculate/bitterness: it estimates the
+// bitterness (IBU) of the boil hop additions in the request body.
+//
+// It responds 200 with a [presenter.CalculateBitternessResponse], or 400 with
+// the list of failed validation rules.
+func (h *Recipe) Bitterness(w http.ResponseWriter, r *http.Request) {
 	var payload presenter.CalculateBitternessRequest
-	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
-		w.WriteHeader(http.StatusBadRequest)
+	if !decodeAndValidate(w, r, h.validate, &payload) {
 		return
 	}
 
-	v := validator.New()
-	err := v.Struct(payload)
-	var validationErrors validator.ValidationErrors
-	if errors.As(err, &validationErrors) {
-		for _, validationError := range validationErrors {
-			fmt.Println(validationError.Error())
-		}
-		w.WriteHeader(http.StatusBadRequest)
-		return
+	hops := make(hop.Hops, len(payload.Hops))
+	for i, ph := range payload.Hops {
+		hops[i] = ph.ToDomain()
 	}
 
-	hops := make(hop.Hops, len(payload.Hops), len(payload.Hops))
-	for i, h := range payload.Hops {
-		hops[i] = h.ToDomain()
-	}
-
-	// sg after the boiling
-	wortGravity := payload.WortGravity.ToDomain()
-	// volume after the boiling
 	wortVolume := payload.WortVolume.ToDomain()
-	// final volume; if some water is added after the boiling, this amount should increase. if empty, use the wort volume
-	var batchSize volume.Volume
+
+	batchSize := wortVolume
 	if payload.BatchSize != nil {
 		batchSize = payload.BatchSize.ToDomain()
-	} else {
-		batchSize = wortVolume
 	}
 
 	method := hop.Method(payload.Method)
-	ibu := hops.ExpectedBitterness(wortGravity, wortVolume, batchSize, method)
+	ibu := hops.ExpectedBitterness(payload.WortGravity.ToDomain(), wortVolume, batchSize, method)
 
-	w.Header().Add("Content-Type", "application/json")
-	_, _ = w.Write([]byte(fmt.Sprintf(`{"method":"%s","ibu":%f}`, method, ibu)))
+	writeJSON(w, r, http.StatusOK, presenter.CalculateBitternessResponse{
+		Method: string(method),
+		IBU:    ibu,
+	})
 }

@@ -1,10 +1,11 @@
 package presenter
 
 import (
-	"gobrew/pkg/measure/mass"
-	"gobrew/pkg/recipe/hop"
 	"reflect"
 	"testing"
+
+	"gobrew/pkg/measure/mass"
+	"gobrew/pkg/recipe/hop"
 )
 
 func TestHop_ToDomain(t *testing.T) {

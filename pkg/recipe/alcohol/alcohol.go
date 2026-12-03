@@ -1,21 +1,34 @@
+// Package alcohol estimates the alcohol content and attenuation of a beer
+// from its original and final gravities.
 package alcohol
 
 import (
 	"gobrew/pkg/measure/density"
 )
 
-type (
-	Strength struct {
-		AlcoholByVolume float64
-		AlcoholByWeight float64
-		Attenuation     float64
-	}
-)
+// Strength holds the estimated alcohol content of a beer. All fields are
+// decimal fractions (0.05 means 5%).
+type Strength struct {
+	AlcoholByVolume float64
+	AlcoholByWeight float64
+	// Attenuation is the apparent attenuation: the fraction of the original
+	// gravity points consumed by fermentation.
+	Attenuation float64
+}
 
+// CalculateStrength estimates the alcohol content from the original (og) and
+// final (fg) gravities, in any density unit.
+//
+// ABV uses the "alternate" formula, which is more accurate than the simple
+// (OG−FG)×131.25 approximation for strong beers:
+//
+//	ABV = 76.08 × (OG − FG) / (1.775 − OG) × (FG / 0.794)
 func CalculateStrength(og, fg density.Density) Strength {
-	abv := (((76.08 * (og.InSG() - fg.InSG())) / (1.775 - og.InSG())) * (fg.InSG() / 0.794)) / 100
+	ogSG, fgSG := og.InSG(), fg.InSG()
+
+	abv := (((76.08 * (ogSG - fgSG)) / (1.775 - ogSG)) * (fgSG / 0.794)) / 100
 	abw := abv * 0.8
-	attenuation := (og.InSG() - fg.InSG()) / (og.InSG() - 1)
+	attenuation := (ogSG - fgSG) / (ogSG - 1)
 
 	return Strength{
 		AlcoholByVolume: abv,

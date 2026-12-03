@@ -1,14 +1,15 @@
 package presenter
 
 import (
+	"reflect"
+	"testing"
+
 	"gobrew/pkg/measure/color"
 	"gobrew/pkg/measure/density"
 	"gobrew/pkg/measure/mass"
 	"gobrew/pkg/measure/pressure"
 	"gobrew/pkg/measure/temperature"
 	"gobrew/pkg/measure/volume"
-	"reflect"
-	"testing"
 )
 
 func TestNewMeasure(t *testing.T) {

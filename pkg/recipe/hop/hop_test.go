@@ -1,10 +1,11 @@
 package hop
 
 import (
+	"testing"
+
 	"gobrew/pkg/measure/density"
 	"gobrew/pkg/measure/mass"
 	"gobrew/pkg/measure/volume"
-	"testing"
 )
 
 func TestHops_ExpectedBitterness(t *testing.T) {
@@ -58,6 +59,32 @@ func TestHops_ExpectedBitterness(t *testing.T) {
 
 			if got := h.ExpectedBitterness(wortGravity, wortVolume, batchSize, tt.args.method); got != tt.want {
 				t.Errorf("ExpectedBitterness() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestHops_ExpectedBitterness_LowGravityHasNoAdjustment(t *testing.T) {
+	t.Parallel()
+
+	h := Hops{{
+		Quantity:    mass.New(1, mass.Ounce),
+		AlphaAcids:  0.1,
+		Application: Application{Type: BoilApplication, Duration: 60},
+	}}
+	gallons := volume.NewInUSGallon(5)
+
+	for _, method := range []Method{RagerMethod, DanielsMethod} {
+		t.Run(string(method), func(t *testing.T) {
+			t.Parallel()
+
+			// Below 1.050 the gravity adjustment is 0, so a lighter wort must
+			// not yield more bitterness than a 1.050 one.
+			light := h.ExpectedBitterness(density.NewInSG(1.030), gallons, gallons, method)
+			cutoff := h.ExpectedBitterness(density.NewInSG(cutoffGravity), gallons, gallons, method)
+
+			if light != cutoff {
+				t.Errorf("IBU at 1.030 = %v, want %v (same as at %v)", light, cutoff, cutoffGravity)
 			}
 		})
 	}

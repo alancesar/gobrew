@@ -3,12 +3,16 @@ package color
 import "strconv"
 
 const (
-	base    = 16
-	bitSize = 8
+	hexBase    = 16
+	hexBitSize = 8
+	opaque     = 255
 )
 
+// RGB is a color in "#RRGGBB" hexadecimal notation.
 type RGB string
 
+// srmToRGB maps each integer SRM value to the approximate shade of a beer
+// with that color.
 var srmToRGB = map[int]RGB{
 	1:  "#FFE699",
 	2:  "#FFD878",
@@ -52,11 +56,21 @@ var srmToRGB = map[int]RGB{
 	40: "#36080A",
 }
 
-func (rgb RGB) ToRGBA() (uint32, uint32, uint32, uint32) {
-	r, _ := strconv.ParseUint(string(rgb[1:3]), base, bitSize)
-	g, _ := strconv.ParseUint(string(rgb[3:5]), base, bitSize)
-	b, _ := strconv.ParseUint(string(rgb[5:7]), base, bitSize)
-	a := 255
+// ToRGBA returns the 8-bit red, green and blue components of rgb, with alpha
+// always 255 (opaque). It returns (0, 0, 0, 0) if rgb is not a valid
+// "#RRGGBB" string.
+func (rgb RGB) ToRGBA() (r, g, b, a uint32) {
+	if len(rgb) != len("#RRGGBB") || rgb[0] != '#' {
+		return 0, 0, 0, 0
+	}
 
-	return uint32(r), uint32(g), uint32(b), uint32(a)
+	red, errR := strconv.ParseUint(string(rgb[1:3]), hexBase, hexBitSize)
+	green, errG := strconv.ParseUint(string(rgb[3:5]), hexBase, hexBitSize)
+	blue, errB := strconv.ParseUint(string(rgb[5:7]), hexBase, hexBitSize)
+
+	if errR != nil || errG != nil || errB != nil {
+		return 0, 0, 0, 0
+	}
+
+	return uint32(red), uint32(green), uint32(blue), opaque
 }

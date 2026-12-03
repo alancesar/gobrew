@@ -1,104 +1,86 @@
+// Package fermentable estimates gravity and color contributions of
+// fermentables (malts, sugars, extracts) to a recipe.
+//
+// Formulas follow the US homebrewing convention: gravity contributions are
+// expressed in PPG (gravity points per pound per US gallon) and color in MCU
+// (malt color units, °L × lb / US gal).
 package fermentable
 
 import (
+	"math"
+
 	"gobrew/pkg/measure/color"
 	"gobrew/pkg/measure/density"
 	"gobrew/pkg/measure/mass"
 	"gobrew/pkg/measure/volume"
-	"math"
 )
 
-type (
-	Fermentable struct {
-		Quantity mass.Mass
-		Color    color.Color
-		PPG      float64
-		Mashed   bool
-	}
+// Fermentable is a single fermentable ingredient in a recipe.
+type Fermentable struct {
+	Quantity mass.Mass
+	Color    color.Color
+	// PPG is the gravity points per pound per US gallon, usually given by the
+	// maltster (e.g. 37 for a typical pale malt).
+	PPG float64
+	// Mashed reports whether the ingredient goes through the mash. Only
+	// mashed ingredients are affected by the brewhouse efficiency; sugars
+	// and extracts added to the boil are not.
+	Mashed bool
+}
 
-	FermentableList []Fermentable
-)
+// List is the list of fermentables of a recipe.
+type List []Fermentable
 
-func (fl FermentableList) ExpectedGravity(efficiency, attenuation float64, batchSize volume.Volume) (og, fg density.Density) {
-	ppgMashedPoints := 0.0
-	ppgNotMashedPoints := 0.0
-
-	for _, fermentable := range fl {
-		if fermentable.Mashed {
-			ppgMashedPoints += fermentable.PPG * fermentable.Quantity.InPounds()
-		} else {
-			ppgNotMashedPoints += fermentable.PPG * fermentable.Quantity.InPounds()
-		}
-	}
-
-	points := (ppgMashedPoints * efficiency) + ppgNotMashedPoints
-	og = calculateGravity(points, batchSize)
+// ExpectedGravity estimates the original (og) and final (fg) gravities of a
+// batch.
+//
+// efficiency is the brewhouse efficiency and attenuation the expected
+// apparent attenuation of the yeast, both as decimal fractions (0.75 = 75%).
+// batchSize is the final volume of the batch.
+func (fl List) ExpectedGravity(
+	efficiency, attenuation float64,
+	batchSize volume.Volume,
+) (og, fg density.Density) {
+	og = calculateGravity(fl.points(efficiency), batchSize)
 	fg = density.NewInSG(((og.InSG() - 1) * (1 - attenuation)) + 1)
+
 	return og, fg
 }
 
-//func (r Recipe) CalculateExpectedGravity() Gravity {
-//	if r.WortCollected == nil || r.BatchSize == nil {
-//		return Gravity{}
-//	}
-//
-//	points := (r.Fermentable.PPGMashingPoints() * r.Efficiency) + r.Fermentable.PPGNotMashingPoints()
-//
-//	og := density.NewInSG(((points / r.BatchSize.InUSGallons()) * 0.001) + 1)
-//	fg := density.NewInSG(((og.InSG() - 1) * (1 - r.Attenuation)) + 1)
-//	return Gravity{
-//		PreBoil: density.NewInSG(((points / r.WortCollected.InUSGallons()) * 0.001) + 1),
-//		OG:      og,
-//		FG:      fg,
-//	}
-//}
+// ExpectedPreBoilGravity estimates the gravity of the wort collected before
+// the boil. efficiency is the brewhouse efficiency as a decimal fraction.
+func (fl List) ExpectedPreBoilGravity(efficiency float64, wortCollected volume.Volume) density.Density {
+	return calculateGravity(fl.points(efficiency), wortCollected)
+}
 
-func (fl FermentableList) ExpectedPreBoilGravity(efficiency float64, wortCollected volume.Volume) density.Density {
-	ppgMashedPoints := 0.0
-	ppgNotMashedPoints := 0.0
+// ExpectedColor estimates the beer color for the given batch size using the
+// Morey equation: SRM = 1.4922 × MCU^0.6859.
+func (fl List) ExpectedColor(batchSize volume.Volume) color.Color {
+	var mcu float64
+	for _, f := range fl {
+		mcu += f.Quantity.InPounds() * f.Color.InLovibond() / batchSize.InUSGallons()
+	}
 
-	for _, fermentable := range fl {
-		if fermentable.Mashed {
-			ppgMashedPoints += fermentable.PPG * fermentable.Quantity.InPounds()
+	return color.NewInSRM(1.4922 * math.Pow(mcu, 0.6859))
+}
+
+// points returns the total gravity points (PPG × lb) the fermentables yield,
+// applying efficiency only to mashed ingredients.
+func (fl List) points(efficiency float64) float64 {
+	var mashed, notMashed float64
+
+	for _, f := range fl {
+		p := f.PPG * f.Quantity.InPounds()
+		if f.Mashed {
+			mashed += p
 		} else {
-			ppgNotMashedPoints += fermentable.PPG * fermentable.Quantity.InPounds()
+			notMashed += p
 		}
 	}
 
-	points := (ppgMashedPoints * efficiency) + ppgNotMashedPoints
-	preBoilGravity := calculateGravity(points, wortCollected)
-	return preBoilGravity
-}
-
-func (fl FermentableList) ExpectedColor(batchSize volume.Volume) color.Color {
-	mcu := 0.0
-	for _, fermentable := range fl {
-		mcu += fermentable.Quantity.InPounds() * fermentable.Color.InLovibond() / batchSize.InUSGallons()
-	}
-	srm := 1.4922 * math.Pow(mcu, 0.6859)
-	return color.NewInSRM(srm)
+	return (mashed * efficiency) + notMashed
 }
 
 func calculateGravity(points float64, v volume.Volume) density.Density {
 	return density.NewInSG(((points / v.InUSGallons()) * 0.001) + 1)
 }
-
-//func (fl FermentableList) PPGMashingPoints() (mashingPoints float64) {
-//	for _, input := range fl {
-//		if input.Mashed {
-//			mashingPoints += input.PPG * input.Quantity.InPounds()
-//		}
-//	}
-//
-//	return mashingPoints
-//}
-//
-//func (fl FermentableList) PPGNotMashingPoints() (notMashingPoints float64) {
-//	for _, input := range fl {
-//		if !input.Mashed {
-//			notMashingPoints += input.PPG * input.Quantity.InPounds()
-//		}
-//	}
-//
-//	return notMashingPoints
-//}

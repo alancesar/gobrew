@@ -1,9 +1,10 @@
 package color
 
 import (
-	"gobrew/pkg/numeric"
 	"reflect"
 	"testing"
+
+	"gobrew/pkg/numeric"
 )
 
 func TestNewInSRM(t *testing.T) {

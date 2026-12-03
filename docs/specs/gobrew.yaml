@@ -36,12 +36,45 @@ x-tagGroups:
 security:
   - { }
 paths:
-  /calculate:
+  /recipe/calculate/bitterness:
     post:
       tags:
         - Calculator
-      summary: Calculate recipe
-      description: Todo
+      summary: Calculate bitterness
+      description: >-
+        Estimates the bitterness, in IBU, of the boil hop additions.
+        Dry hopping additions are accepted but do not contribute to bitterness.
+      operationId: calculateBitterness
+      requestBody:
+        $ref: '#/components/requestBodies/Bitterness'
+      responses:
+        '200':
+          description: Calculated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  method:
+                    type: string
+                    enum: [ tinseth, rager, daniels ]
+                  ibu:
+                    description: Estimated bitterness, rounded to the nearest integer.
+                    type: number
+              example:
+                method: tinseth
+                ibu: 34
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /calculate:
+    post:
+      deprecated: true
+      x-not-implemented: true
+      tags:
+        - Calculator
+      summary: Calculate recipe (not implemented yet)
+      description: Planned endpoint; the server does not expose it yet.
       operationId: calculateRecipe
       requestBody:
         $ref: '#/components/requestBodies/Recipe'
@@ -106,9 +139,9 @@ components:
             Gravity scale:
               * `sg` - <a href="https://en.wikipedia.org/wiki/Relative_density">Specific Gravity</a>
               * `bx` - <a href="https://en.wikipedia.org/wiki/Brix">Brix</a>
-              * `p` - <a href="https://en.wikipedia.org/wiki/Beer_measurement#Extract">Plato</a>
+            (<a href="https://en.wikipedia.org/wiki/Beer_measurement#Extract">Plato</a> is not supported yet.)
           type: string
-          enum: [ sg, bx, p ]
+          enum: [ sg, bx ]
           example: sg
 
     Volume:
@@ -142,7 +175,7 @@ components:
       properties:
         amount:
           description: Decimal representation of color amount.
-          type: Number
+          type: number
           format: float
           minimum: 0
           example: 8
@@ -231,7 +264,7 @@ components:
     Fermentable:
       properties:
         quantity:
-          $ref: '#/components/schemas/Volume'
+          $ref: '#/components/schemas/Mass'
         color:
           $ref: '#/components/schemas/Color'
         ppg:
@@ -259,7 +292,74 @@ components:
           type: string
 
 
+  responses:
+    BadRequest:
+      description: Malformed JSON or failed validation.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: string
+              details:
+                description: "Failed validation rules, formatted as `field: rule`."
+                type: array
+                items:
+                  type: string
+          example:
+            error: invalid request
+            details:
+              - 'hops[0].form: oneof=pellet whole'
+
   requestBodies:
+    Bitterness:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [ method, wort_gravity, wort_volume, hops ]
+            properties:
+              method:
+                description: >-
+                  Bitterness estimation formula. See the project README for the formulas.
+                type: string
+                enum: [ tinseth, rager, daniels ]
+              wort_gravity:
+                $ref: '#/components/schemas/Gravity'
+                description: Gravity at the end of the boil.
+              wort_volume:
+                $ref: '#/components/schemas/Volume'
+                description: Volume at the end of the boil.
+              batch_size:
+                $ref: '#/components/schemas/Volume'
+                description: >-
+                  Final batch volume. Larger than `wort_volume` when water is added after the boil.
+                  Defaults to `wort_volume`.
+              hops:
+                type: array
+                minItems: 1
+                items:
+                  $ref: '#/components/schemas/Hop'
+          example:
+            method: tinseth
+            wort_gravity:
+              unit: sg
+              amount: 1.050
+            wort_volume:
+              unit: l
+              amount: 20
+            hops:
+              - quantity:
+                  unit: g
+                  amount: 30
+                alpha_acids: 0.12
+                form: pellet
+                application:
+                  type: boil
+                  duration: 60
+
     Recipe:
       content:
         application/json:
@@ -288,7 +388,7 @@ components:
               wort_collected:
                 $ref: '#/components/schemas/Volume'
                 description: >-
-                  Worth collected.
+                  Wort collected.
 
               batch_size:
                 $ref: '#/components/schemas/Volume'

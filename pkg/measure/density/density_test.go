@@ -1,9 +1,10 @@
 package density
 
 import (
-	"gobrew/pkg/numeric"
 	"reflect"
 	"testing"
+
+	"gobrew/pkg/numeric"
 )
 
 func TestNewInSG(t *testing.T) {
