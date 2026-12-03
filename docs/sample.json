@@ -1,0 +1,84 @@
+{
+  "efficiency": 0.75,
+  "attenuation": 0.72,
+  "og": {
+    "amount": 1.04,
+    "unit": "sg"
+  },
+  "fg": {
+    "amount": 6,
+    "unit": "bx"
+  },
+  "wort_collected": {
+    "amount": 64,
+    "unit": "l"
+  },
+  "batch_size": {
+    "amount": 40,
+    "unit": "l"
+  },
+  "hops": [
+    {
+      "quantity": {
+        "amount": 40,
+        "unit": "g"
+      },
+      "alpha_acids": 0.15,
+      "format": "pellet",
+      "application": {
+        "type": "boil",
+        "duration": 45
+      }
+    },
+    {
+      "quantity": {
+        "amount": 20,
+        "unit": "g"
+      },
+      "alpha_acids": 0.5,
+      "format": "whole",
+      "application": {
+        "type": "boil",
+        "duration": 15
+      }
+    },
+    {
+      "quantity": {
+        "amount": 50,
+        "unit": "g"
+      },
+      "alpha_acids": 0.2,
+      "format": "pellet",
+      "application": {
+        "type": "dry_hopping",
+        "duration": 4
+      }
+    }
+  ],
+  "fermentable": [
+    {
+      "quantity": {
+        "amount": 4,
+        "unit": "kg"
+      },
+      "color": {
+        "amount": 5,
+        "unit": "l"
+      },
+      "ppg": 40,
+      "mashed": true
+    },
+    {
+      "quantity": {
+        "amount": 400,
+        "unit": "g"
+      },
+      "color": {
+        "amount": 4,
+        "unit": "l"
+      },
+      "ppg": 20,
+      "mashed": true
+    }
+  ]
+}

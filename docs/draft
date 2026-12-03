@@ -1,0 +1,47 @@
+const sampleCalculateRecipeRequest = `{
+  "efficiency": "75%",
+  "attenuation": "72%",
+  "og": "1.040 SG",
+  "fg": "6 Brix",
+  "wort_collected": "64l",
+  "batch_size": "40l",
+  "hops": [
+    {
+      "quantity": "40g",
+      "boil_time": 45,
+      "alpha_acids": "15%",
+      "pellet": true,
+      "dry_hopping": false
+    },
+    {
+      "quantity": "20g",
+      "boil_time": 15,
+      "alpha_acids": "5%",
+      "pellet": false,
+      "dry_hopping": false
+    },
+    {
+      "quantity": "50g",
+      "boil_time": 0,
+      "alpha_acids": "2%",
+      "pellet": true,
+      "dry_hopping": true
+    }
+  ],
+  "fermentable": [
+    {
+      "quantity": "4kg",
+      "color": "5°L",
+      "ppg": 40,
+      "mashing": true
+    },
+    {
+      "quantity": "400g",
+      "color": "4°L",
+      "ppg": 20,
+      "mashing": false
+    }
+  ]
+}`
+
+const sampleCalculateRecipeResponse = `{"efficiency":"75%","attenuation":"72%","og":"1.040 SG","fg":"6.0 Brix","wort_collected":"64l","batch_size":"40l","hops":[{"quantity":"40g","boil_time":45,"alpha_acids":"15%","pellet":true,"dry_hopping":false},{"quantity":"20g","boil_time":15,"alpha_acids":"5%","pellet":false,"dry_hopping":false},{"quantity":"50g","boil_time":0,"alpha_acids":"2%","pellet":true,"dry_hopping":true}],"fermentable":[{"quantity":"4kg","color":"5 °L","ppg":40,"mashing":true},{"quantity":"400g","color":"4 °L","ppg":20,"mashing":false}],"expected":{"gravities":{"pre_boil":"1.020 SG","og":"1.032 SG","fg":"1.009 SG"},"alcohol":{"abv":"3%","abw":"2%","attenuation":"72%"}},"calculated":{"bitterness":[{"method":"Daniels","ibu":36},{"method":"Rager","ibu":42},{"method":"Tinseth","ibu":47}],"alcohol":{"abv":"2%","abw":"2%","attenuation":"41%"},"color":"5 SRM"}}`
