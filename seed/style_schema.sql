@@ -18,6 +18,9 @@
 --                                 with the base beer keep NULL ranges)
 --   JSON "notes" (top level)   -> introduction (the paragraph that opens some styles)
 --   JSON "commercial_examples" -> style_commercial_example, in the original order
+--   PDF "Entry Instructions"   -> entry_instructions (not in the JSON; taken from
+--                                 2015_Guidelines_Beer.pdf)
+--   PDF "Tags"                 -> style_tags (N:N with style_tag; not in the JSON)
 --
 -- bjcp_id is not unique: 07C, 21B and 27A group several sub-styles.
 
@@ -57,6 +60,7 @@ CREATE TABLE style (
     characteristic_ingredients TEXT,
     style_comparison           TEXT,
     introduction               TEXT,
+    entry_instructions         TEXT,
     CHECK (alcohol_by_volume_min <= alcohol_by_volume_max),
     CHECK (og_min <= og_max),
     CHECK (fg_min <= fg_max),
@@ -71,8 +75,20 @@ CREATE TABLE style_commercial_example (
     PRIMARY KEY (style_id, position)
 );
 
+CREATE TABLE style_tag (
+    id   SMALLINT PRIMARY KEY,
+    name TEXT     NOT NULL UNIQUE CHECK (name ~ '^[a-z]+(-[a-z]+)*$')
+);
+
+CREATE TABLE style_tags (
+    style_id BIGINT   NOT NULL REFERENCES style (id) ON DELETE CASCADE,
+    tag_id   SMALLINT NOT NULL REFERENCES style_tag (id),
+    PRIMARY KEY (style_id, tag_id)
+);
+
 CREATE INDEX style_category_id_idx ON style (category_id);
 CREATE INDEX style_bjcp_id_idx     ON style (bjcp_id);
+CREATE INDEX style_tags_tag_id_idx ON style_tags (tag_id);
 
 COMMENT ON COLUMN style.slug                   IS 'Stable unique identifier, independent of id';
 COMMENT ON COLUMN style.bjcp_id                IS 'BJCP 2015 style code; shared by sub-styles (07C, 21B, 27A)';
@@ -89,6 +105,7 @@ COMMENT ON COLUMN style.color_min              IS 'Lowest color, in SRM (color.C
 COMMENT ON COLUMN style.color_max              IS 'Highest color, in SRM (color.Color)';
 COMMENT ON COLUMN style.vital_statistics_notes IS 'Guidance when the vital statistics are not given as ranges';
 COMMENT ON COLUMN style.introduction           IS 'Introductory paragraph that precedes the style description in the BJCP guidelines';
+COMMENT ON COLUMN style.entry_instructions     IS 'What a competition entrant must specify; sub-styles of 07C, 21B and 27A inherit it from their parent';
 
 INSERT INTO style_category (id, name) VALUES
     (1, 'Standard American Beer'),
@@ -125,5 +142,56 @@ INSERT INTO style_category (id, name) VALUES
     (32, 'Smoked Beer'),
     (33, 'Wood Beer'),
     (34, 'Specialty Beer');
+
+INSERT INTO style_tag (id, name) VALUES
+    (1, 'aged'),
+    (2, 'amber-ale-family'),
+    (3, 'amber-color'),
+    (4, 'amber-lager-family'),
+    (5, 'any-fermentation'),
+    (6, 'balanced'),
+    (7, 'bitter'),
+    (8, 'bock-family'),
+    (9, 'bottom-fermented'),
+    (10, 'british-isles'),
+    (11, 'brown-ale-family'),
+    (12, 'central-europe'),
+    (13, 'craft-style'),
+    (14, 'dark-color'),
+    (15, 'dark-lager-family'),
+    (16, 'eastern-europe'),
+    (17, 'fruit'),
+    (18, 'high-strength'),
+    (19, 'historical-style'),
+    (20, 'hoppy'),
+    (21, 'ipa-family'),
+    (22, 'lagered'),
+    (23, 'malty'),
+    (24, 'north-america'),
+    (25, 'pacific'),
+    (26, 'pale-ale-family'),
+    (27, 'pale-color'),
+    (28, 'pale-lager-family'),
+    (29, 'pilsner-family'),
+    (30, 'porter-family'),
+    (31, 'roasty'),
+    (32, 'session-strength'),
+    (33, 'smoke'),
+    (34, 'sour'),
+    (35, 'sour-ale-family'),
+    (36, 'specialty-beer'),
+    (37, 'specialty-family'),
+    (38, 'spice'),
+    (39, 'standard-strength'),
+    (40, 'stout-family'),
+    (41, 'strong-ale-family'),
+    (42, 'sweet'),
+    (43, 'top-fermented'),
+    (44, 'traditional-style'),
+    (45, 'very-high-strength'),
+    (46, 'western-europe'),
+    (47, 'wheat-beer-family'),
+    (48, 'wild-fermented'),
+    (49, 'wood');
 
 COMMIT;
