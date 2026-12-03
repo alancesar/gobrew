@@ -8,6 +8,7 @@ import (
 	"gobrew/pkg/measure/density"
 	"gobrew/pkg/measure/mass"
 	"gobrew/pkg/measure/volume"
+	"gobrew/pkg/numeric"
 )
 
 func TestList_ExpectedGravity(t *testing.T) {
@@ -139,12 +140,29 @@ func TestList_ExpectedColor(t *testing.T) {
 			args: args{
 				batchSize: volume.NewInLiter(40),
 			},
-			want: color.NewInSRM(6.018892996962753),
+			// Malt ratings in SRM are used as °L (Daniels): MCU =
+			// (8.818 lb × 3 + 8.818 lb × 5 + 4.409 lb × 5) / 10.567 gal = 8.762,
+			// SRM = 1.4922 × 8.762^0.6859 = 6.613.
+			want: color.NewInSRM(6.61274297371994),
+		},
+		{
+			// Daniels' MCU example ("Designing Great Beers", chapter 7): 5 gal
+			// with 8 lb of 2.5 °L pale malt and 2 lb of 40 °L crystal gives
+			// MCU 4 + 16 = 20, so SRM = 1.4922 × 20^0.6859 = 11.65.
+			name: "Should use the book's MCU example",
+			fl: List{
+				{Quantity: mass.NewInPound(8), Color: color.NewInLovibond(2.5)},
+				{Quantity: mass.NewInPound(2), Color: color.NewInLovibond(40)},
+			},
+			args: args{
+				batchSize: volume.NewInUSGallon(5),
+			},
+			want: color.NewInSRM(11.6467),
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := tt.fl.ExpectedColor(tt.args.batchSize); !reflect.DeepEqual(got, tt.want) {
+			if got := tt.fl.ExpectedColor(tt.args.batchSize); !numeric.Compare(got.InSRM(), tt.want.InSRM(), 4) {
 				t.Errorf("ExpectedColor() = %v, want %v", got, tt.want)
 			}
 		})

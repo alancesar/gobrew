@@ -5,7 +5,6 @@ import "strconv"
 const (
 	hexBase    = 16
 	hexBitSize = 8
-	opaque     = 255
 )
 
 // RGB is a color in "#RRGGBB" hexadecimal notation.
@@ -56,12 +55,11 @@ var srmToRGB = map[int]RGB{
 	40: "#36080A",
 }
 
-// ToRGBA returns the 8-bit red, green and blue components of rgb, with alpha
-// always 255 (opaque). It returns (0, 0, 0, 0) if rgb is not a valid
-// "#RRGGBB" string.
-func (rgb RGB) ToRGBA() (r, g, b, a uint32) {
+// RGB8 returns the 8-bit (0–255) red, green and blue components of rgb. It
+// returns (0, 0, 0) if rgb is not a valid "#RRGGBB" string.
+func (rgb RGB) RGB8() (r, g, b uint8) {
 	if len(rgb) != len("#RRGGBB") || rgb[0] != '#' {
-		return 0, 0, 0, 0
+		return 0, 0, 0
 	}
 
 	red, errR := strconv.ParseUint(string(rgb[1:3]), hexBase, hexBitSize)
@@ -69,8 +67,8 @@ func (rgb RGB) ToRGBA() (r, g, b, a uint32) {
 	blue, errB := strconv.ParseUint(string(rgb[5:7]), hexBase, hexBitSize)
 
 	if errR != nil || errG != nil || errB != nil {
-		return 0, 0, 0, 0
+		return 0, 0, 0
 	}
 
-	return uint32(red), uint32(green), uint32(blue), opaque
+	return uint8(red), uint8(green), uint8(blue)
 }

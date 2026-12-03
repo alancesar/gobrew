@@ -6,6 +6,12 @@ import (
 	"gobrew/pkg/measure/density"
 )
 
+// ethanolDensity is the density of ethanol in g/mL at 20 °C (0.78924 per the
+// CRC Handbook of Chemistry and Physics), rounded to 0.789. Since
+// ABW = ABV * ρ_ethanol / ρ_beer, and the beer density in g/mL is
+// approximated by its final gravity, ABW = ABV * 0.789 / FG.
+const ethanolDensity = 0.789
+
 // Strength holds the estimated alcohol content of a beer. All fields are
 // decimal fractions (0.05 means 5%).
 type Strength struct {
@@ -27,7 +33,7 @@ func CalculateStrength(og, fg density.Density) Strength {
 	ogSG, fgSG := og.InSG(), fg.InSG()
 
 	abv := (((76.08 * (ogSG - fgSG)) / (1.775 - ogSG)) * (fgSG / 0.794)) / 100
-	abw := abv * 0.8
+	abw := abv * ethanolDensity / fgSG
 	attenuation := (ogSG - fgSG) / (ogSG - 1)
 
 	return Strength{

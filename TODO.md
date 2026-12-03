@@ -149,3 +149,22 @@ or the target is above 50 IBU. It presents it as an optional refinement, so
 the default Daniels result does not include it yet.
 
 - [ ] Decide whether to apply it by default or as an option.
+
+## 8. Color — **followed from the book** (not in the notes)
+
+Book references (chapter 7, "Color"): `SRM × 1.97 = EBC` and
+`EBC ÷ 1.97 = SRM`; `MCU = Lovibond rating × lb ÷ gal` in the fermenter;
+table 7.8 lists malt colors as "SRM (or Lovibond)".
+
+- [x] SRM ↔ EBC uses a single factor, 1.97, both ways (`ebcPerSRM`), as in
+      the book. The old 0.508 factor made round trips drift.
+- [x] Malt ratings: the MCU uses the malt rating as given in SRM or °L — the
+      same scale for malts per the book — and EBC ÷ 1.97
+      (`color.Color.MaltRating`). Before, a rating in SRM was converted with
+      the beer-color formula `(SRM + 0.76) ÷ 1.3546`, which lowered the MCU
+      (3 SRM became 2.78 °L). Test: the book's MCU example (8 lb at 2.5 °L
+      and 2 lb at 40 °L in 5 gal → MCU 20).
+- [ ] Not from the book: the MCU → SRM conversion still uses the Morey
+      equation. The book only gives an approximate correlation (table 7.10:
+      MCU 11–20 → 8–12 SRM; the example's MCU 20 gives 11.6 SRM with Morey,
+      within that range).
