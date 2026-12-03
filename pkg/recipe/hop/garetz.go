@@ -28,7 +28,8 @@ type garetzRequest struct {
 	WortGravity density.Density
 	// WortVolume is the volume at the end of the boil.
 	WortVolume volume.Volume
-	// BatchSize is the final volume, after any water is added.
+	// BatchSize is the volume in the fermenter, after any water is added.
+	// The formula uses the larger of it and WortVolume (see [finalVolume]).
 	BatchSize volume.Volume
 	// ElevationInMeters is the brewery elevation above sea level. Zero
 	// means sea level.
@@ -44,7 +45,7 @@ type garetzRequest struct {
 // computed, so the IBU is solved by fixed-point iteration, starting from the
 // value without HF.
 func expectedGaretzBitterness(request garetzRequest) float64 {
-	gallons := request.BatchSize.InUSGallons()
+	gallons := finalVolume(request.WortVolume, request.BatchSize).InUSGallons()
 
 	var unadjusted float64
 	for _, addition := range request.Hops.Filter(BoilApplication) {
@@ -82,13 +83,15 @@ func garetzUtilization(minutes int) float64 {
 // garetzFactors returns the gravity factor GF, the temperature (elevation)
 // factor TF and the concentration factor CF of Garetz's formula:
 //
-//	CF = V_final / V_boil
+//	CF = V_final / V_boil, where V_final is the larger of the end-of-boil
+//	     and fermenter volumes (see [finalVolume]), so CF is never below 1
 //	GF = 1 + GA(boil gravity), which is 1 at or below 1.050
 //	TF = (elevation_ft / 550 × 0.02) + 1
 //
 // CF feeds the hopping rate factor HF = (CF × IBU / 260) + 1.
 func garetzFactors(request garetzRequest) (gravityFactor, temperatureFactor, concentration float64) {
-	concentration = request.BatchSize.InUSGallons() / request.WortVolume.InUSGallons()
+	concentration = finalVolume(request.WortVolume, request.BatchSize).InUSGallons() /
+		request.WortVolume.InUSGallons()
 	gravityFactor = 1 + calculateGravityAdjustment(request.WortGravity.InSG())
 	temperatureFactor = (request.ElevationInMeters*feetPerMeter/550)*0.02 + 1
 
