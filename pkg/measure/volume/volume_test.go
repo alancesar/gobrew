@@ -1,6 +1,10 @@
 package volume
 
-import "testing"
+import (
+	"gobrew/pkg/numeric"
+	"strings"
+	"testing"
+)
 
 func TestVolume_In(t *testing.T) {
 	type fields struct {
@@ -93,5 +97,69 @@ func TestVolume_In(t *testing.T) {
 				t.Errorf("In() = %v, want %v ", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestVolume_In_USUnits(t *testing.T) {
+	tests := []struct {
+		name   string
+		volume Volume
+		unit   Unit
+		want   float64
+	}{
+		{
+			name:   "Should return 1 US gal in US qt",
+			volume: New(1, USGallon),
+			unit:   USQuart,
+			want:   4,
+		},
+		{
+			name:   "Should return 4 US qt in US gal",
+			volume: New(4, USQuart),
+			unit:   USGallon,
+			want:   1,
+		},
+		{
+			name:   "Should return 1 US qt in l",
+			volume: New(1, USQuart),
+			unit:   Liter,
+			want:   0.94635,
+		},
+		{
+			name:   "Should return 1 US gal in US pt",
+			volume: New(1, USGallon),
+			unit:   USPint,
+			want:   8,
+		},
+		{
+			name:   "Should return 1 US gal in US fl. oz",
+			volume: New(1, USGallon),
+			unit:   USOunce,
+			want:   128,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.volume.In(tt.unit); !numeric.Compare(got, tt.want, 5) {
+				t.Errorf("In() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestUnit_inLiters_AllUnitsDefined(t *testing.T) {
+	for unit := Milliliter; unit <= USPint; unit++ {
+		if got := unit.inLiters(); got <= 0 {
+			t.Errorf("unit %d inLiters() = %v, want > 0", unit, got)
+		}
+	}
+}
+
+func TestUnit_Symbol_NoSurroundingSpaces(t *testing.T) {
+	for unit := Milliliter; unit <= USPint; unit++ {
+		symbol := unit.Symbol()
+		if symbol == "" || strings.TrimSpace(symbol) != symbol {
+			t.Errorf("unit %d Symbol() = %q, want non-empty without surrounding spaces", unit, symbol)
+		}
 	}
 }
