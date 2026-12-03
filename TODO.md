@@ -34,16 +34,22 @@ part in the formulas.
 | Case     | Formula          | Notes | Book  | Library (now) | Verdict on the notes |
 |----------|------------------|-------|-------|---------------|----------------------|
 | OG 1.050 | Tinseth          | 17.3  | —     | 17.3          | ok (book has no Tinseth) |
-| OG 1.050 | Rager            | 23.0  | 23.0  | 23.0          | ok |
+| OG 1.050 | Rager            | 23.0  | —     | 23.0          | ok (book has no Rager) |
 | OG 1.050 | Daniels (whole)  | 18.0  | 18.0  | 18.0          | ok |
 | OG 1.050 | Daniels (pellet) | 22.5  | 22.5  | 22.5          | ok — library fixed |
 | OG 1.080 | Tinseth          | 13.2  | —     | 13.2          | ok (book has no Tinseth) |
-| OG 1.080 | Rager            | 21.2  | 20.0  | 20.0          | **wrong** — notes use GB 1.0667 |
+| OG 1.080 | Rager            | 21.2  | —     | 20.0          | differs — see below |
 | OG 1.080 | Daniels (whole)  | ≈16.6 | 15.6  | 15.6          | **wrong** — notes use GB 1.0667 |
 
 With a full boil the kettle gravity is the OG, so OG 1.080 gives
 C_gravity 1.15, not 1.083. These values are covered by
 `TestHops_ExpectedBitterness_FullBoil`.
+
+The book has no Rager formula, so its "Book" column is empty. The library's
+Rager value (20.0) applies the book's boil gravity rule to Rager's gravity
+adjustment, by analogy with Daniels. That is an extrapolation, not a
+citation: whether Rager's original article (Zymurgy, special issue 1990)
+dilutes the gravity by a pre-boil volume, as the notes do, was not checked.
 
 What already matched and was confirmed by the book: Daniels' constant 7489,
 the whole-hop table (`[min, max)` ranges), the gravity adjustment
@@ -129,6 +135,12 @@ The notes' table is identical to the book's table 9.3.
       for C_gravity ("can never be less than 1.0"). The book does not cover
       Garetz's own gravity factor.
 - [x] Utilization clamped at 0 for very short boils.
+- [x] Final volume: Garetz now uses the larger of the end-of-boil and
+      fermenter volumes (`finalVolume`, item 6), for V_gal and for the
+      concentration factor, so the factor is never below 1. Before, it used
+      the fermenter volume, and wort lost after the boil gave a factor
+      below 1. The tests use a concentrated boil topped up (5 → 6.5 gal),
+      and a new case covers wort lost after the boil (6.5 → 5 gal).
 - [ ] Still open: add a `GaretzMethod` (needs an elevation input in
       `Hops.ExpectedBitterness`).
 
@@ -138,7 +150,8 @@ The notes' table is identical to the book's table 9.3.
       formulas use the larger of it and the batch size (`finalVolume`), as
       the book defines `V_gal`. Water added after the boil dilutes the
       bitterness; wort lost after the boil does not concentrate it. Applied to
-      Daniels (book) and, by the same reasoning, to Rager and Tinseth.
+      Daniels (book) and, by the same reasoning, to Rager, Tinseth and
+      Garetz.
 - [x] Test: `TestHops_ExpectedBitterness_UsesLargerFinalVolume`.
 
 ## 7. Daniels' hop concentration factor — **still open** (from the book)

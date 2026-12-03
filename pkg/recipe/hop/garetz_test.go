@@ -53,15 +53,40 @@ func TestExpectedGaretzBitterness(t *testing.T) {
 				request: garetzRequest{
 					Hops:              twoAdditions,
 					WortGravity:       density.NewInSG(1.050),
-					WortVolume:        volume.NewInUSGallon(6.5),
-					BatchSize:         volume.NewInUSGallon(5),
+					WortVolume:        volume.NewInUSGallon(5),
+					BatchSize:         volume.NewInUSGallon(6.5),
 					ElevationInMeters: 762, // 2500 ft
 				},
 			},
-			want: 24.6,
+			want: 18.6,
 		},
 		{
 			name: "Should use no temperature factor at sea level",
+			args: args{
+				request: garetzRequest{
+					Hops:        twoAdditions,
+					WortGravity: density.NewInSG(1.050),
+					WortVolume:  volume.NewInUSGallon(5),
+					BatchSize:   volume.NewInUSGallon(6.5),
+				},
+			},
+			want: 20.1,
+		},
+		{
+			name: "Should not apply a gravity factor below 1.050",
+			args: args{
+				request: garetzRequest{
+					Hops:              twoAdditions,
+					WortGravity:       density.NewInSG(1.030),
+					WortVolume:        volume.NewInUSGallon(5),
+					BatchSize:         volume.NewInUSGallon(6.5),
+					ElevationInMeters: 762,
+				},
+			},
+			want: 18.6,
+		},
+		{
+			name: "Should use the end-of-boil volume when wort is lost after the boil",
 			args: args{
 				request: garetzRequest{
 					Hops:        twoAdditions,
@@ -70,20 +95,7 @@ func TestExpectedGaretzBitterness(t *testing.T) {
 					BatchSize:   volume.NewInUSGallon(5),
 				},
 			},
-			want: 26.7,
-		},
-		{
-			name: "Should not apply a gravity factor below 1.050",
-			args: args{
-				request: garetzRequest{
-					Hops:              twoAdditions,
-					WortGravity:       density.NewInSG(1.030),
-					WortVolume:        volume.NewInUSGallon(6.5),
-					BatchSize:         volume.NewInUSGallon(5),
-					ElevationInMeters: 762,
-				},
-			},
-			want: 24.6,
+			want: 20.5,
 		},
 		{
 			name: "Should not yield negative bitterness for very short boils",
