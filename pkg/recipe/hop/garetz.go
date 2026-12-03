@@ -8,7 +8,7 @@ import (
 )
 
 // Garetz is not exposed through [Method] yet: it needs the brewery elevation,
-// which the API does not take.
+// which [Hops.ExpectedBitterness] does not take.
 const (
 	// feetPerMeter converts an elevation in meters to feet.
 	feetPerMeter = 1 / 0.3048

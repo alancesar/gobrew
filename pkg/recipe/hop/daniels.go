@@ -6,11 +6,10 @@ import (
 )
 
 // Ray Daniels' utilization tables ("Designing Great Beers", Brewers
-// Publications, 1996) map boil time (minutes) to hop utilization, with one
-// table for whole hops and another for pellets.
-//
-// The pellet values are the ones commonly attributed to the book; they could
-// not be checked against a copy of it.
+// Publications, 1996, chapter 9, table 9.3 "Basic hop utilization values")
+// map boil time (minutes) to hop utilization, with one column for whole hops
+// and another for pellets. Both columns were checked against the book. The
+// book's last row is "75 or more", hence the open-ended above value.
 var (
 	danielsWholeUtilizationTable = rangeTable{
 		ranges: []rangeValue{

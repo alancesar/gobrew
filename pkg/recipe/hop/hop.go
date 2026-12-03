@@ -70,17 +70,24 @@ func (h Hops) Filter(applicationType ApplicationType) Hops {
 //
 // wortGravity is the gravity at the end of the boil, before any water is
 // added; it is used as is as the boil gravity by the gravity adjustment (it
-// is not a diluted original gravity). batchSize is the final batch volume,
-// after any water is added; it equals the end-of-boil volume when no water is
-// added. The end-of-boil volume itself is not needed by these formulas.
-func (h Hops) ExpectedBitterness(wortGravity density.Density, batchSize volume.Volume, method Method) float64 {
+// is not a diluted original gravity). wortVolume is the volume at the end of
+// the boil and batchSize the volume in the fermenter, after any water is
+// added. The formulas use the larger of the two as the final volume, as
+// Daniels prescribes (see [finalVolume]).
+func (h Hops) ExpectedBitterness(
+	wortGravity density.Density,
+	wortVolume, batchSize volume.Volume,
+	method Method,
+) float64 {
+	v := finalVolume(wortVolume, batchSize)
+
 	switch method {
 	case DanielsMethod:
-		return h.expectedDanielsBitterness(wortGravity, batchSize)
+		return h.expectedDanielsBitterness(wortGravity, v)
 	case RagerMethod:
-		return h.expectedRagerBitterness(wortGravity, batchSize)
+		return h.expectedRagerBitterness(wortGravity, v)
 	case TinsethMethod:
-		return h.expectedTinsethBitterness(wortGravity, batchSize)
+		return h.expectedTinsethBitterness(wortGravity, v)
 	default:
 		return 0
 	}
