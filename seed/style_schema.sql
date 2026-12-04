@@ -22,12 +22,20 @@
 --                                 2015_Guidelines_Beer.pdf)
 --   PDF "Tags"                 -> style_tags (N:N with style_tag; not in the JSON)
 --
+--   Glassware guide             -> glassware_id (glassware; not in the JSON)
+--
 -- bjcp_id is not unique: 07C, 21B and 27A group several sub-styles.
 
 BEGIN;
 
 CREATE TABLE style_category (
     id   SMALLINT PRIMARY KEY CHECK (id BETWEEN 1 AND 99),
+    name TEXT     NOT NULL UNIQUE
+);
+
+CREATE TABLE glassware (
+    id   SMALLINT PRIMARY KEY,
+    slug TEXT     NOT NULL UNIQUE CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
     name TEXT     NOT NULL UNIQUE
 );
 
@@ -61,6 +69,7 @@ CREATE TABLE style (
     style_comparison           TEXT,
     introduction               TEXT,
     entry_instructions         TEXT,
+    glassware_id               SMALLINT     REFERENCES glassware (id),
     CHECK (alcohol_by_volume_min <= alcohol_by_volume_max),
     CHECK (og_min <= og_max),
     CHECK (fg_min <= fg_max),
@@ -88,6 +97,7 @@ CREATE TABLE style_tags (
 
 CREATE INDEX style_category_id_idx ON style (category_id);
 CREATE INDEX style_bjcp_id_idx     ON style (bjcp_id);
+CREATE INDEX style_glassware_id_idx ON style (glassware_id);
 CREATE INDEX style_tags_tag_id_idx ON style_tags (tag_id);
 
 COMMENT ON COLUMN style.slug                   IS 'Stable unique identifier, independent of id';
@@ -106,6 +116,7 @@ COMMENT ON COLUMN style.color_max              IS 'Highest color, in SRM (color.
 COMMENT ON COLUMN style.vital_statistics_notes IS 'Guidance when the vital statistics are not given as ranges';
 COMMENT ON COLUMN style.introduction           IS 'Introductory paragraph that precedes the style description in the BJCP guidelines';
 COMMENT ON COLUMN style.entry_instructions     IS 'What a competition entrant must specify; sub-styles of 07C, 21B and 27A inherit it from their parent';
+COMMENT ON COLUMN style.glassware_id           IS 'Recommended glass; NULL for styles the glassware guide does not mention';
 
 INSERT INTO style_category (id, name) VALUES
     (1, 'Standard American Beer'),
@@ -142,6 +153,20 @@ INSERT INTO style_category (id, name) VALUES
     (32, 'Smoked Beer'),
     (33, 'Wood Beer'),
     (34, 'Specialty Beer');
+
+INSERT INTO glassware (id, slug, name) VALUES
+    (1, 'tumbler', 'Tumbler'),
+    (2, 'pint', 'Pint'),
+    (3, 'chalice', 'Chalice'),
+    (4, 'shaker', 'Shaker'),
+    (5, 'snifter', 'Snifter'),
+    (6, 'mug', 'Mug'),
+    (7, 'flute', 'Flute'),
+    (8, 'stange', 'Stange'),
+    (9, 'pilsner', 'Pilsner'),
+    (10, 'tulip', 'Tulip'),
+    (11, 'weizen', 'Weizen'),
+    (12, 'ipa-glass', 'IPA Glass');
 
 INSERT INTO style_tag (id, name) VALUES
     (1, 'aged'),
