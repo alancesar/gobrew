@@ -112,6 +112,37 @@ regenerated.
 - **Open:** add a generator to the repository (for example a Go command
   under `cmd/`), or treat the SQL as the source of truth from now on.
 
+## Hops
+
+### Substitutes from a second source
+
+`homebrew_hops.json` has no substitutes. They come from
+`../data/beer-database/mongo-seed/hops.json`, an older export of 140 hops
+whose `substitutes` field is free text ("Challenger, Northdown").
+
+- **Applied:** 333 links for 124 hops in `hop_substitutes`. The relation is
+  directional, as in the source: B listed for A does not make A a substitute
+  for B. Names were matched to the seed slugs by hand:
+  - qualified names map to their variant: "German Magnum" -> `magnum`,
+    "Saaz (US)" -> `saaz-us`, "Tettnanger (US & German)" -> both;
+  - bare names with several variants (Cascade, Magnum, Northern Brewer,
+    Cluster, Fuggle, Perle, Saaz, Tettnang, Willamette, Brewer's Gold) take
+    the variant of the citing hop's country, or the original variety;
+    a bare "Hallertau" is the German one, even when a New Zealand hop
+    cites it;
+  - "Possibly …" entries (Boadicea, Riwaka) are kept as plain substitutes.
+- **Open:**
+  - Six source hops are not in the seed catalog, so their substitutes were
+    dropped: Falconer's Flight 7 C's Blend, Jarrylo, Meridian, Super Alpha,
+    Super Galena, Tomahawk. Jarrylo is also cited as a substitute for Huell
+    Melon.
+  - Vague entries were skipped: "Any Golding variety" (First Gold), "Any
+    Hallertau" (Hallertau Mittelfrüh), "Any high alpha hop" (Omega), "Any
+    Noble hop" (Ultra), "Unknown" (Citra). "Goldings" (Progress) was not
+    mapped, since the catalog has several Goldings.
+  - The bare-name rule is a guess; review the links of hops that cite
+    Northern Brewer or Hallertau without a country.
+
 ## Styles
 
 Found in `../data/homebrew/homebrew_styles.json` (BJCP 2015, 118 records) while
