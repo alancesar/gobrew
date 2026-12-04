@@ -2,29 +2,33 @@ package hop
 
 import (
 	"math"
-
-	"gobrew/pkg/measure/density"
-	"gobrew/pkg/measure/volume"
 )
 
-// expectedRagerBitterness implements Jackie Rager's formula:
+// expectedRagerBitterness implements Jackie Rager's formula for each
+// addition of h:
 //
 //	U   = (18.11 + 13.86 × tanh((t − 31.32) / 18.27)) / 100
 //	IBU = (U × W_oz × AA × 7462) / (V_gal × (1 + GA))
 //
-// wortGravity is the gravity at the end of the boil and is used directly as
-// the boil gravity for GA; batchSize is the final volume V_gal.
-func (h Hops) expectedRagerBitterness(wortGravity density.Density, batchSize volume.Volume) float64 {
-	ga := calculateGravityAdjustment(wortGravity.InSG())
-	gallons := batchSize.InUSGallons()
+// GA is the gravity adjustment of the end-of-boil gravity and V_gal the final
+// volume (see [finalVolume]). The result is aligned with h, 0 for non-boil
+// additions.
+//
+// The tanh curve is a later fit to the stair-step utilization table Rager
+// published (Zymurgy, special issue 1990), not the table itself. The two
+// differ slightly: at 60 minutes the fit gives 30.8% where the table gives
+// 30.0%. The constant 7462 comes with that fit; Hall ("What's Your IBU",
+// Zymurgy, special issue 1997) uses the table with 7489, the constant of
+// Daniels' equation IBU #1. The fit and its constant were kept on purpose:
+// the curve has no jumps between one minute and the next.
+func (h Hops) expectedRagerBitterness(r BitternessRequest) []float64 {
+	ga := calculateGravityAdjustment(r.WortGravity.InSG())
+	gallons := finalVolume(r.WortVolume, r.BatchSize).InUSGallons()
 
-	var ibu float64
-	for addition := range h.OfApplication(BoilApplication) {
+	return h.perBoilAddition(func(addition Hop) float64 {
 		t := float64(addition.Application.Duration)
 		u := (18.11 + (13.86 * math.Tanh((t-31.32)/18.27))) / 100
 
-		ibu += (u * addition.Quantity.InOunces() * addition.AlphaAcids * 7462) / (gallons * (1 + ga))
-	}
-
-	return ibu
+		return (u * addition.Quantity.InOunces() * addition.AlphaAcids * 7462) / (gallons * (1 + ga))
+	})
 }

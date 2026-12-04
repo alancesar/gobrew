@@ -10,6 +10,18 @@ import (
 	"gobrew/pkg/numeric"
 )
 
+// total returns the total bitterness of h for r, failing the test on error.
+func total(t *testing.T, h Hops, r BitternessRequest) float64 {
+	t.Helper()
+
+	got, err := h.ExpectedBitterness(r)
+	if err != nil {
+		t.Fatalf("ExpectedBitterness() error = %v", err)
+	}
+
+	return got.Total
+}
+
 // TestHops_ExpectedBitterness reproduces the worked example of Ray Daniels,
 // "Designing Great Beers", chapter 9: an English bitter with a target OG of
 // 1.040, boiled as 3 US gal and diluted to 5 US gal in the fermenter, so the
@@ -46,7 +58,12 @@ func TestHops_ExpectedBitterness(t *testing.T) {
 
 			kettleGravity := density.NewInSG((0.040 * 5 / 3) + 1)
 
-			got := h.ExpectedBitterness(kettleGravity, volume.NewInUSGallon(3), volume.NewInUSGallon(5), tt.method)
+			got := total(t, h, BitternessRequest{
+				WortGravity: kettleGravity,
+				WortVolume:  volume.NewInUSGallon(3),
+				BatchSize:   volume.NewInUSGallon(5),
+				Method:      tt.method,
+			})
 			if !numeric.Compare(got, tt.want, 1) {
 				t.Errorf("ExpectedBitterness() = %v, want %v", got, tt.want)
 			}
@@ -69,12 +86,12 @@ func TestHops_ExpectedBitterness_UsesLargerFinalVolume(t *testing.T) {
 	}}
 	sg := density.NewInSG(1.050)
 
-	for _, method := range []Method{DanielsMethod, RagerMethod, TinsethMethod} {
+	for _, method := range []Method{DanielsMethod, RagerMethod, TinsethMethod, GaretzMethod} {
 		t.Run(string(method), func(t *testing.T) {
 			t.Parallel()
 
-			withLosses := h.ExpectedBitterness(sg, volume.NewInUSGallon(5.5), volume.NewInUSGallon(5), method)
-			kettleOnly := h.ExpectedBitterness(sg, volume.NewInUSGallon(5.5), volume.NewInUSGallon(5.5), method)
+			withLosses := total(t, h, BitternessRequest{WortGravity: sg, WortVolume: volume.NewInUSGallon(5.5), BatchSize: volume.NewInUSGallon(5), Method: method})
+			kettleOnly := total(t, h, BitternessRequest{WortGravity: sg, WortVolume: volume.NewInUSGallon(5.5), BatchSize: volume.NewInUSGallon(5.5), Method: method})
 
 			if withLosses != kettleOnly {
 				t.Errorf("IBU with post-boil losses = %v, want %v (kettle volume)", withLosses, kettleOnly)
@@ -83,7 +100,7 @@ func TestHops_ExpectedBitterness_UsesLargerFinalVolume(t *testing.T) {
 	}
 
 	// Daniels, whole hops, 60 min: 0.24 × 1 × 0.1 × 7489 / 5.5 = 32.7.
-	if got := h.ExpectedBitterness(sg, volume.NewInUSGallon(5.5), volume.NewInUSGallon(5), DanielsMethod); !numeric.Compare(got, 32.7, 1) {
+	if got := total(t, h, BitternessRequest{WortGravity: sg, WortVolume: volume.NewInUSGallon(5.5), BatchSize: volume.NewInUSGallon(5), Method: DanielsMethod}); !numeric.Compare(got, 32.7, 1) {
 		t.Errorf("Daniels IBU = %v, want 32.7", got)
 	}
 }
@@ -116,7 +133,12 @@ func TestHops_ExpectedBitterness_TopUp(t *testing.T) {
 				Application: Application{Type: BoilApplication, Duration: 60},
 			}}
 
-			got := h.ExpectedBitterness(density.NewInSG(1.0833), volume.NewInUSGallon(3), volume.NewInUSGallon(5), tt.method)
+			got := total(t, h, BitternessRequest{
+				WortGravity: density.NewInSG(1.0833),
+				WortVolume:  volume.NewInUSGallon(3),
+				BatchSize:   volume.NewInUSGallon(5),
+				Method:      tt.method,
+			})
 			if !numeric.Compare(got, tt.want, 1) {
 				t.Errorf("ExpectedBitterness() = %v, want %v", got, tt.want)
 			}
@@ -128,7 +150,9 @@ func TestHops_ExpectedBitterness_DanielsUsesHopForm(t *testing.T) {
 	t.Parallel()
 
 	gallons := volume.NewInUSGallon(5)
-	bitterness := func(form Form) float64 {
+	bitterness := func(t *testing.T, form Form) float64 {
+		t.Helper()
+
 		h := Hops{{
 			Quantity:    mass.New(1, mass.Ounce),
 			AlphaAcids:  0.1,
@@ -136,16 +160,16 @@ func TestHops_ExpectedBitterness_DanielsUsesHopForm(t *testing.T) {
 			Application: Application{Type: BoilApplication, Duration: 60},
 		}}
 
-		return h.ExpectedBitterness(density.NewInSG(1.050), gallons, gallons, DanielsMethod)
+		return total(t, h, BitternessRequest{WortGravity: density.NewInSG(1.050), WortVolume: gallons, BatchSize: gallons, Method: DanielsMethod})
 	}
 
 	// 60 minutes: 24% utilization for whole hops and 30% for pellets.
 	// IBU = U × 1 oz × 0.1 × 7489 / 5 gal.
-	if got, want := bitterness(WholeHopForm), 35.9; !numeric.Compare(got, want, 1) {
+	if got, want := bitterness(t, WholeHopForm), 35.9; !numeric.Compare(got, want, 1) {
 		t.Errorf("whole hops IBU = %v, want %v", got, want)
 	}
 
-	if got, want := bitterness(PelletHopForm), 44.9; !numeric.Compare(got, want, 1) {
+	if got, want := bitterness(t, PelletHopForm), 44.9; !numeric.Compare(got, want, 1) {
 		t.Errorf("pellet hops IBU = %v, want %v", got, want)
 	}
 }
@@ -160,14 +184,14 @@ func TestHops_ExpectedBitterness_LowGravityHasNoAdjustment(t *testing.T) {
 	}}
 	gallons := volume.NewInUSGallon(5)
 
-	for _, method := range []Method{RagerMethod, DanielsMethod} {
+	for _, method := range []Method{RagerMethod, DanielsMethod, GaretzMethod} {
 		t.Run(string(method), func(t *testing.T) {
 			t.Parallel()
 
 			// Below 1.050 the gravity adjustment is 0, so a lighter wort must
 			// not yield more bitterness than a 1.050 one.
-			light := h.ExpectedBitterness(density.NewInSG(1.030), gallons, gallons, method)
-			cutoff := h.ExpectedBitterness(density.NewInSG(cutoffGravity), gallons, gallons, method)
+			light := total(t, h, BitternessRequest{WortGravity: density.NewInSG(1.030), WortVolume: gallons, BatchSize: gallons, Method: method})
+			cutoff := total(t, h, BitternessRequest{WortGravity: density.NewInSG(cutoffGravity), WortVolume: gallons, BatchSize: gallons, Method: method})
 
 			if light != cutoff {
 				t.Errorf("IBU at 1.030 = %v, want %v (same as at %v)", light, cutoff, cutoffGravity)
@@ -213,7 +237,7 @@ func TestHops_ExpectedBitterness_FullBoil(t *testing.T) {
 			}}
 			gallons := volume.NewInUSGallon(5)
 
-			got := h.ExpectedBitterness(density.NewInSG(tt.og), gallons, gallons, tt.method)
+			got := total(t, h, BitternessRequest{WortGravity: density.NewInSG(tt.og), WortVolume: gallons, BatchSize: gallons, Method: tt.method})
 			if !numeric.Compare(got, tt.want, 1) {
 				t.Errorf("ExpectedBitterness() = %v, want %v", got, tt.want)
 			}

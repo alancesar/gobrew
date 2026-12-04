@@ -1,8 +1,11 @@
 package hop
 
 import (
+	"errors"
+	"fmt"
 	"math"
 
+	"gobrew/pkg/measure/density"
 	"gobrew/pkg/measure/volume"
 )
 
@@ -16,9 +19,66 @@ const (
 	// RagerMethod uses Jackie Rager's formula, which tends to give higher
 	// values than Tinseth for long boils.
 	RagerMethod Method = "rager"
-	// DanielsMethod uses Ray Daniels' table-based utilization.
+	// DanielsMethod uses Ray Daniels' table-based utilization ("Designing
+	// Great Beers", chapter 9). With [BitternessRequest.HopConcentration]
+	// it also applies the book's hop concentration factor.
 	DanielsMethod Method = "daniels"
+	// GaretzMethod uses Mark Garetz's formula, with gravity, elevation
+	// (see [BitternessRequest.ElevationInMeters]) and hopping rate factors.
+	GaretzMethod Method = "garetz"
 )
+
+// ErrUnknownMethod is returned, wrapped, for a [Method] that is not one of
+// the supported methods.
+var ErrUnknownMethod = errors.New("unknown bitterness method")
+
+// ParseMethod returns the [Method] named s ("tinseth", "rager", "daniels" or
+// "garetz", case-sensitive). Any other value returns an error wrapping
+// [ErrUnknownMethod].
+func ParseMethod(s string) (Method, error) {
+	switch m := Method(s); m {
+	case TinsethMethod, RagerMethod, DanielsMethod, GaretzMethod:
+		return m, nil
+	default:
+		return "", fmt.Errorf("%w: %q", ErrUnknownMethod, s)
+	}
+}
+
+// BitternessRequest holds the inputs of [Hops.ExpectedBitterness].
+type BitternessRequest struct {
+	// WortGravity is the gravity in the boil kettle at the end of the boil,
+	// before any water is added. It is used as is as the boil gravity
+	// (Daniels, "Designing Great Beers", chapter 9, C_gravity of equation
+	// IBU #1); it is not a diluted original gravity. For a full boil it
+	// equals the original gravity.
+	WortGravity density.Density
+	// WortVolume is the volume at the end of the boil.
+	WortVolume volume.Volume
+	// BatchSize is the volume in the fermenter, after any water is added.
+	// The formulas use the larger of it and WortVolume as the final volume
+	// (see [finalVolume]).
+	BatchSize volume.Volume
+	// Method is the estimation formula.
+	Method Method
+	// ElevationInMeters is the brewery elevation above sea level, in
+	// meters; zero means sea level. Only [GaretzMethod] uses it.
+	ElevationInMeters float64
+	// HopConcentration applies Daniels' hop concentration factor (chapter
+	// 9, table 9.5) to every boil addition. Only [DanielsMethod] uses it;
+	// the default, false, leaves it out, as the book presents it as an
+	// optional refinement.
+	HopConcentration bool
+}
+
+// Bitterness is the result of [Hops.ExpectedBitterness], in IBU, unrounded.
+type Bitterness struct {
+	// Additions is aligned with the hops passed to
+	// [Hops.ExpectedBitterness]: element i is the bitterness of hop i, and
+	// 0 for additions that are not boiled (dry hops).
+	Additions []float64
+	// Total is the sum of Additions.
+	Total float64
+}
 
 // cutoffGravity is the boil gravity above which Rager, Daniels and Garetz
 // apply a gravity adjustment to the utilization.
@@ -100,4 +160,69 @@ func calculateBignessFactor(sg float64) float64 {
 // minutes.
 func calculateBoilTimeFactor(minutes float64) float64 {
 	return 1 - math.Exp(-0.04*minutes)
+}
+
+// hoppingRateMaxIterations and hoppingRateTolerance bound the fixed-point
+// iteration that solves the hopping rate (hop concentration) factor, which
+// depends on the IBU being computed.
+const (
+	hoppingRateMaxIterations = 20
+	hoppingRateTolerance     = 0.01
+)
+
+// concentrationRatio returns the ratio of the final volume (see
+// [finalVolume]) to the end-of-boil volume, which is never below 1. It is
+// +Inf or NaN for a zero end-of-boil volume.
+func concentrationRatio(r BitternessRequest) float64 {
+	return finalVolume(r.WortVolume, r.BatchSize).InUSGallons() / r.WortVolume.InUSGallons()
+}
+
+// hoppingRateFactor solves Garetz's hopping rate factor, which Daniels calls
+// the hop concentration factor ("Designing Great Beers", chapter 9, table
+// 9.5):
+//
+//	HF = (final vol. ÷ boil vol.) × IBU / 260 + 1
+//
+// where IBU is the book's "desired IBU", the total of every boil addition.
+// base is that total without HF, so IBU = base / HF; since HF depends on the
+// IBU, it is solved by fixed-point iteration, starting from base.
+// concentration is the final to boil volume ratio (see
+// [concentrationRatio]).
+func hoppingRateFactor(base, concentration float64) float64 {
+	hf := 1.0
+	ibu := base
+
+	for range hoppingRateMaxIterations {
+		hf = (concentration * ibu / 260) + 1
+		next := base / hf
+
+		done := math.Abs(next-ibu) < hoppingRateTolerance
+		ibu = next
+
+		if done {
+			break
+		}
+	}
+
+	return hf
+}
+
+// applyHoppingRateFactor divides every addition by the hopping rate factor
+// solved from their total (see [hoppingRateFactor]), in place, so the
+// adjusted additions still add up to the adjusted total.
+func applyHoppingRateFactor(additions []float64, concentration float64) {
+	hf := hoppingRateFactor(sum(additions), concentration)
+	for i := range additions {
+		additions[i] /= hf
+	}
+}
+
+// sum returns the sum of values.
+func sum(values []float64) float64 {
+	var total float64
+	for _, v := range values {
+		total += v
+	}
+
+	return total
 }

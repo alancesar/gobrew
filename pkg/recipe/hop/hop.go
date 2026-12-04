@@ -1,17 +1,17 @@
 // Package hop models hop additions and estimates the bitterness, in IBU
 // (International Bitterness Units), they contribute to a beer.
 //
-// Three estimation methods are supported — Tinseth, Rager and Daniels — see
-// [Method]. The formulas are documented in the project README.
+// Four estimation methods are supported — Tinseth, Rager, Daniels and
+// Garetz — see [Method] and [Hops.ExpectedBitterness]. The formulas are
+// documented in the project README.
 package hop
 
 import (
+	"fmt"
 	"iter"
 	"slices"
 
-	"gobrew/pkg/measure/density"
 	"gobrew/pkg/measure/mass"
-	"gobrew/pkg/measure/volume"
 )
 
 // Form is the physical form of a hop.
@@ -76,31 +76,47 @@ func (h Hops) Filter(applicationType ApplicationType) Hops {
 	return slices.Collect(h.OfApplication(applicationType))
 }
 
-// ExpectedBitterness estimates the bitterness of the boil additions, in IBU,
-// using method. The result is not rounded; round it when presenting it. It
-// returns 0 for an unknown method.
+// ExpectedBitterness estimates the bitterness, in IBU, of the boil additions
+// using r.Method. The values are not rounded; round them when presenting
+// them. It returns an error wrapping [ErrUnknownMethod] if r.Method is not
+// one of the supported methods.
 //
-// wortGravity is the gravity at the end of the boil, before any water is
-// added; it is used as is as the boil gravity by the gravity adjustment (it
-// is not a diluted original gravity). wortVolume is the volume at the end of
-// the boil and batchSize the volume in the fermenter, after any water is
-// added. The formulas use the larger of the two as the final volume, as
-// Daniels prescribes (see [finalVolume]).
-func (h Hops) ExpectedBitterness(
-	wortGravity density.Density,
-	wortVolume, batchSize volume.Volume,
-	method Method,
-) float64 {
-	v := finalVolume(wortVolume, batchSize)
+// [Bitterness.Additions] is aligned with h: element i is the bitterness of
+// h[i], and 0 for additions that are not [BoilApplication] (dry hops add no
+// bitterness). [Bitterness.Total] is their sum.
+//
+// A zero WortVolume or BatchSize gives ±Inf or NaN values: the formulas
+// divide by the final volume, and Garetz (and Daniels with
+// HopConcentration) also by WortVolume. Validate the inputs before calling.
+func (h Hops) ExpectedBitterness(r BitternessRequest) (Bitterness, error) {
+	var additions []float64
 
-	switch method {
+	switch r.Method {
 	case DanielsMethod:
-		return h.expectedDanielsBitterness(wortGravity, v)
+		additions = h.expectedDanielsBitterness(r)
 	case RagerMethod:
-		return h.expectedRagerBitterness(wortGravity, v)
+		additions = h.expectedRagerBitterness(r)
 	case TinsethMethod:
-		return h.expectedTinsethBitterness(wortGravity, v)
+		additions = h.expectedTinsethBitterness(r)
+	case GaretzMethod:
+		additions = h.expectedGaretzBitterness(r)
 	default:
-		return 0
+		return Bitterness{}, fmt.Errorf("%w: %q", ErrUnknownMethod, r.Method)
 	}
+
+	return Bitterness{Additions: additions, Total: sum(additions)}, nil
+}
+
+// perBoilAddition returns a slice aligned with h whose element i is ibu(h[i])
+// for boil additions and 0 for the others.
+func (h Hops) perBoilAddition(ibu func(Hop) float64) []float64 {
+	additions := make([]float64, len(h))
+
+	for i, addition := range h {
+		if addition.Application.Type == BoilApplication {
+			additions[i] = ibu(addition)
+		}
+	}
+
+	return additions
 }
