@@ -11,6 +11,8 @@ import (
 )
 
 func TestList_ExpectedGravity(t *testing.T) {
+	t.Parallel()
+
 	type args struct {
 		efficiency  float64
 		attenuation float64
@@ -53,6 +55,8 @@ func TestList_ExpectedGravity(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			gotOG, gotFG := tt.fl.ExpectedGravity(tt.args.efficiency, tt.args.attenuation, tt.args.batchSize)
 			if gotOG != tt.wantOG {
 				t.Errorf("ExpectedGravity() gotOG = %v, want %v", gotOG, tt.wantOG)
@@ -65,6 +69,8 @@ func TestList_ExpectedGravity(t *testing.T) {
 }
 
 func TestList_ExpectedPreBoilGravity(t *testing.T) {
+	t.Parallel()
+
 	type args struct {
 		efficiency    float64
 		wortCollected volume.Volume
@@ -103,6 +109,8 @@ func TestList_ExpectedPreBoilGravity(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := tt.fl.ExpectedPreBoilGravity(tt.args.efficiency, tt.args.wortCollected); got != tt.want {
 				t.Errorf("ExpectedPreBoilGravity() = %v, want %v", got, tt.want)
 			}
@@ -111,6 +119,8 @@ func TestList_ExpectedPreBoilGravity(t *testing.T) {
 }
 
 func TestList_ExpectedColor(t *testing.T) {
+	t.Parallel()
+
 	type args struct {
 		batchSize volume.Volume
 	}
@@ -161,6 +171,8 @@ func TestList_ExpectedColor(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := tt.fl.ExpectedColor(tt.args.batchSize); !numeric.Compare(got.InSRM(), tt.want.InSRM(), 4) {
 				t.Errorf("ExpectedColor() = %v, want %v", got, tt.want)
 			}

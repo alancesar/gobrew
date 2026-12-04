@@ -8,6 +8,8 @@ import (
 )
 
 func TestVolume_In(t *testing.T) {
+	t.Parallel()
+
 	type fields struct {
 		v float64
 		u Unit
@@ -90,6 +92,8 @@ func TestVolume_In(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			v := Volume{
 				amount: tt.fields.v,
 				unit:   tt.fields.u,
@@ -102,6 +106,8 @@ func TestVolume_In(t *testing.T) {
 }
 
 func TestVolume_In_USUnits(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name   string
 		volume Volume
@@ -141,6 +147,8 @@ func TestVolume_In_USUnits(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := tt.volume.In(tt.unit); !numeric.Compare(got, tt.want, 5) {
 				t.Errorf("In() = %v, want %v", got, tt.want)
 			}
@@ -149,6 +157,8 @@ func TestVolume_In_USUnits(t *testing.T) {
 }
 
 func TestUnit_inLiters_AllUnitsDefined(t *testing.T) {
+	t.Parallel()
+
 	for unit := Milliliter; unit <= USPint; unit++ {
 		if got := unit.inLiters(); got <= 0 {
 			t.Errorf("unit %d inLiters() = %v, want > 0", unit, got)
@@ -157,6 +167,8 @@ func TestUnit_inLiters_AllUnitsDefined(t *testing.T) {
 }
 
 func TestUnit_Symbol_NoSurroundingSpaces(t *testing.T) {
+	t.Parallel()
+
 	for unit := Milliliter; unit <= USPint; unit++ {
 		symbol := unit.Symbol()
 		if symbol == "" || strings.TrimSpace(symbol) != symbol {
@@ -166,6 +178,8 @@ func TestUnit_Symbol_NoSurroundingSpaces(t *testing.T) {
 }
 
 func TestVolume_InUSGallons(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name   string
 		volume Volume
@@ -177,6 +191,8 @@ func TestVolume_InUSGallons(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := tt.volume.InUSGallons(); !numeric.Compare(got, tt.want, 5) {
 				t.Errorf("InUSGallons() = %v, want %v", got, tt.want)
 			}

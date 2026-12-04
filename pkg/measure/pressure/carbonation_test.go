@@ -8,6 +8,8 @@ import (
 )
 
 func TestVolumesOfCarbonationAtElevation(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name      string
 		elevation float64
@@ -18,6 +20,8 @@ func TestVolumesOfCarbonationAtElevation(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			got := VolumesOfCarbonationAtElevation(NewInPSI(14.0), temperature.NewInCelsius(5), tt.elevation)
 			if !numeric.Compare(got, tt.want, 3) {
 				t.Errorf("VolumesOfCarbonationAtElevation() = %v, want %v", got, tt.want)
@@ -27,6 +31,8 @@ func TestVolumesOfCarbonationAtElevation(t *testing.T) {
 }
 
 func TestVolumesOfCarbonation(t *testing.T) {
+	t.Parallel()
+
 	type args struct {
 		pressure    Pressure
 		temperature temperature.Temperature
@@ -47,6 +53,8 @@ func TestVolumesOfCarbonation(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := VolumesOfCarbonation(tt.args.pressure, tt.args.temperature); got != tt.want {
 				t.Errorf("VolumesOfCarbonation() = %v, want %v", got, tt.want)
 			}

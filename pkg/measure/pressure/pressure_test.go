@@ -7,6 +7,8 @@ import (
 )
 
 func TestPressure_InPSI(t *testing.T) {
+	t.Parallel()
+
 	type fields struct {
 		v float64
 		u Unit
@@ -47,6 +49,8 @@ func TestPressure_InPSI(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			p := &Pressure{
 				amount: tt.fields.v,
 				unit:   tt.fields.u,
@@ -59,6 +63,8 @@ func TestPressure_InPSI(t *testing.T) {
 }
 
 func TestPressure_InKgfcm2(t *testing.T) {
+	t.Parallel()
+
 	type fields struct {
 		v float64
 		u Unit
@@ -99,6 +105,8 @@ func TestPressure_InKgfcm2(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			p := &Pressure{
 				amount: tt.fields.v,
 				unit:   tt.fields.u,
@@ -111,6 +119,8 @@ func TestPressure_InKgfcm2(t *testing.T) {
 }
 
 func TestPressure_InBar(t *testing.T) {
+	t.Parallel()
+
 	type fields struct {
 		v float64
 		u Unit
@@ -151,6 +161,8 @@ func TestPressure_InBar(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			p := &Pressure{
 				amount: tt.fields.v,
 				unit:   tt.fields.u,
@@ -163,6 +175,8 @@ func TestPressure_InBar(t *testing.T) {
 }
 
 func TestNewInPSI(t *testing.T) {
+	t.Parallel()
+
 	type args struct {
 		value float64
 	}
@@ -184,6 +198,8 @@ func TestNewInPSI(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := NewInPSI(tt.args.value); got != tt.want {
 				t.Errorf("NewInPSI() = %v, want %v", got, tt.want)
 			}
@@ -192,6 +208,8 @@ func TestNewInPSI(t *testing.T) {
 }
 
 func TestNewInKgfcm2(t *testing.T) {
+	t.Parallel()
+
 	type args struct {
 		value float64
 	}
@@ -213,6 +231,8 @@ func TestNewInKgfcm2(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := NewInKgfcm2(tt.args.value); got != tt.want {
 				t.Errorf("NewInKgfcm2() = %v, want %v", got, tt.want)
 			}
@@ -221,6 +241,8 @@ func TestNewInKgfcm2(t *testing.T) {
 }
 
 func TestNewInBar(t *testing.T) {
+	t.Parallel()
+
 	type args struct {
 		value float64
 	}
@@ -242,6 +264,8 @@ func TestNewInBar(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := NewInBar(tt.args.value); got != tt.want {
 				t.Errorf("NewInBar() = %v, want %v", got, tt.want)
 			}

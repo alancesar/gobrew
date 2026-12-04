@@ -7,6 +7,8 @@ import (
 )
 
 func TestColor_RGBA_ImageColorContract(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name  string
 		color Color
@@ -25,6 +27,8 @@ func TestColor_RGBA_ImageColorContract(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			var c stdcolor.Color = tt.color
 			if got := stdcolor.NRGBAModel.Convert(c); got != tt.want {
 				t.Errorf("NRGBAModel.Convert() = %v, want %v", got, tt.want)
@@ -34,6 +38,8 @@ func TestColor_RGBA_ImageColorContract(t *testing.T) {
 }
 
 func TestColor_RGB8(t *testing.T) {
+	t.Parallel()
+
 	r, g, b := NewInSRM(24).RGB8()
 	if r != 130 || g != 30 || b != 0 {
 		t.Errorf("RGB8() = %v, %v, %v, want 130, 30, 0", r, g, b)
@@ -41,6 +47,8 @@ func TestColor_RGB8(t *testing.T) {
 }
 
 func TestColor_UnitConversion_RoundTrip(t *testing.T) {
+	t.Parallel()
+
 	const epsilon = 1e-9
 
 	for _, srm := range []float64{1, 10, 24, 40} {

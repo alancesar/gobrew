@@ -10,6 +10,8 @@ import (
 )
 
 func TestExpectedGaretzBitterness(t *testing.T) {
+	t.Parallel()
+
 	twoAdditions := Hops{
 		{
 			Quantity:   mass.New(1.5, mass.Ounce),
@@ -112,6 +114,8 @@ func TestExpectedGaretzBitterness(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			got := expectedGaretzBitterness(tt.args.request)
 			if !numeric.Compare(got, tt.want, 1) {
 				t.Errorf("expectedGaretzBitterness() = %v, want %v", got, tt.want)

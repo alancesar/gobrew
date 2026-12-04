@@ -5,6 +5,8 @@ import (
 )
 
 func TestMass_In(t *testing.T) {
+	t.Parallel()
+
 	type fields struct {
 		amount float64
 		unit   Unit
@@ -98,6 +100,8 @@ func TestMass_In(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			m := Mass{
 				amount: tt.fields.amount,
 				unit:   tt.fields.unit,
@@ -110,6 +114,8 @@ func TestMass_In(t *testing.T) {
 }
 
 func TestNewInPound(t *testing.T) {
+	t.Parallel()
+
 	type args struct {
 		value float64
 	}
@@ -131,6 +137,8 @@ func TestNewInPound(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := NewInPound(tt.args.value); got != tt.want {
 				t.Errorf("NewInPound() = %v, want %v", got, tt.want)
 			}
@@ -139,6 +147,8 @@ func TestNewInPound(t *testing.T) {
 }
 
 func TestNewInGram(t *testing.T) {
+	t.Parallel()
+
 	type args struct {
 		value float64
 	}
@@ -160,6 +170,8 @@ func TestNewInGram(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := NewInGram(tt.args.value); got != tt.want {
 				t.Errorf("NewInGram() = %v, want %v", got, tt.want)
 			}
@@ -168,6 +180,8 @@ func TestNewInGram(t *testing.T) {
 }
 
 func TestNewInKilogram(t *testing.T) {
+	t.Parallel()
+
 	type args struct {
 		value float64
 	}
@@ -189,6 +203,8 @@ func TestNewInKilogram(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := NewInKilogram(tt.args.value); got != tt.want {
 				t.Errorf("NewInGram() = %v, want %v", got, tt.want)
 			}

@@ -3,6 +3,8 @@ package numeric
 import "testing"
 
 func TestFormat(t *testing.T) {
+	t.Parallel()
+
 	type args struct {
 		value float64
 	}
@@ -21,6 +23,8 @@ func TestFormat(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := Format(tt.args.value); got != tt.want {
 				t.Errorf("Format() = %v, want %v", got, tt.want)
 			}
@@ -29,6 +33,8 @@ func TestFormat(t *testing.T) {
 }
 
 func TestFormatWithPrecision(t *testing.T) {
+	t.Parallel()
+
 	type args struct {
 		value     float64
 		precision int
@@ -49,6 +55,8 @@ func TestFormatWithPrecision(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := FormatWithPrecision(tt.args.value, tt.args.precision); got != tt.want {
 				t.Errorf("FormatWithPrecision() = %v, want %v", got, tt.want)
 			}
@@ -57,6 +65,8 @@ func TestFormatWithPrecision(t *testing.T) {
 }
 
 func TestRound(t *testing.T) {
+	t.Parallel()
+
 	type args struct {
 		input   float64
 		decimal int
@@ -93,6 +103,8 @@ func TestRound(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := Round(tt.args.input, tt.args.decimal); got != tt.want {
 				t.Errorf("Round() = %v, want %v", got, tt.want)
 			}
@@ -101,6 +113,8 @@ func TestRound(t *testing.T) {
 }
 
 func TestCompare(t *testing.T) {
+	t.Parallel()
+
 	type args struct {
 		a         float64
 		b         float64
@@ -141,6 +155,8 @@ func TestCompare(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := Compare(tt.args.a, tt.args.b, tt.args.precision); got != tt.want {
 				t.Errorf("Compare() = %v, want %v", got, tt.want)
 			}
