@@ -22,7 +22,7 @@ make lint         # run golangci-lint (configured in .golangci.yml)
 | Path              | Contents                                                                                                |
 |-------------------|---------------------------------------------------------------------------------------------------------|
 | `pkg/measure/...` | Immutable measurement types (color, density, mass, pressure, temperature, volume) and unit conversions. |
-| `pkg/recipe/...`  | Brewing formulas: alcohol, fermentables (gravity, color), hops (IBU), priming.                                    |
+| `pkg/recipe/...`  | Brewing formulas: alcohol, fermentables (gravity, color), hops (IBU), priming, styles (BJCP range check), yeast.  |
 | `pkg/numeric`     | Float formatting, rounding and comparison helpers.                                                      |
 
 ## Gravity
@@ -229,6 +229,27 @@ the hop form is ignored.
   for a target volumes of CO₂, discounting the residual CO₂ left by
   fermentation (`carbonation.ResidualCO2`). This is not from Daniels; see
   TODO.md section 12.
+
+## Style check
+
+`style.Style` holds the BJCP 2015 vital statistics (OG, FG, IBU, SRM, ABV) as
+optional ranges; a nil range means the guidelines give no figure. `Check`
+compares a `style.Stats` with them and returns one verdict per statistic
+(`Below`, `Within`, `Above` or `Unknown`); limits are inclusive.
+`Result.InStyle` is true when no defined statistic is out of range.
+
+```go
+res := apa.Check(style.Stats{OG: og, FG: fg, Bitterness: ibu, Color: srm, AlcoholByVolume: abv})
+if !res.InStyle() { /* res.Bitterness == style.Above, ... */ }
+```
+
+## Yeast
+
+`yeast.Yeast` describes a strain: laboratory, product, form (dry or liquid),
+attenuation range, fermentation temperature range and flocculation.
+`ExpectedAttenuation` is the midpoint of the attenuation range, ready to feed
+the fermentable gravity estimate; `InTemperatureRange` checks a fermentation
+temperature.
 
 ## References
 
