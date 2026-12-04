@@ -1,7 +1,6 @@
 package mass
 
 import (
-	"reflect"
 	"testing"
 )
 
@@ -132,7 +131,7 @@ func TestNewInPound(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := NewInPound(tt.args.value); !reflect.DeepEqual(got, tt.want) {
+			if got := NewInPound(tt.args.value); got != tt.want {
 				t.Errorf("NewInPound() = %v, want %v", got, tt.want)
 			}
 		})
@@ -161,7 +160,7 @@ func TestNewInGram(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := NewInGram(tt.args.value); !reflect.DeepEqual(got, tt.want) {
+			if got := NewInGram(tt.args.value); got != tt.want {
 				t.Errorf("NewInGram() = %v, want %v", got, tt.want)
 			}
 		})
@@ -190,7 +189,7 @@ func TestNewInKilogram(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := NewInKilogram(tt.args.value); !reflect.DeepEqual(got, tt.want) {
+			if got := NewInKilogram(tt.args.value); got != tt.want {
 				t.Errorf("NewInGram() = %v, want %v", got, tt.want)
 			}
 		})

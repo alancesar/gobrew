@@ -1,7 +1,6 @@
 package temperature
 
 import (
-	"reflect"
 	"testing"
 )
 
@@ -139,7 +138,7 @@ func TestNewInCelsius(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := NewInCelsius(tt.args.value); !reflect.DeepEqual(got, tt.want) {
+			if got := NewInCelsius(tt.args.value); got != tt.want {
 				t.Errorf("NewInCelsius() = %v, want %v", got, tt.want)
 			}
 		})
@@ -168,7 +167,7 @@ func TestNewInFahrenheit(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := NewInFahrenheit(tt.args.value); !reflect.DeepEqual(got, tt.want) {
+			if got := NewInFahrenheit(tt.args.value); got != tt.want {
 				t.Errorf("NewInFahrenheit() = %v, want %v", got, tt.want)
 			}
 		})

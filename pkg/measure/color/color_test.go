@@ -2,7 +2,6 @@ package color
 
 import (
 	"math"
-	"reflect"
 	"testing"
 
 	"gobrew/pkg/numeric"
@@ -30,7 +29,7 @@ func TestNewInSRM(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := NewInSRM(tt.args.amount); !reflect.DeepEqual(got, tt.want) {
+			if got := NewInSRM(tt.args.amount); got != tt.want {
 				t.Errorf("NewInSRM() = %v, want %v", got, tt.want)
 			}
 		})
@@ -59,7 +58,7 @@ func TestNewInEBC(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := NewInEBC(tt.args.v); !reflect.DeepEqual(got, tt.want) {
+			if got := NewInEBC(tt.args.v); got != tt.want {
 				t.Errorf("NewInEBC() = %v, want %v", got, tt.want)
 			}
 		})
@@ -88,7 +87,7 @@ func TestNewInLovibond(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := NewInLovibond(tt.args.value); !reflect.DeepEqual(got, tt.want) {
+			if got := NewInLovibond(tt.args.value); got != tt.want {
 				t.Errorf("NewInLovibond() = %v, want %v", got, tt.want)
 			}
 		})
