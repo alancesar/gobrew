@@ -112,6 +112,37 @@ regenerated.
 - **Open:** add a generator to the repository (for example a Go command
   under `cmd/`), or treat the SQL as the source of truth from now on.
 
+## Hops
+
+### Substitutes from a second source
+
+`homebrew_hops.json` has no substitutes. They come from
+`../data/beer-database/mongo-seed/hops.json`, an older export of 140 hops
+whose `substitutes` field is free text ("Challenger, Northdown").
+
+- **Applied:** 333 links for 124 hops in `hop_substitutes`. The relation is
+  directional, as in the source: B listed for A does not make A a substitute
+  for B. Names were matched to the seed slugs by hand:
+  - qualified names map to their variant: "German Magnum" -> `magnum`,
+    "Saaz (US)" -> `saaz-us`, "Tettnanger (US & German)" -> both;
+  - bare names with several variants (Cascade, Magnum, Northern Brewer,
+    Cluster, Fuggle, Perle, Saaz, Tettnang, Willamette, Brewer's Gold) take
+    the variant of the citing hop's country, or the original variety;
+    a bare "Hallertau" is the German one, even when a New Zealand hop
+    cites it;
+  - "Possibly …" entries (Boadicea, Riwaka) are kept as plain substitutes.
+- **Open:**
+  - Six source hops are not in the seed catalog, so their substitutes were
+    dropped: Falconer's Flight 7 C's Blend, Jarrylo, Meridian, Super Alpha,
+    Super Galena, Tomahawk. Jarrylo is also cited as a substitute for Huell
+    Melon.
+  - Vague entries were skipped: "Any Golding variety" (First Gold), "Any
+    Hallertau" (Hallertau Mittelfrüh), "Any high alpha hop" (Omega), "Any
+    Noble hop" (Ultra), "Unknown" (Citra). "Goldings" (Progress) was not
+    mapped, since the catalog has several Goldings.
+  - The bare-name rule is a guess; review the links of hops that cite
+    Northern Brewer or Hallertau without a country.
+
 ## Styles
 
 Found in `../data/homebrew/homebrew_styles.json` (BJCP 2015, 118 records) while
@@ -184,6 +215,37 @@ Historical Beer as a whole. Every style has tags.
 - **Open:** `sour-ale-family` (Flanders Red Ale, Oud Bruin) and
   `specialty-family` (the six Specialty IPAs) are used but not listed in the
   reference table. They are kept, since they are not variants of another tag.
+
+### Glassware
+
+The glass comes from a glassware guide
+(<https://claude.ai/artifact/TrpgKdFUXhtHfJJXE345qF>) that consolidates three
+Brazilian sources: Calculadora de Cerveja, Sr. Geladão and the "Cada um na
+sua" infographic. It recommends 12 glasses for generic style names
+("Stout", "Pilsen", "Cervejas ácidas"), often the same name for several
+glasses.
+
+- **Applied:** `glassware` (12 glasses) and a nullable `style.glassware_id`,
+  set for 59 styles; the other 59 are not mentioned in the guide and stay
+  `NULL`. One glass per style, chosen like this:
+  - the glass recommended by more sources wins: Stout -> Pint (2 sources)
+    over Snifter / Tulip (1 each); Belgian Strong Ale -> Tulip over Chalice;
+    Pilsen -> Pilsner over Shaker / Mug; American Lager -> Shaker over Mug;
+  - "IPA" -> Tulip (2 sources) over the IPA glass and "lighter IPA" -> Pint
+    (1 each), for American IPA, English IPA and the six Specialty IPAs;
+  - ties: Porter (Pint / Snifter, 1 source each) -> Pint for English and
+    American Porter, Snifter for the stronger Baltic Porter; Double IPA
+    (Snifter as "Imperial IPA" / IPA glass, same source) -> IPA glass;
+  - generic names mapped to BJCP styles: "Cervejas trapistas" -> 26A-26C
+    (26D goes to Tulip as a Belgian strong ale); "Cervejas ácidas" ->
+    23A-23C; "Czech Lager" -> 03A-03D; "Belgian Ale" -> Belgian Pale Ale and
+    Belgian Blond Ale; "Premium Lager" -> International Pale Lager;
+    "Oktoberfest" -> Festbier; "Helles" -> Munich Helles only.
+- **Open:** names too generic to map were left out ("Ales em geral",
+  "Lager", "Lagers", "Cervejas delicadas", "Método champenoise"), and so was
+  Weiss under Chalice (one source, against Weizen in the others). Review the
+  tie-breaks above, and whether styles such as Helles Bock, Weizenbock or
+  Wheatwine should get a glass.
 
 ### Saison ranges per variant
 
