@@ -22,7 +22,7 @@ make lint         # run golangci-lint (configured in .golangci.yml)
 | Path              | Contents                                                                                                |
 |-------------------|---------------------------------------------------------------------------------------------------------|
 | `pkg/measure/...` | Immutable measurement types (color, density, mass, pressure, temperature, volume) and unit conversions. |
-| `pkg/recipe/...`  | Brewing formulas: alcohol, fermentables (gravity, color), hops (IBU).                                   |
+| `pkg/recipe/...`  | Brewing formulas: alcohol, fermentables (gravity, color), hops (IBU), priming.                                    |
 | `pkg/numeric`     | Float formatting, rounding and comparison helpers.                                                      |
 
 ## Gravity

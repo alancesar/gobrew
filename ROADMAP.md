@@ -29,10 +29,10 @@ screen.
 | ABV, ABW, apparent attenuation (02, 04, 05) | ✅ | `alcohol.CalculateStrength` |
 | IBU by Tinseth, Rager and Daniels (02 "Amargor por fórmula") | ✅ | `hop.Hops.ExpectedBitterness` |
 | IBU by Garetz, with altitude (02, "em breve") | ✅ | `hop.GaretzMethod`, with `BitternessRequest.ElevationInMeters` |
-| Refractometer with WCF (04, 08) | 🟡 | `density.RefractometerCorrection` covers fermenting wort. Missing: Brix → SG for unfermented wort divided by the WCF (pre-boil reading in 08). Check that the correction is Terrill's, as the screen says |
+| Refractometer with WCF (04, 08) | ✅ | `density.RefractometerCorrection` covers fermenting wort. `density.FromRefractometer` for unfermented wort (pre-boil reading in 08). The correction is Terrill's |
 | Forced carbonation: pressure, temperature, altitude → vol CO₂ (05) | ✅ | `pressure.VolumesOfCarbonationAtElevation` |
-| Bottle priming (05 "Garrafa · priming", "em breve") | ❌ | Sugar amount for a target vol CO₂ |
-| BU:GU ratio and the malty ↔ hoppy scale (02) | ❌ | IBU ÷ gravity units |
+| Bottle priming (05 "Garrafa · priming", "em breve") | ✅ | `carbonation.PrimingSugar` (not from the book, TODO.md item 12) |
+| BU:GU ratio and the malty ↔ hoppy scale (02) | ✅ | `hop.BUGU`; the scale itself is presentation |
 | GU and % of grist per fermentable (02) | ✅ | `fermentable.List.Contributions` |
 | IBU per hop addition (02) | ✅ | `hop.Bitterness.Additions` |
 | "No estilo" check against the BJCP ranges (02) | ❌ | Ranges exist in `seed/style_*.sql`; there is no Go `Style` type |
@@ -169,12 +169,13 @@ pass today (`make test`). Items are grouped by kind; each names the file.
 
 ### Robustness
 
-6. 🟡 **Degenerate inputs give NaN or ±Inf:** `alcohol.CalculateStrength` with
+6. ✅ **Degenerate inputs give NaN or ±Inf:** `alcohol.CalculateStrength` with
    OG = 1.000 (attenuation is 0/0) or OG ≥ 1.775; `ExpectedGravity`,
    `ExpectedColor` and every IBU method with a zero volume; Garetz with a
    zero end-of-boil volume. These are fine for a library, but should be
    documented, or turned into errors once inputs come from users (app,
-   section 4).
+   section 4). *Done:* documented in each doc comment; errors are left for
+   input validation in the app.
 7. ✅ **Unknown IBU method returns 0** (`hop.Hops.ExpectedBitterness`): a typo in
    a stored "default IBU formula" (equipment profile) would show 0 IBU. Return
    an error, or validate `Method` when parsing. *Done:* `ErrUnknownMethod`
@@ -192,10 +193,11 @@ pass today (`make test`). Items are grouped by kind; each names the file.
 10. ✅ **GU and % of grist per fermentable (02):** export a per-item breakdown
     (points, GU, % of the grist by weight and by points) instead of the
     private `points` total.
-11. **Pre-boil refractometer reading (08):** add
+11. ✅ **Pre-boil refractometer reading (08):** add
     `density.FromRefractometer(brix, wcf)`, which returns `Brix ÷ WCF` for
     unfermented wort. Today a caller has to divide by hand.
-12. **Small additions with known formulas:** BU:GU (`IBU ÷ ((OG − 1) × 1000)`);
+12. ✅ **Small additions with known formulas:** BU:GU (`IBU ÷ ((OG − 1) × 1000)`);
     bottle priming (sugar for a target vol CO₂, from the residual CO₂ at the
     highest fermentation temperature); brewhouse efficiency from the measured
-    volume and gravity (03), the inverse of `calculateGravity`.
+    volume and gravity (03), the inverse of `calculateGravity`. *Done:*
+    `hop.BUGU`, `carbonation.PrimingSugar`, `fermentable.List.Efficiency`.
