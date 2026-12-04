@@ -111,24 +111,71 @@ func (c Color) InLovibond() float64 {
 	return c.In(Lovibond)
 }
 
-// RGBA implements [image/color.Color]. It returns the alpha-premultiplied
-// 16-bit (0–0xffff) components of the beer shade for this color; the color is
-// always fully opaque. See [Color.RGB8] for the 8-bit values.
+// RGBA implements [image/color.Color], so a Color can be used directly with
+// the standard image packages (e.g. [image/color.NRGBAModel] or
+// [image/draw]). It returns the alpha-premultiplied 16-bit (0–0xffff)
+// components of the beer shade for this color; the color is always fully
+// opaque.
+//
+// The shade is interpolated between the table entries of the two nearest
+// integer SRM values (see [Color.RGB8]) and computed at 16-bit precision, so
+// it is not rounded to 8 bits first.
 func (c Color) RGBA() (r, g, b, a uint32) {
-	r8, g8, b8 := c.RGB8()
+	rf, gf, bf := c.shade()
 
-	return uint32(r8) * 0x101, uint32(g8) * 0x101, uint32(b8) * 0x101, 0xffff
+	return to16(rf), to16(gf), to16(bf), 0xffff
 }
 
 // RGB8 returns the 8-bit (0–255) red, green and blue components of the beer
-// shade for this color. The SRM value is rounded and clamped to the 1–40
-// range before the lookup, so very pale or very dark colors map to the palest
-// or darkest shade available.
+// shade for this color.
+//
+// The shade table holds one color per integer SRM from 1 to 40. A fractional
+// SRM is linearly interpolated between its two neighbors, so the color
+// changes smoothly instead of in 1 SRM (about 2 EBC) steps; an integer SRM
+// returns its table entry exactly. The SRM value is clamped to the 1–40 range
+// first, so very pale or very dark colors map to the palest or darkest shade
+// available.
 func (c Color) RGB8() (r, g, b uint8) {
-	srm := int(math.Round(c.In(SRM)))
-	srm = max(minSRMValue, min(srm, maxSRMValue))
+	rf, gf, bf := c.shade()
 
-	return srmToRGB[srm].RGB8()
+	return to8(rf), to8(gf), to8(bf)
+}
+
+// shade returns the beer shade for c as 8-bit-scale channel values
+// (0–255, not rounded), interpolated in sRGB between the table entries of the
+// two integer SRM values around c. The table is itself an approximation and
+// neighbors are close, so interpolating in a linear-light space would not
+// make a visible difference. A NaN SRM maps to the palest shade.
+func (c Color) shade() (r, g, b float64) {
+	srm := c.In(SRM)
+	if math.IsNaN(srm) {
+		srm = minSRMValue
+	}
+
+	srm = max(minSRMValue, min(srm, maxSRMValue))
+	lower := int(srm) // srm >= 1, so the conversion floors it
+	upper := min(lower+1, maxSRMValue)
+	t := srm - float64(lower)
+
+	r0, g0, b0 := srmToRGB[lower].RGB8()
+	r1, g1, b1 := srmToRGB[upper].RGB8()
+
+	return lerp(r0, r1, t), lerp(g0, g1, t), lerp(b0, b1, t)
+}
+
+// lerp returns the value t (0–1) of the way from a to b.
+func lerp(a, b uint8, t float64) float64 {
+	return float64(a) + (float64(b)-float64(a))*t
+}
+
+// to8 rounds an 8-bit-scale channel value (0–255) to uint8.
+func to8(v float64) uint8 {
+	return uint8(math.Round(v))
+}
+
+// to16 scales an 8-bit-scale channel value (0–255) to 16 bits (0–0xffff).
+func to16(v float64) uint32 {
+	return uint32(math.Round(v * 0x101))
 }
 
 // String formats the color for display, e.g. "10 SRM", "8 EBC" or "9°L".
