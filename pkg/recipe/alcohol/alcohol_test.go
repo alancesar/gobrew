@@ -2,7 +2,6 @@ package alcohol
 
 import (
 	"math"
-	"reflect"
 	"testing"
 
 	"gobrew/pkg/measure/density"
@@ -36,8 +35,8 @@ func Test_CalculateStrength(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := CalculateStrength(tt.args.og, tt.args.fg)
-			if !reflect.DeepEqual(got.AlcoholByVolume, tt.want.AlcoholByVolume) ||
-				!reflect.DeepEqual(got.Attenuation, tt.want.Attenuation) ||
+			if got.AlcoholByVolume != tt.want.AlcoholByVolume ||
+				got.Attenuation != tt.want.Attenuation ||
 				math.Abs(got.AlcoholByWeight-tt.want.AlcoholByWeight) > 1e-9 {
 				t.Errorf("Calculate() = %v, want %v", got, tt.want)
 			}

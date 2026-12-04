@@ -1,7 +1,6 @@
 package fermentable
 
 import (
-	"reflect"
 	"testing"
 
 	"gobrew/pkg/measure/color"
@@ -55,10 +54,10 @@ func TestList_ExpectedGravity(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			gotOG, gotFG := tt.fl.ExpectedGravity(tt.args.efficiency, tt.args.attenuation, tt.args.batchSize)
-			if !reflect.DeepEqual(gotOG, tt.wantOG) {
+			if gotOG != tt.wantOG {
 				t.Errorf("ExpectedGravity() gotOG = %v, want %v", gotOG, tt.wantOG)
 			}
-			if !reflect.DeepEqual(gotFG, tt.wantFG) {
+			if gotFG != tt.wantFG {
 				t.Errorf("ExpectedGravity() gotFG = %v, want %v", gotFG, tt.wantFG)
 			}
 		})
@@ -104,7 +103,7 @@ func TestList_ExpectedPreBoilGravity(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := tt.fl.ExpectedPreBoilGravity(tt.args.efficiency, tt.args.wortCollected); !reflect.DeepEqual(got, tt.want) {
+			if got := tt.fl.ExpectedPreBoilGravity(tt.args.efficiency, tt.args.wortCollected); got != tt.want {
 				t.Errorf("ExpectedPreBoilGravity() = %v, want %v", got, tt.want)
 			}
 		})

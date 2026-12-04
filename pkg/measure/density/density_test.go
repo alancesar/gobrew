@@ -1,7 +1,6 @@
 package density
 
 import (
-	"reflect"
 	"testing"
 
 	"gobrew/pkg/numeric"
@@ -29,7 +28,7 @@ func TestNewInSG(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := NewInSG(tt.args.value); !reflect.DeepEqual(got, tt.want) {
+			if got := NewInSG(tt.args.value); got != tt.want {
 				t.Errorf("NewInSG() = %v, want %v", got, tt.want)
 			}
 		})
@@ -58,7 +57,7 @@ func TestNewInBrix(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := NewInBrix(tt.args.value); !reflect.DeepEqual(got, tt.want) {
+			if got := NewInBrix(tt.args.value); got != tt.want {
 				t.Errorf("NewInBrix() = %v, want %v", got, tt.want)
 			}
 		})

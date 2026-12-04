@@ -1,7 +1,6 @@
 package pressure
 
 import (
-	"reflect"
 	"testing"
 
 	"gobrew/pkg/numeric"
@@ -185,7 +184,7 @@ func TestNewInPSI(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := NewInPSI(tt.args.value); !reflect.DeepEqual(got, tt.want) {
+			if got := NewInPSI(tt.args.value); got != tt.want {
 				t.Errorf("NewInPSI() = %v, want %v", got, tt.want)
 			}
 		})
@@ -214,7 +213,7 @@ func TestNewInKgfcm2(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := NewInKgfcm2(tt.args.value); !reflect.DeepEqual(got, tt.want) {
+			if got := NewInKgfcm2(tt.args.value); got != tt.want {
 				t.Errorf("NewInKgfcm2() = %v, want %v", got, tt.want)
 			}
 		})
@@ -243,7 +242,7 @@ func TestNewInBar(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := NewInBar(tt.args.value); !reflect.DeepEqual(got, tt.want) {
+			if got := NewInBar(tt.args.value); got != tt.want {
 				t.Errorf("NewInBar() = %v, want %v", got, tt.want)
 			}
 		})
