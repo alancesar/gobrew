@@ -28,13 +28,13 @@ screen.
 | Beer swatch, interpolated shade (02, 09) | ✅ | `color.Color.RGB8` |
 | ABV, ABW, apparent attenuation (02, 04, 05) | ✅ | `alcohol.CalculateStrength` |
 | IBU by Tinseth, Rager and Daniels (02 "Amargor por fórmula") | ✅ | `hop.Hops.ExpectedBitterness` |
-| IBU by Garetz, with altitude (02, "em breve") | 🟡 | `expectedGaretzBitterness` exists but is not a `Method` (TODO.md, item 5) |
+| IBU by Garetz, with altitude (02, "em breve") | ✅ | `hop.GaretzMethod`, with `BitternessRequest.ElevationInMeters` |
 | Refractometer with WCF (04, 08) | 🟡 | `density.RefractometerCorrection` covers fermenting wort. Missing: Brix → SG for unfermented wort divided by the WCF (pre-boil reading in 08). Check that the correction is Terrill's, as the screen says |
 | Forced carbonation: pressure, temperature, altitude → vol CO₂ (05) | ✅ | `pressure.VolumesOfCarbonationAtElevation` |
 | Bottle priming (05 "Garrafa · priming", "em breve") | ❌ | Sugar amount for a target vol CO₂ |
 | BU:GU ratio and the malty ↔ hoppy scale (02) | ❌ | IBU ÷ gravity units |
 | GU and % of grist per fermentable (02) | ❌ | `points` is private and only returns the total |
-| IBU per hop addition (02) | ❌ | Only the total is returned |
+| IBU per hop addition (02) | ✅ | `hop.Bitterness.Additions` |
 | "No estilo" check against the BJCP ranges (02) | ❌ | Ranges exist in `seed/style_*.sql`; there is no Go `Style` type |
 | Brewhouse efficiency "até aqui", from real volume and gravity (03) | ❌ | |
 | Fermentation projection down to the FG (04) | ❌ | |
@@ -134,18 +134,20 @@ pass today (`make test`). Items are grouped by kind; each names the file.
 
 ### Corrections to existing formulas
 
-1. **Rager utilization** (`hop/rager.go`): the tanh curve
+1. ✅ **Rager utilization** (`hop/rager.go`): the tanh curve
    `18.11 + 13.86 tanh((t − 31.32) / 18.27)` is a later fit, not Rager's
    table. It gives 30.8% at 60 min against the table's 30.0%, and the code uses
    7462 where Hall uses 7489. Either use the table or document where the fit
    comes from (TODO.md, item 9).
-2. **Garetz utilization** (`hop/garetz.go`): same issue. The tanh fit gives
-   21.1% at 60 min; Garetz's table gives 20%.
-3. **Garetz hopping rate factor** (`hop/garetz.go`): the factor is computed
+   *Done:* the fit and 7462 are kept on purpose and documented.
+2. ✅ **Garetz utilization** (`hop/garetz.go`): same issue. The tanh fit gives
+   21.1% at 60 min; Garetz's table gives 20%. *Done:* fit kept and documented.
+3. ✅ **Garetz hopping rate factor** (`hop/garetz.go`): the factor is computed
    once from the total IBU of all additions. Hall applies it per addition,
    with that addition's own IBU, and gives a closed form that removes the
    iteration (TODO.md, items 7 and 9). Decide, then make Garetz and Daniels
-   agree.
+   agree. *Done:* both use the total IBU (the book's "desired IBU", table
+   9.5); Daniels applies it only with `BitternessRequest.HopConcentration`.
 4. **Gravity and post-boil losses** (`fermentable/fermentable.go`):
    `ExpectedGravity` divides all the points by `batchSize` (the fermenter
    volume). If wort is left in the kettle, the gravity in the fermenter is the
@@ -165,25 +167,26 @@ pass today (`make test`). Items are grouped by kind; each names the file.
 
 ### Robustness
 
-6. **Degenerate inputs give NaN or ±Inf:** `alcohol.CalculateStrength` with
+6. 🟡 **Degenerate inputs give NaN or ±Inf:** `alcohol.CalculateStrength` with
    OG = 1.000 (attenuation is 0/0) or OG ≥ 1.775; `ExpectedGravity`,
    `ExpectedColor` and every IBU method with a zero volume; Garetz with a
    zero end-of-boil volume. These are fine for a library, but should be
    documented, or turned into errors once inputs come from users (app,
    section 4).
-7. **Unknown IBU method returns 0** (`hop.Hops.ExpectedBitterness`): a typo in
+7. ✅ **Unknown IBU method returns 0** (`hop.Hops.ExpectedBitterness`): a typo in
    a stored "default IBU formula" (equipment profile) would show 0 IBU. Return
-   an error, or validate `Method` when parsing.
+   an error, or validate `Method` when parsing. *Done:* `ErrUnknownMethod`
+   and `ParseMethod`.
 
 ### API changes the roadmap needs
 
-8. **IBU per addition (02):** each method sums inside a loop. Return a slice
+8. ✅ **IBU per addition (02):** each method sums inside a loop. Return a slice
    of per-addition values, and the total from it. This is also what
    per-addition hopping rate factors need (item 3).
-9. **Garetz as a `Method` (02):** `ExpectedBitterness` takes no elevation.
+9. ✅ **Garetz as a `Method` (02):** `ExpectedBitterness` takes no elevation.
    Move its inputs (gravity, volumes, method, elevation, later hop
    concentration) to a request struct, so adding inputs does not break every
-   caller again.
+   caller again. *Done:* `hop.BitternessRequest`.
 10. **GU and % of grist per fermentable (02):** export a per-item breakdown
     (points, GU, % of the grist by weight and by points) instead of the
     private `points` total.
