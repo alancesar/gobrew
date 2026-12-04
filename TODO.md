@@ -177,7 +177,35 @@ table 7.8 lists malt colors as "SRM (or Lovibond)".
       the beer-color formula `(SRM + 0.76) ÷ 1.3546`, which lowered the MCU
       (3 SRM became 2.78 °L). Test: the book's MCU example (8 lb at 2.5 °L
       and 2 lb at 40 °L in 5 gal → MCU 20).
-- [ ] Not from the book: the MCU → SRM conversion still uses the Morey
-      equation. The book only gives an approximate correlation (table 7.10:
-      MCU 11–20 → 8–12 SRM; the example's MCU 20 gives 11.6 SRM with Morey,
-      within that range).
+- [x] **MCU → SRM: kept Morey** (`SRM = 1.4922 × MCU^0.6859`), which is not
+      from the book. Checked against the book's figure 7.8 and table 7.10.
+
+### MCU → SRM in the book
+
+Figure 7.8 plots measured beers and two regression lines. The book does not
+print their equations; the coefficients below were read off the chart
+(approximate, about ±0.2 SRM):
+
+| Line   | Data                                   | Equation (read off the chart) |
+|--------|----------------------------------------|-------------------------------|
+| Solid  | Commercial beers (published data)      | SRM ≈ 0.2 × MCU + 8.4         |
+| Dashed | Homebrewed beers (Daniels' own data)   | SRM ≈ 0.3 × MCU + 4.7         |
+
+The book warns that both lines show "considerable variation" and recommends
+table 7.10, an approximate correlation built from the lines and Daniels'
+studies. For MCU 1–10 it notes that MCU and SRM can be very close ("4 MCUs
+can give almost 4 °SRM") and that the process drives most of the color.
+
+| MCU | Morey (library) | Solid line | Dashed line | Table 7.10 |
+|-----|-----------------|------------|-------------|------------|
+| 4   | 3.9             | 9.2        | 5.9         | 1–10 ("almost 4") |
+| 20  | 11.6            | 12.4       | 10.7        | 8–12       |
+| 40  | 18.7            | 16.4       | 16.7        | 14–17      |
+
+Why Morey stays: it is the only curve consistent with the book's remark on
+the low range, where neither line applies, and it falls inside table 7.10 up
+to about MCU 25 (MCU 30 gives 15.4 SRM, just above the 11–15 row). Above
+that it runs slightly darker than the table.
+
+- [ ] Optional: document in the README that the MCU → SRM estimate is
+      approximate and cite table 7.10 as the book's guidance.
