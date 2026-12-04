@@ -216,6 +216,20 @@ $$IBU = \frac{α \times w \times 1000}{V_b} \times \frac{BF \times BTF}{4.15}$$
 Tinseth fitted the formula on whole hops and published no pellet factor, so
 the hop form is ignored.
 
+## Refractometer, BU:GU and priming
+
+- **Pre-boil / OG refractometer reading:** `density.FromRefractometer(brix, wcf)`
+  divides the Brix reading by the wort correction factor (typically 1.04) and
+  returns a `Density` in Brix. Use `density.RefractometerCorrection` for
+  readings of fermenting or finished beer.
+- **BU:GU:** `hop.BUGU(ibu, og)` is `IBU ÷ ((OG − 1) × 1000)`; about 0.5 is
+  balanced, higher is hoppier. An OG of 1.000 gives ±Inf.
+- **Bottle priming:** `carbonation.PrimingSugar(target, highestTemp, beer,
+  sugar)` returns the mass of `carbonation.Sucrose` or `carbonation.Dextrose`
+  for a target volumes of CO₂, discounting the residual CO₂ left by
+  fermentation (`carbonation.ResidualCO2`). This is not from Daniels; see
+  TODO.md section 12.
+
 ## References
 
 - Ray Daniels, *Designing Great Beers: The Ultimate Guide to Brewing Classic

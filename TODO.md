@@ -347,3 +347,28 @@ boil: points ÷ max(post-boil volume, batch size), the same rule as Daniels'
 - [x] `Efficiency` and `PreBoilEfficiency`, the inverses; NaN when nothing is
       mashed.
 - [x] Zero volumes give ±Inf or NaN, documented (code review item 6).
+
+## 12. Bottle priming — not in the book
+
+Daniels, *Designing Great Beers*, does not cover bottle priming, so
+`pkg/recipe/carbonation` rests on the following sources and assumptions
+instead of the book.
+
+- **Residual CO₂:** `3.0378 − 0.050062·T + 0.00026555·T²` volumes, with T in
+  °F, the highest temperature the beer reached after fermentation started.
+  This is the quadratic fit widely published in homebrew priming calculators.
+  Its original author is not known, so no citation is given.
+- **Sugar factors:** derived from fermentation stoichiometry with standard
+  atomic weights, not taken from published tables. Sucrose
+  (C12H22O11 + H2O → 4 C2H5OH + 4 CO2, 342.297 g/mol) gives 3.844 g/L per
+  volume of CO₂; dextrose monohydrate (C6H12O6·H2O, 198.17 g/mol, 2 CO2)
+  gives 4.451 g/L per volume. Both assume complete fermentation of the sugar.
+- **1 volume of CO₂ = 1.977 g/L:** the density of CO₂ at 0 °C and 1 atm
+  (about 1.9768 g/L), the usual brewing definition of a volume of CO₂.
+- **Sanity check:** 5 US gal at 2.4 volumes and 68 °F needs about 130 g
+  (4.6 oz) of corn sugar or 112 g (3.9 oz) of table sugar, in line with
+  common calculators.
+- **Clamp:** when the residual CO₂ meets or exceeds the target the result is
+  zero rather than negative.
+- **Not modelled:** sugar in other forms (honey, DME, dextrose anhydrous),
+  and the volume added by the priming solution.

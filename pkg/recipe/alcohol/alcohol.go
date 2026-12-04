@@ -29,6 +29,10 @@ type Strength struct {
 // (OG−FG)×131.25 approximation for strong beers:
 //
 //	ABV = 76.08 × (OG − FG) / (1.775 − OG) × (FG / 0.794)
+//
+// Degenerate inputs are not guarded: an OG of 1.000 makes the attenuation
+// NaN (0/0), and an OG of 1.775 or above makes the ABV infinite or invalid
+// (the denominator reaches zero or turns negative).
 func CalculateStrength(og, fg density.Density) Strength {
 	ogSG, fgSG := og.InSG(), fg.InSG()
 
