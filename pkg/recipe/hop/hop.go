@@ -6,6 +6,9 @@
 package hop
 
 import (
+	"iter"
+	"slices"
+
 	"gobrew/pkg/measure/density"
 	"gobrew/pkg/measure/mass"
 	"gobrew/pkg/measure/volume"
@@ -50,18 +53,27 @@ type Hop struct {
 // Hops is the list of hop additions of a recipe.
 type Hops []Hop
 
+// OfApplication returns an iterator over the additions whose application type
+// is applicationType, in their original order. Unlike [Hops.Filter] it does not
+// allocate.
+func (h Hops) OfApplication(applicationType ApplicationType) iter.Seq[Hop] {
+	return func(yield func(Hop) bool) {
+		for _, input := range h {
+			if input.Application.Type != applicationType {
+				continue
+			}
+
+			if !yield(input) {
+				return
+			}
+		}
+	}
+}
+
 // Filter returns the additions whose application type is applicationType,
 // preserving their order. It returns nil if none match.
 func (h Hops) Filter(applicationType ApplicationType) Hops {
-	var output Hops
-
-	for _, input := range h {
-		if input.Application.Type == applicationType {
-			output = append(output, input)
-		}
-	}
-
-	return output
+	return slices.Collect(h.OfApplication(applicationType))
 }
 
 // ExpectedBitterness estimates the bitterness of the boil additions, in IBU,

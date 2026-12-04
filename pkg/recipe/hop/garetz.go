@@ -48,7 +48,7 @@ func expectedGaretzBitterness(request garetzRequest) float64 {
 	gallons := finalVolume(request.WortVolume, request.BatchSize).InUSGallons()
 
 	var unadjusted float64
-	for _, addition := range request.Hops.Filter(BoilApplication) {
+	for addition := range request.Hops.OfApplication(BoilApplication) {
 		unadjusted += garetzUtilization(addition.Application.Duration) *
 			(addition.AlphaAcids * 100) * addition.Quantity.InOunces() * 0.749 / gallons
 	}

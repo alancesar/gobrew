@@ -18,7 +18,7 @@ func (h Hops) expectedTinsethBitterness(wortGravity density.Density, batchSize v
 	liters := batchSize.InLiters()
 
 	var ibu float64
-	for _, addition := range h.Filter(BoilApplication) {
+	for addition := range h.OfApplication(BoilApplication) {
 		u := bignessFactor * calculateBoilTimeFactor(float64(addition.Application.Duration))
 		ibu += (addition.AlphaAcids * addition.Quantity.InGrams() * 1000 / liters) * u / 4.15
 	}
