@@ -62,7 +62,7 @@ func (h Hops) expectedDanielsBitterness(wortGravity density.Density, batchSize v
 	gallons := batchSize.InUSGallons()
 
 	var ibu float64
-	for _, addition := range h.Filter(BoilApplication) {
+	for addition := range h.OfApplication(BoilApplication) {
 		u := danielsUtilizationTable(addition.Form).get(addition.Application.Duration)
 		ibu += (u * addition.Quantity.InOunces() * addition.AlphaAcids * 7489) / (gallons * (1 + ga))
 	}
