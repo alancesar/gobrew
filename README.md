@@ -8,7 +8,7 @@ color and alcohol.
 
 ## Getting started
 
-Requirements: Go 1.26+ and, for linting,
+Requirements: Go 1.27+ and, for linting,
 [golangci-lint](https://golangci-lint.run/) v2.
 
 ```sh
