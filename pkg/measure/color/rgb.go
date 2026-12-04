@@ -11,8 +11,10 @@ const (
 type RGB string
 
 // srmToRGB maps each integer SRM value to the approximate shade of a beer
-// with that color.
-var srmToRGB = map[int]RGB{
+// with that color. It is indexed directly by SRM: the array has maxSRMValue+1
+// slots and index 0 is unused, since SRM starts at minSRMValue (1). Keys are
+// constant, so an out-of-range key is a compile error.
+var srmToRGB = [maxSRMValue + 1]RGB{
 	1:  "#FFE699",
 	2:  "#FFD878",
 	3:  "#FFCA5A",

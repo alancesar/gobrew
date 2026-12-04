@@ -1,6 +1,19 @@
 package color
 
-import "testing"
+import (
+	"fmt"
+	"testing"
+)
+
+func TestSRMToRGB_DefinesEverySRM(t *testing.T) {
+	for srm := minSRMValue; srm <= maxSRMValue; srm++ {
+		t.Run(fmt.Sprintf("Should define a shade for %d SRM", srm), func(t *testing.T) {
+			if srmToRGB[srm] == "" {
+				t.Errorf("srmToRGB[%d] is empty, want a hex color", srm)
+			}
+		})
+	}
+}
 
 func TestRGB_RGB8(t *testing.T) {
 	tests := []struct {
