@@ -60,8 +60,9 @@ the whole-hop table (`[min, max)` ranges), the gravity adjustment
 `max(0, (GB − 1.050) / 0.2)`, and the metric constant 1000 (equation IBU #2).
 Rager's utilization and constant 7462 and Tinseth's factors are not in the
 book and were kept as they were. Tinseth's factors are confirmed by Palmer
-(item 10); Rager's utilization and constant are still open (item 9). Unit conversions use avoirdupois ounces and
-US gallons, the units of the book.
+(item 10); Rager's tanh fit and constant were kept on purpose and documented
+(item 9). Unit conversions use avoirdupois ounces and US gallons, the units of
+the book.
 
 ## 1. Gravity boiling must use the pre-boil volume — **rejected**
 
@@ -157,8 +158,11 @@ The notes' table is identical to the book's table 9.3.
       the fermenter volume, and wort lost after the boil gave a factor
       below 1. The tests use a concentrated boil topped up (5 → 6.5 gal),
       and a new case covers wort lost after the boil (6.5 → 5 gal).
-- [ ] Still open: add a `GaretzMethod` (needs an elevation input in
-      `Hops.ExpectedBitterness`).
+- [x] `GaretzMethod` added. `Hops.ExpectedBitterness` takes a
+      `BitternessRequest`, whose `ElevationInMeters` only Garetz uses. The
+      hopping rate factor is solved from the total IBU (item 7) and divides
+      every addition, so the per-addition values add up to the total.
+      Tests: `TestHops_ExpectedBitterness_Garetz`.
 
 ## 6. Final volume V — **followed from the book** (not in the notes)
 
@@ -170,22 +174,27 @@ The notes' table is identical to the book's table 9.3.
       Garetz.
 - [x] Test: `TestHops_ExpectedBitterness_UsesLargerFinalVolume`.
 
-## 7. Daniels' hop concentration factor — **still open** (from the book)
+## 7. Daniels' hop concentration factor — **followed from the book, as an option**
 
 The book recommends multiplying the denominator of equation IBU #1 by the hop
 concentration factor for every boil addition when part of the wort is boiled
-or the target is above 50 IBU. It presents it as an optional refinement, so
-the default Daniels result does not include it yet.
+or the target is above 50 IBU. It presents it as an optional refinement.
 
-- [ ] Decide whether to apply it by default or as an option. Hall (item 9)
-      treats it as part of the Daniels method ("he quotes the Garetz method,
-      using the iterative solution procedure"); his sample beer gives 46.51
-      IBU with it against 45.5 measured, while the library's Daniels without
-      it gives about 51.4.
-- [ ] Decide which IBU feeds the factor: Hall applies it **per addition**,
-      with that addition's own IBU (60 min: 34.05 IBU → 0.8842; 20 min:
-      9.29 → 0.9655), whereas the library's Garetz uses the total IBU of all
-      additions. The book's "desired IBU" (table 9.5) should be re-checked.
+- [x] **Option, off by default.** `BitternessRequest.HopConcentration`
+      applies `HCF = (final vol. ÷ boil vol.) × IBU / 260 + 1` (table 9.5) to
+      the denominator of every boil addition of `DanielsMethod`. Without it
+      the results are unchanged. Other methods ignore it.
+- [x] **The total IBU feeds the factor**, as the book's "desired IBU" (table
+      9.5) is the IBU of the beer, not of one addition. It is solved by the
+      same fixed-point iteration as Garetz (`hoppingRateFactor`, shared), and
+      the same factor divides every addition.
+- [x] **Rejected alternative: Hall's per-addition factor.** Hall (item 9)
+      feeds each addition's own IBU into the factor (60 min: 34.05 IBU →
+      0.8842; 20 min: 9.29 → 0.9655) and gets 46.51 IBU for his sample beer
+      (45.5 measured). Following the book, the library uses the total: on
+      the same beer Daniels with the factor gives 32.94 / 8.24 / 2.75
+      (**43.92**, HCF 1.1689), against 38.51 / 9.63 / 3.21 (51.34) without
+      it. Tests: `TestHops_ExpectedBitterness_HallSampleBeer`.
 
 ## 8. Color — **followed from the book** (not in the notes)
 
@@ -257,18 +266,22 @@ What it confirms:
 
 What it adds (not applied):
 
-- [ ] **Rager's utilization is a table, not a curve.** Rager's 1990 article
-      gives stair-step values (e.g. 30.0% from 52.5 min); the library uses the
-      tanh fit `18.11 + 13.86 tanh((t − 31.32) / 18.27)`, which gives 30.8%
-      at 60 min. Hall also uses 7489 for Rager, not 7462. Decide whether to
-      keep the fit (and say where it comes from) or use the table.
-- [ ] **Garetz's utilization is a table too** (0% below 12.5 min, 20% at
-      52.5–60 min, 23% at 90 min); the library's tanh fit gives 21.1% at
-      60 min.
-- [ ] Closed form for the hopping rate factor, instead of iterating:
+- [x] **Rager's utilization is a table, not a curve — fit kept.** Rager's
+      1990 article gives stair-step values (e.g. 30.0% from 52.5 min); the
+      library uses the later tanh fit `18.11 + 13.86 tanh((t − 31.32) /
+      18.27)`, which gives 30.8% at 60 min, with the constant 7462 that
+      comes with it (Hall uses 7489). Kept on purpose, so the curve has no
+      jumps between minutes; documented in `rager.go` and the README.
+- [x] **Garetz's utilization is a table too — fit kept** (0% below 12.5
+      min, 20% at 52.5–60 min, 23% at 90 min); the library's tanh fit gives
+      21.1% at 60 min. Same reason; documented in `garetz.go` and the README.
+- [x] **Closed form for the hopping rate factor — not applied.**
       `IBU = 130 V_wort / V_gal × [−1 + √(1 + 0.0115215 W_oz A% U%* / V_wort)]`,
-      with `U%* = U% / F_hr`. It holds for one addition (see item 7).
-- [ ] Garetz's other factors, if a `GaretzMethod` is added (item 5): hop form
+      with `U%* = U% / F_hr`, holds for one addition, i.e. for Hall's
+      per-addition factor. The library keeps the book's total-IBU factor
+      (item 7) and its fixed-point iteration, which converges to the root
+      of the same quadratic for the total.
+- [ ] Garetz's other factors, not applied by `GaretzMethod` (item 5): hop form
       1.1 for pellets boiled 10–30 min; storage `e^(−k M_t M_st t)`; hop bag
       0.9 / 0.8; yeast flocculation 0.95 / 1.0 / 1.05; filtration 1.0–0.975.
 - [x] Hall says Daniels' 1996 edition gives no pellet factor, only "between
@@ -276,14 +289,17 @@ What it adds (not applied):
       "© 1996, 2000", ISBN 978-0-937381-50-2: the 2000 revision, which has the
       pellet column (table 9.3). The README already cites "1996, 2000" and
       that ISBN.
-- [ ] **Measured reference case** for tests: 11.5 gal full boil, boil
-      gravity 1.057, East Kent Goldings plugs at 5.1% (5 oz at 60 min, 2 oz
+- [x] **Measured reference case**, now a test
+      (`TestHops_ExpectedBitterness_HallSampleBeer`, plugs as whole hops,
+      the dry hop ignored): 11.5 gal full boil, boil gravity 1.057, East Kent Goldings plugs at 5.1% (5 oz at 60 min, 2 oz
       at 20, 2 oz at 5, plus dry hops), measured at 45.5 IBU by Siebel. Hall's
       values without the hopping rate factor: Tinseth 35.97 / 8.71 / 2.86
       (47.54 total; the library gives 35.97 / 8.71 / 2.87, 47.55); Daniels
       with the factor 34.05 / 9.29 / 3.17 (46.51). The library's Daniels
       without the factor gives 38.51 / 9.63 / 3.21 (51.34); applying Hall's
-      per-addition factors to those reproduces 34.05 / 9.30 / 3.17.
+      per-addition factors to those reproduces 34.05 / 9.30 / 3.17. With the
+      library's total-IBU factor (item 7) it gives 32.94 / 8.24 / 2.75
+      (43.92).
 
 ## 10. Palmer, *How to Brew* — **secondary source**
 
@@ -309,4 +325,5 @@ What it confirms:
 
 What it does not settle: Rager, Garetz, the pellet factor and MCU → SRM.
 
-- [ ] Add Palmer's worked example as a Tinseth reference test.
+- [x] Palmer's worked example is a Tinseth reference test
+      (`TestHops_ExpectedBitterness_PalmerExample`: 31.35, about 25 + 6).
