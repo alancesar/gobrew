@@ -3,6 +3,8 @@ package mass
 import "testing"
 
 func TestUnit_Symbol(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name string
 		u    Unit
@@ -36,6 +38,8 @@ func TestUnit_Symbol(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := tt.u.Symbol(); got != tt.want {
 				t.Errorf("Symbol() = %v, want %v", got, tt.want)
 			}

@@ -7,6 +7,8 @@ import (
 )
 
 func TestRefractometerCorrection(t *testing.T) {
+	t.Parallel()
+
 	type args struct {
 		og         Density
 		fg         Density
@@ -61,6 +63,8 @@ func TestRefractometerCorrection(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			got := RefractometerCorrection(tt.args.og, tt.args.fg, tt.args.correction)
 			if got.Unit() != SG.Symbol() {
 				t.Errorf("RefractometerCorrection() unit = %v, want %v", got.Unit(), SG.Symbol())
@@ -73,6 +77,8 @@ func TestRefractometerCorrection(t *testing.T) {
 }
 
 func TestRefractometerCorrectionIsNotRounded(t *testing.T) {
+	t.Parallel()
+
 	got := RefractometerCorrection(NewInBrix(12), NewInBrix(8), 1.04).InSG()
 	if got == numeric.Round(got, 3) {
 		t.Errorf("RefractometerCorrection() = %v, should not be rounded", got)

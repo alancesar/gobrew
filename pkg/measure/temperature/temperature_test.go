@@ -5,6 +5,8 @@ import (
 )
 
 func TestTemperature_In(t1 *testing.T) {
+	t1.Parallel()
+
 	type fields struct {
 		v float64
 		u Unit
@@ -65,6 +67,8 @@ func TestTemperature_In(t1 *testing.T) {
 	}
 	for _, tt := range tests {
 		t1.Run(tt.name, func(t1 *testing.T) {
+			t1.Parallel()
+
 			t := Temperature{
 				amount: tt.fields.v,
 				unit:   tt.fields.u,
@@ -77,6 +81,8 @@ func TestTemperature_In(t1 *testing.T) {
 }
 
 func TestTemperature_String(t1 *testing.T) {
+	t1.Parallel()
+
 	type fields struct {
 		Value float64
 		Unit  Unit
@@ -105,6 +111,8 @@ func TestTemperature_String(t1 *testing.T) {
 	}
 	for _, tt := range tests {
 		t1.Run(tt.name, func(t1 *testing.T) {
+			t1.Parallel()
+
 			t := Temperature{
 				amount: tt.fields.Value,
 				unit:   tt.fields.Unit,
@@ -117,6 +125,8 @@ func TestTemperature_String(t1 *testing.T) {
 }
 
 func TestNewInCelsius(t *testing.T) {
+	t.Parallel()
+
 	type args struct {
 		value float64
 	}
@@ -138,6 +148,8 @@ func TestNewInCelsius(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := NewInCelsius(tt.args.value); got != tt.want {
 				t.Errorf("NewInCelsius() = %v, want %v", got, tt.want)
 			}
@@ -146,6 +158,8 @@ func TestNewInCelsius(t *testing.T) {
 }
 
 func TestNewInFahrenheit(t *testing.T) {
+	t.Parallel()
+
 	type args struct {
 		value float64
 	}
@@ -167,6 +181,8 @@ func TestNewInFahrenheit(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := NewInFahrenheit(tt.args.value); got != tt.want {
 				t.Errorf("NewInFahrenheit() = %v, want %v", got, tt.want)
 			}

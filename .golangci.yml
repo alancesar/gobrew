@@ -36,6 +36,7 @@ linters:
     - bodyclose
     - noctx
     # testing
+    - paralleltest
     - thelper
     - usetesting
     # modernization & meta

@@ -7,6 +7,8 @@ import (
 )
 
 func TestNewInSG(t *testing.T) {
+	t.Parallel()
+
 	type args struct {
 		value float64
 	}
@@ -28,6 +30,8 @@ func TestNewInSG(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := NewInSG(tt.args.value); got != tt.want {
 				t.Errorf("NewInSG() = %v, want %v", got, tt.want)
 			}
@@ -36,6 +40,8 @@ func TestNewInSG(t *testing.T) {
 }
 
 func TestNewInBrix(t *testing.T) {
+	t.Parallel()
+
 	type args struct {
 		value float64
 	}
@@ -57,6 +63,8 @@ func TestNewInBrix(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := NewInBrix(tt.args.value); got != tt.want {
 				t.Errorf("NewInBrix() = %v, want %v", got, tt.want)
 			}
@@ -65,6 +73,8 @@ func TestNewInBrix(t *testing.T) {
 }
 
 func TestDensity_InSG(t *testing.T) {
+	t.Parallel()
+
 	type fields struct {
 		u Unit
 		v float64
@@ -93,6 +103,8 @@ func TestDensity_InSG(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			d := New(tt.fields.v, tt.fields.u)
 			if got := d.InSG(); got != tt.want {
 				t.Errorf("InSG() = %v, want %v", got, tt.want)
@@ -102,6 +114,8 @@ func TestDensity_InSG(t *testing.T) {
 }
 
 func TestDensity_InBrix(t *testing.T) {
+	t.Parallel()
+
 	type fields struct {
 		u Unit
 		v float64
@@ -133,6 +147,8 @@ func TestDensity_InBrix(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			d := New(tt.fields.v, tt.fields.u)
 			if got := d.InBrix(); !numeric.Compare(got, tt.want, tt.fields.p) {
 				t.Errorf("Brix() = %v, want %v", got, tt.want)
@@ -142,6 +158,8 @@ func TestDensity_InBrix(t *testing.T) {
 }
 
 func TestDensity_String(t *testing.T) {
+	t.Parallel()
+
 	type fields struct {
 		u Unit
 		v float64
@@ -170,6 +188,8 @@ func TestDensity_String(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			d := Density{
 				unit:   tt.fields.u,
 				amount: tt.fields.v,

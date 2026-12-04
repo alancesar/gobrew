@@ -8,6 +8,8 @@ import (
 )
 
 func Test_CalculateStrength(t *testing.T) {
+	t.Parallel()
+
 	type args struct {
 		og density.Density
 		fg density.Density
@@ -34,6 +36,8 @@ func Test_CalculateStrength(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			got := CalculateStrength(tt.args.og, tt.args.fg)
 			if got.AlcoholByVolume != tt.want.AlcoholByVolume ||
 				got.Attenuation != tt.want.Attenuation ||

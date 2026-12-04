@@ -6,8 +6,12 @@ import (
 )
 
 func TestSRMToRGB_DefinesEverySRM(t *testing.T) {
+	t.Parallel()
+
 	for srm := minSRMValue; srm <= maxSRMValue; srm++ {
 		t.Run(fmt.Sprintf("Should define a shade for %d SRM", srm), func(t *testing.T) {
+			t.Parallel()
+
 			if srmToRGB[srm] == "" {
 				t.Errorf("srmToRGB[%d] is empty, want a hex color", srm)
 			}
@@ -16,6 +20,8 @@ func TestSRMToRGB_DefinesEverySRM(t *testing.T) {
 }
 
 func TestRGB_RGB8(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name  string
 		rgb   RGB
@@ -32,6 +38,8 @@ func TestRGB_RGB8(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			gotR, gotG, gotB := tt.rgb.RGB8()
 			if gotR != tt.wantR || gotG != tt.wantG || gotB != tt.wantB {
 				t.Errorf("RGB8() = %v, %v, %v, want %v, %v, %v", gotR, gotG, gotB, tt.wantR, tt.wantG, tt.wantB)

@@ -8,6 +8,8 @@ import (
 )
 
 func TestNewInSRM(t *testing.T) {
+	t.Parallel()
+
 	type args struct {
 		amount float64
 	}
@@ -29,6 +31,8 @@ func TestNewInSRM(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := NewInSRM(tt.args.amount); got != tt.want {
 				t.Errorf("NewInSRM() = %v, want %v", got, tt.want)
 			}
@@ -37,6 +41,8 @@ func TestNewInSRM(t *testing.T) {
 }
 
 func TestNewInEBC(t *testing.T) {
+	t.Parallel()
+
 	type args struct {
 		v float64
 	}
@@ -58,6 +64,8 @@ func TestNewInEBC(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := NewInEBC(tt.args.v); got != tt.want {
 				t.Errorf("NewInEBC() = %v, want %v", got, tt.want)
 			}
@@ -66,6 +74,8 @@ func TestNewInEBC(t *testing.T) {
 }
 
 func TestNewInLovibond(t *testing.T) {
+	t.Parallel()
+
 	type args struct {
 		value float64
 	}
@@ -87,6 +97,8 @@ func TestNewInLovibond(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := NewInLovibond(tt.args.value); got != tt.want {
 				t.Errorf("NewInLovibond() = %v, want %v", got, tt.want)
 			}
@@ -95,6 +107,8 @@ func TestNewInLovibond(t *testing.T) {
 }
 
 func TestColor_String(t *testing.T) {
+	t.Parallel()
+
 	type fields struct {
 		amount float64
 		unit   Unit
@@ -131,6 +145,8 @@ func TestColor_String(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			c := Color{
 				unit:   tt.fields.unit,
 				amount: tt.fields.amount,
@@ -143,6 +159,8 @@ func TestColor_String(t *testing.T) {
 }
 
 func TestColor_RGBA(t *testing.T) {
+	t.Parallel()
+
 	type fields struct {
 		amount float64
 		unit   Unit
@@ -191,6 +209,8 @@ func TestColor_RGBA(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			c := &Color{
 				amount: tt.fields.amount,
 				unit:   tt.fields.unit,
@@ -213,6 +233,8 @@ func TestColor_RGBA(t *testing.T) {
 }
 
 func TestColor_InSRM(t *testing.T) {
+	t.Parallel()
+
 	type fields struct {
 		amount float64
 		unit   Unit
@@ -250,6 +272,8 @@ func TestColor_InSRM(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			c := &Color{
 				amount: tt.fields.amount,
 				unit:   tt.fields.unit,
@@ -262,6 +286,8 @@ func TestColor_InSRM(t *testing.T) {
 }
 
 func TestColor_InEBC(t *testing.T) {
+	t.Parallel()
+
 	type fields struct {
 		amount float64
 		unit   Unit
@@ -298,6 +324,8 @@ func TestColor_InEBC(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			c := &Color{
 				amount: tt.fields.amount,
 				unit:   tt.fields.unit,
@@ -310,6 +338,8 @@ func TestColor_InEBC(t *testing.T) {
 }
 
 func TestColor_InLovibond(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name  string
 		color Color
@@ -333,6 +363,8 @@ func TestColor_InLovibond(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := tt.color.InLovibond(); !numeric.Compare(got, tt.want, 2) {
 				t.Errorf("InLovibond() = %v, want %v", got, tt.want)
 			}
@@ -341,6 +373,8 @@ func TestColor_InLovibond(t *testing.T) {
 }
 
 func TestColor_InLovibond_RoundTrip(t *testing.T) {
+	t.Parallel()
+
 	// EBC -> Lovibond must match EBC -> SRM -> Lovibond
 	ebc := NewInEBC(30)
 	viaSRM := NewInSRM(ebc.InSRM()).InLovibond()
@@ -350,6 +384,8 @@ func TestColor_InLovibond_RoundTrip(t *testing.T) {
 }
 
 func TestColor_MaltRating(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name  string
 		color Color
@@ -362,6 +398,8 @@ func TestColor_MaltRating(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			if got := tt.color.MaltRating(); !numeric.Compare(got, tt.want, 9) {
 				t.Errorf("MaltRating() = %v, want %v", got, tt.want)
 			}
