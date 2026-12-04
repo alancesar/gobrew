@@ -168,8 +168,8 @@ text such as "Varies with base style", and `ebc` is empty.
 
 ### IBU of Lambic, Gueuze and Fruit Lambic is "0"
 
-23D, 23E and 23F have `"ibu": {"notes": "0"}`. The BJCP 2015 guidelines
-(`../data/2015_Guidelines_Beer.pdf`) and `../data/2015_styles.sqlite` both give 0-10 IBU.
+23D, 23E and 23F have `"ibu": {"notes": "0"}`. The *BJCP 2015 Style
+Guidelines* and `../data/2015_styles.sqlite` both give 0-10 IBU.
 
 - **Applied:** `bitterness_min` / `bitterness_max` = 0 / 10.
 
@@ -180,19 +180,19 @@ In 13A Dark Mild, `characteristic_ingredients` holds the text
 "Characteristic Ingredients: …", each with the other's label.
 
 - **Applied:** the values were put back in their columns and the labels
-  removed, matching the PDF.
+  removed, matching the guidelines.
 
 ### Top-level `notes` is an introduction, not entry instructions
 
-The `notes` field holds the paragraph that opens some styles in the PDF
+The `notes` field holds the paragraph that opens some styles in the guidelines
 (e.g. 07C Pale Kellerbier: "A very common seasonal summer beer…"). The
 BJCP "Entry Instructions" are a different field, missing from the JSON.
 
 - **Applied:** `notes` is imported as `style.introduction`.
 
-### Entry instructions and tags taken from the PDF
+### Entry instructions and tags taken from the guidelines
 
-Neither is in the JSON. The PDF has Entry Instructions for 23 styles, for
+Neither is in the JSON. The guidelines have Entry Instructions for 23 styles, for
 the parent entries 7C Kellerbier and 21B Specialty IPA, and for category 27
 Historical Beer as a whole. Every style has tags.
 
@@ -200,7 +200,7 @@ Historical Beer as a whole. Every style has tags.
   their own, plus Pale / Amber Kellerbier, the six Specialty IPAs and the
   nine Historical Beers, which inherit their parent's text. Tags go to
   `style_tag` (49 names) and `style_tags` (818 links).
-- **Applied:** tags follow the PDF's "Style Tag Reference" table (page xi),
+- **Applied:** tags follow the guidelines' "Style Tag Reference" table (page xi),
   which only defines the `-ed` forms. The `-ing` forms come from the prose of
   the introduction ("top-fermenting (ale) yeast") and leaked into the
   `Tags:` line of a few styles. Normalized:
@@ -249,7 +249,7 @@ glasses.
 
 ### Saison ranges per variant
 
-The PDF gives 25B Saison ranges per variant: SRM 5-14 (pale) / 15-22 (dark);
+The guidelines give 25B Saison ranges per variant: SRM 5-14 (pale) / 15-22 (dark);
 ABV 3.5-5.0% (table) / 5.0-7.0% (standard) / 7.0-9.5% (super); OG and FG for
 the standard strength only. The JSON has only the envelope.
 
@@ -258,7 +258,7 @@ the standard strength only. The JSON has only the envelope.
 
 ### Parent styles missing
 
-7C Kellerbier and 21B Specialty IPA exist in the PDF as parent entries with
+7C Kellerbier and 21B Specialty IPA exist in the guidelines as parent entries with
 shared text (aroma, appearance and, for Specialty IPA, the Session /
 Standard / Double strength classes). The JSON only has the sub-styles, and
 the 7C history was appended to the `history` of both Pale and Amber
@@ -267,23 +267,23 @@ Kellerbier. Their entry instructions are already copied to the sub-styles.
 - **Open:** decide whether parent styles get their own rows, and remove the
   duplicated history.
 
-### Other gaps found against the PDF
+### Other gaps found against the guidelines
 
 - 29A, 29B, 30A have no `introduction`, and 29C, 31A, 31B lack its last
   sentence: "See the Introduction to Specialty-Type Beer section for
   additional comments, particularly on evaluating the balance of added
   ingredients with the base beer."
-- 34B Mixed-Style Beer has no Vital Statistics in the PDF, but the JSON says
+- 34B Mixed-Style Beer has no Vital Statistics in the guidelines, but the JSON says
   "Vary depending on the declared beer" (copied from 34A / 34C).
 
-- **Open:** fill in from the PDF.
+- **Open:** fill in from the guidelines.
 
 ### `2015_styles.sqlite` category names
 
 Stats and commercial examples in `2015_styles.sqlite` match the generated
 data, but three category names are wrong there: "Pale Bitter European
 Lager" (5), "Amber Bitter European Lager" (7) and "Stron European Beer" (9).
-The PDF and the generated SQL say "… Beer" and "Strong".
+The guidelines and the generated SQL say "… Beer" and "Strong".
 
 - **Open:** fix the SQLite if it is still used.
 
@@ -300,7 +300,7 @@ The PDF and the generated SQL say "… Beer" and "Strong".
 
 "Pale Bitter European beer" (category 5).
 
-- **Applied:** imported as "Pale Bitter European Beer", as in the PDF.
+- **Applied:** imported as "Pale Bitter European Beer", as in the guidelines.
 
 ### Commercial examples that are prose
 

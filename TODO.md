@@ -50,12 +50,17 @@ Rager value (20.0) applies the book's boil gravity rule to Rager's gravity
 adjustment, by analogy with Daniels. That is an extrapolation, not a
 citation: whether Rager's original article (Zymurgy, special issue 1990)
 dilutes the gravity by a pre-boil volume, as the notes do, was not checked.
+Hall's survey (item 9) quotes Rager's correction with `SG_boil`, "the specific
+gravity of the boil (which may differ from the original specific gravity of
+the wort)", the same form Daniels uses; it does not mention a pre-boil volume.
+That supports the extrapolation but is still not the original article.
 
 What already matched and was confirmed by the book: Daniels' constant 7489,
 the whole-hop table (`[min, max)` ranges), the gravity adjustment
 `max(0, (GB − 1.050) / 0.2)`, and the metric constant 1000 (equation IBU #2).
 Rager's utilization and constant 7462 and Tinseth's factors are not in the
-book and were kept as they were. Unit conversions use avoirdupois ounces and
+book and were kept as they were. Tinseth's factors are confirmed by Palmer
+(item 10); Rager's utilization and constant are still open (item 9). Unit conversions use avoirdupois ounces and
 US gallons, the units of the book.
 
 ## 1. Gravity boiling must use the pre-boil volume — **rejected**
@@ -111,11 +116,20 @@ The notes' table is identical to the book's table 9.3.
       boil, equal to the OG for a full boil, with the book's worked example.
 - [ ] **Tinseth with the average boil gravity — not covered by the book.**
       Kept the end-of-boil gravity, consistent with the other methods.
+      Palmer (item 10) uses the gravity of the boil, not the OG, and takes
+      the **initial** boil gravity; he notes that "others have suggested
+      that the average boil gravity should be used" and puts the difference
+      at 1–3 IBU. The end-of-boil gravity is higher than both, so the
+      library's Tinseth sits slightly below Palmer's. Decide whether to keep
+      it (consistent with Rager and Daniels) or say so in the README.
 - [x] Daniels: pellet column in the utilization table, citing table 9.3.
 - [ ] **Tinseth +10% for pellets — rejected.** The book has no Tinseth
       formula and only says the whole/pellet difference "may range from
       25 percent to undetectable"; no source by Tinseth was found. The README
-      says Tinseth ignores the hop form.
+      says Tinseth ignores the hop form. Hall (item 9) confirms it: "The
+      Tinseth method does not include any correction factors except the boil
+      gravity correction factor." Palmer (item 10) only says pellets give a
+      "small increase in isomerization due to shredding", with no number.
 - [x] The README now says the formulas follow the book wherever it covers
       them, and no longer mentions the removed HTTP API.
 
@@ -127,13 +141,15 @@ The notes' table is identical to the book's table 9.3.
 - [x] Elevation is an input (`ElevationInMeters`, 0 = sea level) instead of
       the hard-coded 2500 ft. The book only says altitude matters above about
       3,000 ft; the temperature factor comes from Garetz's own book, which was
-      not checked.
+      not checked. Hall (item 9) quotes it as `1 / (1 + E_ft / 27500)`, the
+      same factor.
 - [x] **Rejected:** computing the boil gravity from a pre-boil volume and the
       final OG (same reason as item 1). The boil gravity is the end-of-boil
       gravity.
 - [x] Gravity factor clamped at 1 at or below 1.050, applying the book's rule
       for C_gravity ("can never be less than 1.0"). The book does not cover
-      Garetz's own gravity factor.
+      Garetz's own gravity factor; Hall (item 9) shows it is Rager's, which
+      settles it.
 - [x] Utilization clamped at 0 for very short boils.
 - [x] Final volume: Garetz now uses the larger of the end-of-boil and
       fermenter volumes (`finalVolume`, item 6), for V_gal and for the
@@ -161,7 +177,15 @@ concentration factor for every boil addition when part of the wort is boiled
 or the target is above 50 IBU. It presents it as an optional refinement, so
 the default Daniels result does not include it yet.
 
-- [ ] Decide whether to apply it by default or as an option.
+- [ ] Decide whether to apply it by default or as an option. Hall (item 9)
+      treats it as part of the Daniels method ("he quotes the Garetz method,
+      using the iterative solution procedure"); his sample beer gives 46.51
+      IBU with it against 45.5 measured, while the library's Daniels without
+      it gives about 51.4.
+- [ ] Decide which IBU feeds the factor: Hall applies it **per addition**,
+      with that addition's own IBU (60 min: 34.05 IBU → 0.8842; 20 min:
+      9.29 → 0.9655), whereas the library's Garetz uses the total IBU of all
+      additions. The book's "desired IBU" (table 9.5) should be re-checked.
 
 ## 8. Color — **followed from the book** (not in the notes)
 
@@ -209,3 +233,80 @@ that it runs slightly darker than the table.
 
 - [ ] Optional: document in the README that the MCU → SRM estimate is
       approximate and cite table 7.10 as the book's guidance.
+
+## 9. Hall's survey (Zymurgy 1997) — **secondary source**
+
+Michael L. Hall, "What's Your IBU", *Zymurgy* Special 1997, pp. 54–67.
+It compares the Rager, Garetz, Mosher,
+Tinseth, Noonan and Daniels methods. It is a secondary source: the book still
+wins where they differ, and Hall says he "corrected obvious errors" in some
+methods. It cites Daniels' 1996 edition.
+
+What it confirms:
+
+- One basic equation for every method, `IBU = 0.7489 × W_oz × A% × U% /
+  V_gal`, with V_gal the final volume of the beer.
+- Daniels' whole-hop table (Hall's table 1) matches `danielsWholeUtilizationTable`.
+- Boil gravity factor `F_bg = 1 / (1 + 5 (SG_boil − 1.050))`, 1 at or below
+  1.050, used by Rager, Papazian, **Garetz** and Daniels. This settles item 5:
+  Garetz's gravity factor is Rager's, so the library's GF is right.
+- Garetz's elevation factor `F_bp = 1 / (1 + E_ft / 27500)`, the same as the
+  library's `TF = 1 + E_ft / 550 × 0.02` in the denominator.
+- Garetz's hopping rate factor `1 / (1 + (V_final / V_wort)(IBU / 260))`,
+  as in the book.
+
+What it adds (not applied):
+
+- [ ] **Rager's utilization is a table, not a curve.** Rager's 1990 article
+      gives stair-step values (e.g. 30.0% from 52.5 min); the library uses the
+      tanh fit `18.11 + 13.86 tanh((t − 31.32) / 18.27)`, which gives 30.8%
+      at 60 min. Hall also uses 7489 for Rager, not 7462. Decide whether to
+      keep the fit (and say where it comes from) or use the table.
+- [ ] **Garetz's utilization is a table too** (0% below 12.5 min, 20% at
+      52.5–60 min, 23% at 90 min); the library's tanh fit gives 21.1% at
+      60 min.
+- [ ] Closed form for the hopping rate factor, instead of iterating:
+      `IBU = 130 V_wort / V_gal × [−1 + √(1 + 0.0115215 W_oz A% U%* / V_wort)]`,
+      with `U%* = U% / F_hr`. It holds for one addition (see item 7).
+- [ ] Garetz's other factors, if a `GaretzMethod` is added (item 5): hop form
+      1.1 for pellets boiled 10–30 min; storage `e^(−k M_t M_st t)`; hop bag
+      0.9 / 0.8; yeast flocculation 0.95 / 1.0 / 1.05; filtration 1.0–0.975.
+- [x] Hall says Daniels' 1996 edition gives no pellet factor, only "between
+      1 and 1.25". The edition used here is
+      "© 1996, 2000", ISBN 978-0-937381-50-2: the 2000 revision, which has the
+      pellet column (table 9.3). The README already cites "1996, 2000" and
+      that ISBN.
+- [ ] **Measured reference case** for tests: 11.5 gal full boil, boil
+      gravity 1.057, East Kent Goldings plugs at 5.1% (5 oz at 60 min, 2 oz
+      at 20, 2 oz at 5, plus dry hops), measured at 45.5 IBU by Siebel. Hall's
+      values without the hopping rate factor: Tinseth 35.97 / 8.71 / 2.86
+      (47.54 total; the library gives 35.97 / 8.71 / 2.87, 47.55); Daniels
+      with the factor 34.05 / 9.29 / 3.17 (46.51). The library's Daniels
+      without the factor gives 38.51 / 9.63 / 3.21 (51.34); applying Hall's
+      per-addition factors to those reproduces 34.05 / 9.30 / 3.17.
+
+## 10. Palmer, *How to Brew* — **secondary source**
+
+John Palmer, *How to Brew*, section 5.5 "Hop Bittering Calculations".
+It covers Tinseth only, citing Tinseth's
+*The Hop Page* (1995) and personal communication with him.
+
+What it confirms:
+
+- Tinseth's factors, as in the library:
+  `Utilization = f(G) × f(T)`, `f(G) = 1.65 × 0.000125^(Gb − 1)`,
+  `f(T) = [1 − e^(−0.04 × T)] / 4.15`. (The prose says "0.00125", a typo:
+  the formula above it has 0.000125.)
+- `IBU = AAU × U × 75 / V_recipe`, with 74.89 for ounces and gallons and 10
+  for grams and liters with % alpha acids: the same constant as Daniels.
+- Gb is the gravity **of the boil**, not the OG: for a concentrated boil it
+  is the kettle gravity, and V is the recipe (final) volume, as in items 1
+  and 6.
+- Worked example: 6 lb DME boiled in 3 gal, topped up to 5 gal (boil
+  gravity 1.080); 1.5 oz Perle 6.4% at 60 min and 1 oz Liberty 4.6% at
+  15 min give 25 + 6 = **31 IBU**. The library gives 31.35 (whole hops,
+  wortGravity 1.080, wortVolume 3 gal, batchSize 5 gal).
+
+What it does not settle: Rager, Garetz, the pellet factor and MCU → SRM.
+
+- [ ] Add Palmer's worked example as a Tinseth reference test.
