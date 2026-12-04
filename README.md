@@ -25,6 +25,57 @@ make lint         # run golangci-lint (configured in .golangci.yml)
 | `pkg/recipe/...`  | Brewing formulas: alcohol, fermentables (gravity, color), hops (IBU).                                   |
 | `pkg/numeric`     | Float formatting, rounding and comparison helpers.                                                      |
 
+## Gravity
+
+`fermentable.List` estimates the gravities of a recipe from its fermentables.
+The formulas give unrounded values.
+
+**Efficiency** is the brewhouse efficiency **into the boil kettle**: the
+fraction of the potential points (PPG × lb) of the mashed ingredients that
+reaches the kettle. Losses after the boil are not part of it. Ingredients that
+are not mashed (sugars, extracts) give all their points.
+
+$$GU = \frac{\sum PPG \times lb \times (E \text{ if mashed})}{V}$$
+
+- The **end-of-boil** (kettle) gravity spreads the points over the volume in
+  the kettle at the end of the boil. It is the `wortGravity` the IBU formulas
+  take.
+- The **original gravity** is the kettle gravity, diluted only if water is
+  added after the boil: *V* is the larger of the end-of-boil volume and the
+  batch size, as for the IBU (Daniels, chapter 9). Wort left in the kettle
+  does not concentrate it. For example, 266 points ending the boil at 5.5 gal
+  give 1.048 in the kettle and in a 5 gal fermenter.
+- The **pre-boil** gravity spreads the points over the wort collected,
+  leaving out the fermentables marked `LateAddition` (added during the boil,
+  e.g. sugar).
+- `FG = OG − (OG − 1) × attenuation`.
+
+```go
+grist := fermentable.List{
+	{PPG: 35, Quantity: mass.NewInPound(10), Mashed: true},
+	{PPG: 46, Quantity: mass.NewInPound(1), LateAddition: true},
+}
+
+g := grist.ExpectedGravity(fermentable.GravityRequest{
+	Efficiency:     0.76,
+	Attenuation:    0.75,
+	PostBoilVolume: volume.NewInUSGallon(5.5), // zero means "same as BatchSize"
+	BatchSize:      volume.NewInUSGallon(5),
+})
+// g.PostBoil and g.Original: 1.0567; g.Final: 1.0142
+
+preBoil := grist.ExpectedPreBoilGravity(0.76, volume.NewInUSGallon(7)) // 1.038
+```
+
+The inverses give the efficiency a measured gravity implies:
+`grist.Efficiency(kettleGravity, kettleVolume)` and
+`grist.PreBoilEfficiency(preBoilGravity, wortCollected)` (NaN when nothing is
+mashed). `grist.Contributions(efficiency)` returns each fermentable's points,
+share of the grist by weight and by points, and its GU for a volume
+(`Contribution.GravityUnits`).
+
+Zero volumes are not checked and give ±Inf or NaN.
+
 ## IBU formulas
 
 The formulas give an unrounded value; round it when presenting it. The formulas

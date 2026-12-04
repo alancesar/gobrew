@@ -327,3 +327,23 @@ What it does not settle: Rager, Garetz, the pellet factor and MCU → SRM.
 
 - [x] Palmer's worked example is a Tinseth reference test
       (`TestHops_ExpectedBitterness_PalmerExample`: 31.35, about 25 + 6).
+
+## 11. Efficiency and post-boil volume — **decided**
+
+Code review items 4, 5, 10 and 12 (ROADMAP.md) for `pkg/recipe/fermentable`.
+The book does not define the efficiency the library uses, so this is a
+decision, not a citation. Efficiency is the brewhouse efficiency **into the
+boil kettle**. The kettle gravity at the end of the boil is points ÷
+post-boil volume; the OG equals it, diluted only by water added after the
+boil: points ÷ max(post-boil volume, batch size), the same rule as Daniels'
+`V_gal` (item 6). Wort lost after the boil does not concentrate it.
+
+- [x] `ExpectedGravity(GravityRequest) Gravity` returns the end-of-boil,
+      original and final gravities; a zero `PostBoilVolume` means the batch
+      size. Test: 266 points at 5.5 gal → 1.048 in the kettle and in a 5 gal
+      fermenter (the old code gave 1.053); top-up 3 → 5 gal.
+- [x] `Fermentable.LateAddition`: left out of the pre-boil gravity.
+- [x] `Contributions` (points, weight and points shares, GU per volume).
+- [x] `Efficiency` and `PreBoilEfficiency`, the inverses; NaN when nothing is
+      mashed.
+- [x] Zero volumes give ±Inf or NaN, documented (code review item 6).
