@@ -4,8 +4,10 @@ import (
 	"math"
 )
 
-// feetPerMeter converts an elevation in meters to feet.
-const feetPerMeter = 1 / 0.3048
+const (
+	// feetPerMeter converts an elevation in meters to feet.
+	feetPerMeter = 1 / 0.3048
+)
 
 // expectedGaretzBitterness implements Mark Garetz's formula for each
 // addition of h:

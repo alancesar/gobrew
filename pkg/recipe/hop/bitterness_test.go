@@ -10,35 +10,6 @@ import (
 	"gobrew/pkg/numeric"
 )
 
-// hallSampleBeer is the measured reference case of Michael L. Hall, "What's
-// Your IBU" (Zymurgy, special issue 1997): an 11.5 US gal full boil at a
-// boil gravity of 1.057 with East Kent Goldings plugs at 5.1% alpha acids,
-// 5 oz at 60 minutes, 2 oz at 20 and 2 oz at 5, plus dry hops. Siebel
-// measured 45.5 IBU. Plugs are compressed whole hops, so they use the whole
-// hop form.
-func hallSampleBeer() (Hops, BitternessRequest) {
-	plug := func(ounces float64, application Application) Hop {
-		return Hop{
-			Quantity:    mass.New(ounces, mass.Ounce),
-			AlphaAcids:  0.051,
-			Form:        WholeHopForm,
-			Application: application,
-		}
-	}
-	gallons := volume.NewInUSGallon(11.5)
-
-	return Hops{
-		plug(5, Application{Type: BoilApplication, Duration: 60}),
-		plug(2, Application{Type: BoilApplication, Duration: 20}),
-		plug(2, Application{Type: BoilApplication, Duration: 5}),
-		plug(1, Application{Type: DryHoppingApplication, Duration: 7}),
-	}, BitternessRequest{
-		WortGravity: density.NewInSG(1.057),
-		WortVolume:  gallons,
-		BatchSize:   gallons,
-	}
-}
-
 func TestHops_ExpectedBitterness_HallSampleBeer(t *testing.T) {
 	t.Parallel()
 
@@ -281,5 +252,34 @@ func assertBitterness(t *testing.T, got Bitterness, wantAdditions []float64, wan
 
 	if !numeric.Compare(got.Total(), wantTotal, 2) {
 		t.Errorf("Total = %v, want %v", got.Total(), wantTotal)
+	}
+}
+
+// hallSampleBeer is the measured reference case of Michael L. Hall, "What's
+// Your IBU" (Zymurgy, special issue 1997): an 11.5 US gal full boil at a
+// boil gravity of 1.057 with East Kent Goldings plugs at 5.1% alpha acids,
+// 5 oz at 60 minutes, 2 oz at 20 and 2 oz at 5, plus dry hops. Siebel
+// measured 45.5 IBU. Plugs are compressed whole hops, so they use the whole
+// hop form.
+func hallSampleBeer() (Hops, BitternessRequest) {
+	plug := func(ounces float64, application Application) Hop {
+		return Hop{
+			Quantity:    mass.New(ounces, mass.Ounce),
+			AlphaAcids:  0.051,
+			Form:        WholeHopForm,
+			Application: application,
+		}
+	}
+	gallons := volume.NewInUSGallon(11.5)
+
+	return Hops{
+		plug(5, Application{Type: BoilApplication, Duration: 60}),
+		plug(2, Application{Type: BoilApplication, Duration: 20}),
+		plug(2, Application{Type: BoilApplication, Duration: 5}),
+		plug(1, Application{Type: DryHoppingApplication, Duration: 7}),
+	}, BitternessRequest{
+		WortGravity: density.NewInSG(1.057),
+		WortVolume:  gallons,
+		BatchSize:   gallons,
 	}
 }

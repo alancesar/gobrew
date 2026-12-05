@@ -14,44 +14,44 @@ import (
 	"gobrew/pkg/measure/mass"
 )
 
-// Form is the physical form of a hop.
-type Form string
-
-// Supported hop forms.
+// Supported hop forms and application types.
+// Only [BoilApplication] contributes bitterness.
 const (
 	PelletHopForm Form = "pellet"
 	WholeHopForm  Form = "whole"
-)
 
-// ApplicationType is the brewing stage in which a hop is added.
-type ApplicationType string
-
-// Supported application types. Only [BoilApplication] contributes bitterness.
-const (
 	BoilApplication       ApplicationType = "boil"
 	DryHoppingApplication ApplicationType = "dry_hopping"
 )
 
-// Application describes when and for how long a hop is used.
-type Application struct {
-	Type ApplicationType
-	// Duration is the boil time in minutes for [BoilApplication], or the
-	// contact time in days for [DryHoppingApplication].
-	Duration int
-}
+type (
+	// Form is the physical form of a hop.
+	Form string
 
-// Hop is a single hop addition.
-type Hop struct {
-	Quantity mass.Mass
-	// AlphaAcids is the alpha acid content as a decimal fraction
-	// (0.125 means 12.5%).
-	AlphaAcids  float64
-	Form        Form
-	Application Application
-}
+	// ApplicationType is the brewing stage in which a hop is added.
+	ApplicationType string
 
-// Hops is the list of hop additions of a recipe.
-type Hops []Hop
+	// Application describes when and for how long a hop is used.
+	Application struct {
+		Type ApplicationType
+		// Duration is the boil time in minutes for [BoilApplication], or the
+		// contact time in days for [DryHoppingApplication].
+		Duration int
+	}
+
+	// Hop is a single hop addition.
+	Hop struct {
+		Quantity mass.Mass
+		// AlphaAcids is the alpha acid content as a decimal fraction
+		// (0.125 means 12.5%).
+		AlphaAcids  float64
+		Form        Form
+		Application Application
+	}
+
+	// Hops is the list of hop additions of a recipe.
+	Hops []Hop
+)
 
 // OfApplication returns an iterator over the additions whose application type
 // is applicationType, in their original order. Unlike [Hops.Filter] it does not

@@ -10,18 +10,6 @@ import (
 	"gobrew/pkg/numeric"
 )
 
-// total returns the total bitterness of h for r, failing the test on error.
-func total(t *testing.T, h Hops, r BitternessRequest) float64 {
-	t.Helper()
-
-	got, err := h.ExpectedBitterness(r)
-	if err != nil {
-		t.Fatalf("ExpectedBitterness() error = %v", err)
-	}
-
-	return got.Total()
-}
-
 // TestHops_ExpectedBitterness reproduces the worked example of Ray Daniels,
 // "Designing Great Beers", chapter 9: an English bitter with a target OG of
 // 1.040, boiled as 3 US gal and diluted to 5 US gal in the fermenter, so the
@@ -243,4 +231,16 @@ func TestHops_ExpectedBitterness_FullBoil(t *testing.T) {
 			}
 		})
 	}
+}
+
+// total returns the total bitterness of h for r, failing the test on error.
+func total(t *testing.T, h Hops, r BitternessRequest) float64 {
+	t.Helper()
+
+	got, err := h.ExpectedBitterness(r)
+	if err != nil {
+		t.Fatalf("ExpectedBitterness() error = %v", err)
+	}
+
+	return got.Total()
 }
