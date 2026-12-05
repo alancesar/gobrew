@@ -20,76 +20,6 @@ import (
 	"gobrew/pkg/recipe/yeast"
 )
 
-func malt(name, maltster, country string, kg, lovibond, ppg float64) recipe.Fermentable {
-	return recipe.Fermentable{
-		Name:     name,
-		Maltster: maltster,
-		Country:  country,
-		Quantity: mass.NewInKilogram(kg),
-		Color:    color.NewInLovibond(lovibond),
-		PPG:      ppg,
-		Mashed:   true,
-	}
-}
-
-func hopAddition(name, country string, grams, alpha float64, app hop.ApplicationType, duration int) recipe.Hop {
-	return recipe.Hop{
-		Name:        name,
-		Country:     country,
-		Quantity:    mass.NewInGram(grams),
-		AlphaAcids:  alpha,
-		Form:        hop.PelletHopForm,
-		Application: hop.Application{Type: app, Duration: duration},
-	}
-}
-
-// paleDoQuintal is the American Pale Ale of the recipe dashboard wireframe.
-func paleDoQuintal() recipe.Recipe {
-	return recipe.Recipe{
-		Name: "Pale do Quintal",
-		Style: style.Style{
-			ID:              "18B",
-			Name:            "American Pale Ale",
-			OG:              &style.Range[density.Density]{Min: density.NewInSG(1.045), Max: density.NewInSG(1.060)},
-			FG:              &style.Range[density.Density]{Min: density.NewInSG(1.010), Max: density.NewInSG(1.015)},
-			Bitterness:      &style.Range[float64]{Min: 30, Max: 50},
-			Color:           &style.Range[color.Color]{Min: color.NewInSRM(5), Max: color.NewInSRM(10)},
-			AlcoholByVolume: &style.Range[float64]{Min: 0.045, Max: 0.062},
-		},
-		Equipment: equipment.Profile{
-			Name:             "Panela única 40 L · BIAB",
-			BatchSize:        volume.NewInLiter(23),
-			PreBoilVolume:    volume.NewInLiter(28),
-			Efficiency:       0.72,
-			BoilTime:         60,
-			BitternessMethod: hop.TinsethMethod,
-		},
-		Fermentables: []recipe.Fermentable{
-			malt("Pale Ale", "Crisp", "GBR", 4.5, 3, 37),
-			malt("Crystal 40", "Briess", "USA", 0.4, 40, 34),
-			malt("Carahell", "Weyermann", "DEU", 0.25, 10, 35),
-		},
-		Hops: []recipe.Hop{
-			hopAddition("Magnum", "DEU", 20, 0.12, hop.BoilApplication, 60),
-			hopAddition("Cascade", "USA", 25, 0.055, hop.BoilApplication, 15),
-			hopAddition("Cascade", "USA", 30, 0.055, hop.BoilApplication, 5),
-			hopAddition("Cascade", "USA", 50, 0.055, hop.DryHoppingApplication, 4),
-		},
-		Yeast: recipe.Yeast{
-			Name:         "SafAle American Ale",
-			Laboratory:   "Fermentis",
-			Product:      "US-05",
-			Quantity:     mass.NewInGram(23),
-			Form:         yeast.DryForm,
-			Attenuation:  yeast.AttenuationRange{Min: 0.78, Max: 0.82},
-			Temperature:  yeast.TemperatureRange{Min: temperature.NewInCelsius(18), Max: temperature.NewInCelsius(22)},
-			Flocculation: yeast.MediumFlocculation,
-		},
-	}
-}
-
-// TestRecipe_Stats checks that Stats feeds the recipe to the subpackages: it
-// must equal the direct calls on the same inputs.
 func TestRecipe_Stats(t *testing.T) {
 	t.Parallel()
 
@@ -348,3 +278,74 @@ func TestRecipe_Validate(t *testing.T) {
 		})
 	}
 }
+
+func malt(name, maltster, country string, kg, lovibond, ppg float64) recipe.Fermentable {
+	return recipe.Fermentable{
+		Name:     name,
+		Maltster: maltster,
+		Country:  country,
+		Quantity: mass.NewInKilogram(kg),
+		Color:    color.NewInLovibond(lovibond),
+		PPG:      ppg,
+		Mashed:   true,
+	}
+}
+
+func hopAddition(name, country string, grams, alpha float64, app hop.ApplicationType, duration int) recipe.Hop {
+	return recipe.Hop{
+		Name:        name,
+		Country:     country,
+		Quantity:    mass.NewInGram(grams),
+		AlphaAcids:  alpha,
+		Form:        hop.PelletHopForm,
+		Application: hop.Application{Type: app, Duration: duration},
+	}
+}
+
+// paleDoQuintal is the American Pale Ale of the recipe dashboard wireframe.
+func paleDoQuintal() recipe.Recipe {
+	return recipe.Recipe{
+		Name: "Pale do Quintal",
+		Style: style.Style{
+			ID:              "18B",
+			Name:            "American Pale Ale",
+			OG:              &style.Range[density.Density]{Min: density.NewInSG(1.045), Max: density.NewInSG(1.060)},
+			FG:              &style.Range[density.Density]{Min: density.NewInSG(1.010), Max: density.NewInSG(1.015)},
+			Bitterness:      &style.Range[float64]{Min: 30, Max: 50},
+			Color:           &style.Range[color.Color]{Min: color.NewInSRM(5), Max: color.NewInSRM(10)},
+			AlcoholByVolume: &style.Range[float64]{Min: 0.045, Max: 0.062},
+		},
+		Equipment: equipment.Profile{
+			Name:             "Panela única 40 L · BIAB",
+			BatchSize:        volume.NewInLiter(23),
+			PreBoilVolume:    volume.NewInLiter(28),
+			Efficiency:       0.72,
+			BoilTime:         60,
+			BitternessMethod: hop.TinsethMethod,
+		},
+		Fermentables: []recipe.Fermentable{
+			malt("Pale Ale", "Crisp", "GBR", 4.5, 3, 37),
+			malt("Crystal 40", "Briess", "USA", 0.4, 40, 34),
+			malt("Carahell", "Weyermann", "DEU", 0.25, 10, 35),
+		},
+		Hops: []recipe.Hop{
+			hopAddition("Magnum", "DEU", 20, 0.12, hop.BoilApplication, 60),
+			hopAddition("Cascade", "USA", 25, 0.055, hop.BoilApplication, 15),
+			hopAddition("Cascade", "USA", 30, 0.055, hop.BoilApplication, 5),
+			hopAddition("Cascade", "USA", 50, 0.055, hop.DryHoppingApplication, 4),
+		},
+		Yeast: recipe.Yeast{
+			Name:         "SafAle American Ale",
+			Laboratory:   "Fermentis",
+			Product:      "US-05",
+			Quantity:     mass.NewInGram(23),
+			Form:         yeast.DryForm,
+			Attenuation:  yeast.AttenuationRange{Min: 0.78, Max: 0.82},
+			Temperature:  yeast.TemperatureRange{Min: temperature.NewInCelsius(18), Max: temperature.NewInCelsius(22)},
+			Flocculation: yeast.MediumFlocculation,
+		},
+	}
+}
+
+// TestRecipe_Stats checks that Stats feeds the recipe to the subpackages: it
+// must equal the direct calls on the same inputs.

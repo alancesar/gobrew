@@ -7,21 +7,23 @@ import (
 	"gobrew/pkg/recipe/equipment"
 )
 
-// EquipmentRepository stores equipment profiles.
-type EquipmentRepository interface {
-	// Create stores the profile, ignoring its ID, and returns the new ID.
-	Create(ctx context.Context, profile equipment.Profile) (int64, error)
-	// Get returns the profile with the ID, or an error wrapping
-	// [ErrNotFound].
-	Get(ctx context.Context, id int64) (equipment.Profile, error)
-	// List returns every profile, ordered by ID.
-	List(ctx context.Context) ([]equipment.Profile, error)
-}
+type (
+	// EquipmentRepository stores equipment profiles.
+	EquipmentRepository interface {
+		// Create stores the profile, ignoring its ID, and returns the new ID.
+		Create(ctx context.Context, profile equipment.Profile) (int64, error)
+		// Get returns the profile with the ID, or an error wrapping
+		// [ErrNotFound].
+		Get(ctx context.Context, id int64) (equipment.Profile, error)
+		// List returns every profile, ordered by ID.
+		List(ctx context.Context) ([]equipment.Profile, error)
+	}
 
-// Equipment creates and reads equipment profiles.
-type Equipment struct {
-	repository EquipmentRepository
-}
+	// Equipment creates and reads equipment profiles.
+	Equipment struct {
+		repository EquipmentRepository
+	}
+)
 
 // NewEquipment returns the equipment use case on the repository.
 func NewEquipment(repository EquipmentRepository) *Equipment {

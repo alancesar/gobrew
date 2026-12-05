@@ -4,5 +4,7 @@ package usecase
 
 import "errors"
 
-// ErrNotFound is returned, wrapped, when no stored value has the given ID.
-var ErrNotFound = errors.New("not found")
+var (
+	// ErrNotFound is returned, wrapped, when no stored value has the given ID.
+	ErrNotFound = errors.New("not found")
+)
