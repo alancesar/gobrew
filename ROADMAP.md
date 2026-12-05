@@ -43,8 +43,9 @@ screen.
 ## 2. Domain model and persistence
 
 - ✅ **Recipe** (02): `recipe.Recipe` holds the name, style, a copy of the
-  equipment profile, named fermentables, hops (boil or dry hop), yeast
-  (strain, amount, starter) and notes. `Recipe.Stats` gives every figure
+  equipment profile, fermentables (name, maltster, country), hops (variety,
+  country; boil or dry hop), yeast (strain, laboratory, product, amount,
+  starter) and notes. `Recipe.Stats` gives every figure
   on screen 02 (OG, FG, pre-boil gravity, ABV, IBU per addition, color,
   BU:GU, GU and % of grist, style verdicts). Schema in
   `seed/recipe_schema.sql`. Missing: Go IDs and a repository.
@@ -55,9 +56,10 @@ screen.
 - ❌ **Batch** (#07): number, status (Planejado, Brassagem hoje,
   Fermentando · Dn, Condicionando, Concluído · nota), dates.
 - ❌ **Pre-brew checklist** (02 "Antes da brassagem") and estimated cost.
-- ❌ **Catalogs** (sidebar "Catálogos"): styles, hops, fermentables and glassware
-  are seeded in SQL, with no Go access. There is no yeast catalog and no
-  search (01 "Buscar receita, estilo ou ingrediente").
+- ❌ **Catalogs** (sidebar "Catálogos"): styles, hops, fermentables and
+  glassware are seeded in SQL, with no Go access. The fermentable catalog
+  has no maltster column (it is in the name; seed/TODO.md). There is no
+  yeast catalog and no search (01 "Buscar receita, estilo ou ingrediente").
 - ❌ **Glassware per style** (09): `style.glassware_id` is seeded. The default
   glass for the 66 styles without one is not modeled.
 

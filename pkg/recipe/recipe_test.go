@@ -20,9 +20,11 @@ import (
 	"gobrew/pkg/recipe/yeast"
 )
 
-func malt(name string, kg, lovibond, ppg float64) recipe.Fermentable {
+func malt(name, maltster, country string, kg, lovibond, ppg float64) recipe.Fermentable {
 	return recipe.Fermentable{
 		Name:     name,
+		Maltster: maltster,
+		Country:  country,
 		Quantity: mass.NewInKilogram(kg),
 		Color:    color.NewInLovibond(lovibond),
 		PPG:      ppg,
@@ -30,9 +32,10 @@ func malt(name string, kg, lovibond, ppg float64) recipe.Fermentable {
 	}
 }
 
-func hopAddition(name string, grams, alpha float64, app hop.ApplicationType, duration int) recipe.Hop {
+func hopAddition(name, country string, grams, alpha float64, app hop.ApplicationType, duration int) recipe.Hop {
 	return recipe.Hop{
 		Name:        name,
+		Country:     country,
 		Quantity:    mass.NewInGram(grams),
 		AlphaAcids:  alpha,
 		Form:        hop.PelletHopForm,
@@ -62,15 +65,15 @@ func paleDoQuintal() recipe.Recipe {
 			BitternessMethod: hop.TinsethMethod,
 		},
 		Fermentables: []recipe.Fermentable{
-			malt("Pale Ale", 4.5, 3, 37),
-			malt("Crystal 40", 0.4, 40, 34),
-			malt("Carahell", 0.25, 10, 35),
+			malt("Pale Ale", "Crisp", "GBR", 4.5, 3, 37),
+			malt("Crystal 40", "Briess", "USA", 0.4, 40, 34),
+			malt("Carahell", "Weyermann", "DEU", 0.25, 10, 35),
 		},
 		Hops: []recipe.Hop{
-			hopAddition("Magnum", 20, 0.12, hop.BoilApplication, 60),
-			hopAddition("Cascade", 25, 0.055, hop.BoilApplication, 15),
-			hopAddition("Cascade", 30, 0.055, hop.BoilApplication, 5),
-			hopAddition("Cascade", 50, 0.055, hop.DryHoppingApplication, 4),
+			hopAddition("Magnum", "DEU", 20, 0.12, hop.BoilApplication, 60),
+			hopAddition("Cascade", "USA", 25, 0.055, hop.BoilApplication, 15),
+			hopAddition("Cascade", "USA", 30, 0.055, hop.BoilApplication, 5),
+			hopAddition("Cascade", "USA", 50, 0.055, hop.DryHoppingApplication, 4),
 		},
 		Yeast: recipe.Yeast{
 			Name:         "SafAle American Ale",
@@ -244,6 +247,20 @@ func TestRecipe_Validate(t *testing.T) {
 		{
 			name:    "negative PPG",
 			edit:    func(r *recipe.Recipe) { r.Fermentables[0].PPG = -1 },
+			wantErr: recipe.ErrInvalidRecipe,
+		},
+		{
+			name: "empty country",
+			edit: func(r *recipe.Recipe) { r.Fermentables[0].Country = "" },
+		},
+		{
+			name:    "two-letter fermentable country",
+			edit:    func(r *recipe.Recipe) { r.Fermentables[0].Country = "GB" },
+			wantErr: recipe.ErrInvalidRecipe,
+		},
+		{
+			name:    "lower-case hop country",
+			edit:    func(r *recipe.Recipe) { r.Hops[0].Country = "deu" },
 			wantErr: recipe.ErrInvalidRecipe,
 		},
 		{

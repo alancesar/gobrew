@@ -23,12 +23,21 @@ var ErrInvalidRecipe = errors.New("invalid recipe")
 // Fermentable is a named fermentable of a recipe.
 type Fermentable struct {
 	Name string
+	// Maltster is the manufacturer; color and PPG come from its spec.
+	Maltster string
+	// Country is the country of origin, ISO 3166-1 alpha-3 ("DEU"); empty
+	// when unknown.
+	Country string
 	fermentable.Fermentable
 }
 
 // Hop is a named hop addition of a recipe.
 type Hop struct {
+	// Name is the variety.
 	Name string
+	// Country is the country where the hop is grown, ISO 3166-1 alpha-3
+	// ("USA"); empty when unknown.
+	Country string
 	hop.Hop
 }
 
@@ -176,11 +185,19 @@ func validateFermentable(i int, f Fermentable, invalid reporter) {
 	if f.PPG < 0 {
 		invalid("fermentable %d (%s): PPG must not be negative, got %v", i, f.Name, f.PPG)
 	}
+
+	if !validCountry(f.Country) {
+		invalid("fermentable %d (%s): country must be an ISO 3166-1 alpha-3 code, got %q", i, f.Name, f.Country)
+	}
 }
 
 func validateHop(i int, h Hop, boilTime int, invalid reporter) {
 	if h.Quantity.Amount() <= 0 {
 		invalid("hop %d (%s): quantity must be positive, got %v", i, h.Name, h.Quantity)
+	}
+
+	if !validCountry(h.Country) {
+		invalid("hop %d (%s): country must be an ISO 3166-1 alpha-3 code, got %q", i, h.Name, h.Country)
 	}
 
 	if h.AlphaAcids < 0 || h.AlphaAcids > 1 {
@@ -218,6 +235,26 @@ func validateYeast(y Yeast, invalid reporter) {
 	if y.Quantity.Amount() < 0 {
 		invalid("yeast %s: quantity must not be negative, got %v", y.Name, y.Quantity)
 	}
+}
+
+// validCountry reports whether country is empty or three upper-case ASCII
+// letters, the form of an ISO 3166-1 alpha-3 code.
+func validCountry(country string) bool {
+	if country == "" {
+		return true
+	}
+
+	if len(country) != 3 {
+		return false
+	}
+
+	for _, c := range []byte(country) {
+		if c < 'A' || c > 'Z' {
+			return false
+		}
+	}
+
+	return true
 }
 
 // fermentables returns the fermentables without their names.

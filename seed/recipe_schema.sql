@@ -12,6 +12,10 @@
 --   recipe_yeast            -> Recipe.Yeast (recipe.Yeast); the strain is copied, since
 --                              there is no yeast catalog
 --
+-- Fermentables carry the maltster and the country of origin, hops only the
+-- country: the hop is identified by its variety, and what varies by supplier
+-- (alpha acids of the lot) is already a column.
+--
 -- Ingredients keep their own name and values, so editing the recipe or the
 -- catalog does not change the other; fermentable_id and hop_id point to the
 -- catalog entry they came from, if any. position keeps the order of the list.
@@ -43,6 +47,8 @@ CREATE TABLE recipe_fermentable (
     position       SMALLINT     NOT NULL CHECK (position > 0),
     fermentable_id BIGINT       REFERENCES fermentable (id) ON DELETE SET NULL,
     name           TEXT         NOT NULL,
+    maltster       TEXT,
+    country        CHAR(3)      CHECK (country ~ '^[A-Z]{3}$'),
     quantity_g     NUMERIC(9,2) NOT NULL CHECK (quantity_g > 0),
     color          NUMERIC(5,1) NOT NULL CHECK (color >= 0),
     ppg            NUMERIC(5,2) NOT NULL CHECK (ppg >= 0),
@@ -56,6 +62,7 @@ CREATE TABLE recipe_hop (
     position    SMALLINT     NOT NULL CHECK (position > 0),
     hop_id      BIGINT       REFERENCES hop (id) ON DELETE SET NULL,
     name        TEXT         NOT NULL,
+    country     CHAR(3)      CHECK (country ~ '^[A-Z]{3}$'),
     quantity_g  NUMERIC(8,2) NOT NULL CHECK (quantity_g > 0),
     alpha_acids NUMERIC(5,4) NOT NULL CHECK (alpha_acids BETWEEN 0 AND 1),
     form        TEXT         NOT NULL CHECK (form IN ('pellet', 'whole')),
@@ -93,12 +100,15 @@ COMMENT ON COLUMN recipe.post_boil_volume_l   IS 'Volume in the kettle at the en
 COMMENT ON COLUMN recipe.efficiency           IS 'Brewhouse efficiency into the kettle, as a decimal fraction (0.72 = 72%)';
 
 COMMENT ON COLUMN recipe_fermentable.fermentable_id IS 'Catalog entry the ingredient came from; NULL for a custom one';
+COMMENT ON COLUMN recipe_fermentable.maltster       IS 'Manufacturer; NULL when unknown';
+COMMENT ON COLUMN recipe_fermentable.country        IS 'Country of origin, ISO 3166-1 alpha-3';
 COMMENT ON COLUMN recipe_fermentable.color          IS 'Malt color rating in degrees Lovibond';
 COMMENT ON COLUMN recipe_fermentable.ppg            IS 'Gravity points per pound per US gallon';
 COMMENT ON COLUMN recipe_fermentable.mashed         IS 'Whether the ingredient goes through the mash (affected by brewhouse efficiency)';
 COMMENT ON COLUMN recipe_fermentable.late_addition  IS 'Whether the ingredient is added during the boil, after the pre-boil reading';
 
 COMMENT ON COLUMN recipe_hop.hop_id      IS 'Catalog entry the hop came from; NULL for a custom one';
+COMMENT ON COLUMN recipe_hop.country     IS 'Country where the hop is grown, ISO 3166-1 alpha-3';
 COMMENT ON COLUMN recipe_hop.alpha_acids IS 'Alpha acid content, as a decimal fraction (0.125 = 12.5%)';
 COMMENT ON COLUMN recipe_hop.duration    IS 'Boil time in minutes for boil, contact time in days for dry_hopping';
 
