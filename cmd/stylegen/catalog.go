@@ -9,17 +9,54 @@ import (
 	"strings"
 )
 
-// Override holds what the guidelines do not give: a stable slug, the
-// country of origin and the recommended glass.
-type Override struct {
-	Slug      string
-	Country   string
-	Glassware string
-}
+var (
+	// tagFixes maps tag spellings found in some styles to the names of the
+	// "Style Tag Reference" table.
+	tagFixes = map[string]string{
+		"wild-fermentation": "wild-fermented",
+	}
 
-// overrideKey identifies a style by its code and name, since 21B and 27A
-// group several styles under one code.
-type overrideKey struct{ Code, Name string }
+	// requiredFields must be present in every style.
+	requiredFields = []string{
+		labelOverallImpression, labelAroma, labelAppearance, labelFlavor,
+		labelMouthfeel, labelVitalStatistics, labelTags,
+	}
+)
+
+type (
+	// overrideKey identifies a style by its code and name, since 21B and 27A
+	// group several styles under one code.
+	overrideKey struct{ Code, Name string }
+
+	// Override holds what the guidelines do not give: a stable slug, the
+	// country of origin and the recommended glass.
+	Override struct {
+		Slug      string
+		Country   string
+		Glassware string
+	}
+
+	// Row is a style ready to be written as SQL.
+	Row struct {
+		Style
+		Override
+		Stats              Stats
+		CommercialExamples []string
+		Tags               []string
+	}
+
+	// Catalog is everything the SQL file holds.
+	Catalog struct {
+		Categories []Category
+		Rows       []Row
+		// Tags lists every tag name, sorted: the reference table plus any tag
+		// used by a style but missing from it.
+		Tags []string
+		// Unlisted are the tags used by styles but missing from the reference
+		// table.
+		Unlisted []string
+	}
+)
 
 // ReadOverrides reads the CSV with the columns bjcp_id, name, slug, country
 // and glassware.
@@ -41,39 +78,6 @@ func ReadOverrides(r io.Reader) (map[overrideKey]Override, error) {
 		out[k] = Override{Slug: rec[2], Country: rec[3], Glassware: rec[4]}
 	}
 	return out, nil
-}
-
-// tagFixes maps tag spellings found in some styles to the names of the
-// "Style Tag Reference" table.
-var tagFixes = map[string]string{
-	"wild-fermentation": "wild-fermented",
-}
-
-// Row is a style ready to be written as SQL.
-type Row struct {
-	Style
-	Override
-	Stats              Stats
-	CommercialExamples []string
-	Tags               []string
-}
-
-// Catalog is everything the SQL file holds.
-type Catalog struct {
-	Categories []Category
-	Rows       []Row
-	// Tags lists every tag name, sorted: the reference table plus any tag
-	// used by a style but missing from it.
-	Tags []string
-	// Unlisted are the tags used by styles but missing from the reference
-	// table.
-	Unlisted []string
-}
-
-// requiredFields must be present in every style.
-var requiredFields = []string{
-	labelOverallImpression, labelAroma, labelAppearance, labelFlavor,
-	labelMouthfeel, labelVitalStatistics, labelTags,
 }
 
 // Build joins the guidelines with the overrides. Every style must have an

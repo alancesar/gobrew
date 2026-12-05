@@ -5,10 +5,11 @@ import (
 	"testing"
 )
 
-// sample mimics the text of the guidelines: running headers, page markers,
-// a category with entry instructions, a 21B parent with a sub-style, a
-// historical beer and a local style preceded by its Spanish text.
-const sample = `<<<PAGE 15>>>
+const (
+	// sample mimics the text of the guidelines: running headers, page markers,
+	// a category with entry instructions, a 21B parent with a sub-style, a
+	// historical beer and a local style preceded by its Spanish text.
+	sample = `<<<PAGE 15>>>
 Category Tag Meaning
 Strength
 session-strength <4% ABV
@@ -92,15 +93,7 @@ IBU: 15 – 22 FG: 1.009 – 1.013
 SRM: 3 – 5 ABV: 4.3% – 5.5%
 Tags: south-america
 `
-
-func parseSample(t *testing.T) Guidelines {
-	t.Helper()
-	g, err := Parse(sample)
-	if err != nil {
-		t.Fatalf("Parse: %v", err)
-	}
-	return g
-}
+)
 
 func TestParse(t *testing.T) {
 	t.Parallel()
@@ -367,4 +360,13 @@ func TestParse_CellLayout(t *testing.T) {
 	if _, err := ParseStats(s.Fields[labelVitalStatistics]); err != nil {
 		t.Errorf("ParseStats: %v", err)
 	}
+}
+
+func parseSample(t *testing.T) Guidelines {
+	t.Helper()
+	g, err := Parse(sample)
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	return g
 }
