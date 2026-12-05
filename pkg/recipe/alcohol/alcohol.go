@@ -6,19 +6,23 @@ import (
 	"gobrew/pkg/measure/density"
 )
 
-// ethanolDensity is the density of ethanol in g/mL at 20 °C. With the beer
-// density approximated by its final gravity, ABW = ABV × 0.789 / FG.
-const ethanolDensity = 0.789
+const (
+	// ethanolDensity is the density of ethanol in g/mL at 20 °C. With the beer
+	// density approximated by its final gravity, ABW = ABV × 0.789 / FG.
+	ethanolDensity = 0.789
+)
 
-// Strength holds the estimated alcohol content of a beer. All fields are
-// decimal fractions (0.05 means 5%).
-type Strength struct {
-	AlcoholByVolume float64
-	AlcoholByWeight float64
-	// Attenuation is the apparent attenuation: the fraction of the original
-	// gravity points consumed by fermentation.
-	Attenuation float64
-}
+type (
+	// Strength holds the estimated alcohol content of a beer. All fields are
+	// decimal fractions (0.05 means 5%).
+	Strength struct {
+		AlcoholByVolume float64
+		AlcoholByWeight float64
+		// Attenuation is the apparent attenuation: the fraction of the original
+		// gravity points consumed by fermentation.
+		Attenuation float64
+	}
+)
 
 // CalculateStrength estimates the alcohol content from the original (og) and
 // final (fg) gravities, in any density unit.

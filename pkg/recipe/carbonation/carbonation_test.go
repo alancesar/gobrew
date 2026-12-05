@@ -8,10 +8,6 @@ import (
 	"gobrew/pkg/measure/volume"
 )
 
-func near(got, want, tol float64) bool {
-	return math.Abs(got-want) <= tol
-}
-
 func TestSugarConstants(t *testing.T) {
 	t.Parallel()
 
@@ -89,4 +85,8 @@ func TestPrimingSugar(t *testing.T) {
 			t.Errorf("got %v g, want 0", got.InGrams())
 		}
 	})
+}
+
+func near(got, want, tol float64) bool {
+	return math.Abs(got-want) <= tol
 }

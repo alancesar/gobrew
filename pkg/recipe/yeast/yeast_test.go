@@ -9,16 +9,6 @@ import (
 	"gobrew/pkg/recipe/yeast"
 )
 
-func safale05() yeast.Yeast {
-	return yeast.Yeast{
-		Quantity:     mass.NewInGram(11.5),
-		Form:         yeast.DryForm,
-		Attenuation:  yeast.AttenuationRange{Min: 0.78, Max: 0.82},
-		Temperature:  yeast.TemperatureRange{Min: temperature.NewInCelsius(18), Max: temperature.NewInCelsius(22)},
-		Flocculation: yeast.MediumFlocculation,
-	}
-}
-
 func TestYeast_ExpectedAttenuation(t *testing.T) {
 	t.Parallel()
 
@@ -52,5 +42,15 @@ func TestYeast_InTemperatureRange(t *testing.T) {
 				t.Errorf("InTemperatureRange(%v) = %v, want %v", tt.temp, got, tt.want)
 			}
 		})
+	}
+}
+
+func safale05() yeast.Yeast {
+	return yeast.Yeast{
+		Quantity:     mass.NewInGram(11.5),
+		Form:         yeast.DryForm,
+		Attenuation:  yeast.AttenuationRange{Min: 0.78, Max: 0.82},
+		Temperature:  yeast.TemperatureRange{Min: temperature.NewInCelsius(18), Max: temperature.NewInCelsius(22)},
+		Flocculation: yeast.MediumFlocculation,
 	}
 }

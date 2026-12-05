@@ -9,18 +9,6 @@ import (
 	"gobrew/pkg/recipe/hop"
 )
 
-// biab is the single-vessel profile of the recipe dashboard wireframe.
-func biab() equipment.Profile {
-	return equipment.Profile{
-		Name:             "Panela única 40 L · BIAB",
-		BatchSize:        volume.NewInLiter(23),
-		PreBoilVolume:    volume.NewInLiter(28),
-		Efficiency:       0.72,
-		BoilTime:         60,
-		BitternessMethod: hop.TinsethMethod,
-	}
-}
-
 func TestProfile_Validate(t *testing.T) {
 	t.Parallel()
 
@@ -114,5 +102,17 @@ func TestProfile_WortVolume(t *testing.T) {
 	p.PostBoilVolume = volume.NewInLiter(25)
 	if got := p.WortVolume().InLiters(); got != 25 {
 		t.Errorf("WortVolume() = %v l, want 25 l", got)
+	}
+}
+
+// biab is the single-vessel profile of the recipe dashboard wireframe.
+func biab() equipment.Profile {
+	return equipment.Profile{
+		Name:             "Panela única 40 L · BIAB",
+		BatchSize:        volume.NewInLiter(23),
+		PreBoilVolume:    volume.NewInLiter(28),
+		Efficiency:       0.72,
+		BoilTime:         60,
+		BitternessMethod: hop.TinsethMethod,
 	}
 }
