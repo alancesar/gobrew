@@ -12,26 +12,41 @@ import (
 	"gobrew/pkg/recipe/hop"
 )
 
-// EquipmentRepository stores equipment profiles in the equipment_profile
-// table.
-type EquipmentRepository struct {
-	db *sqlx.DB
-}
+const (
+	selectProfile = `
+SELECT id, name, batch_size_l, pre_boil_volume_l, post_boil_volume_l,
+       efficiency, boil_time_min, bitterness_method, elevation_m
+FROM equipment_profile`
+)
+
+type (
+	// equipmentRow is the batch values of an equipment_profile or recipe row.
+	equipmentRow struct {
+		BatchSize        float64         `db:"batch_size_l"`
+		PreBoilVolume    float64         `db:"pre_boil_volume_l"`
+		PostBoilVolume   sql.NullFloat64 `db:"post_boil_volume_l"`
+		Efficiency       float64         `db:"efficiency"`
+		BoilTime         int             `db:"boil_time_min"`
+		BitternessMethod string          `db:"bitterness_method"`
+		Elevation        float64         `db:"elevation_m"`
+	}
+
+	profileRow struct {
+		ID   int64  `db:"id"`
+		Name string `db:"name"`
+		equipmentRow
+	}
+
+	// EquipmentRepository stores equipment profiles in the equipment_profile
+	// table.
+	EquipmentRepository struct {
+		db *sqlx.DB
+	}
+)
 
 // NewEquipmentRepository returns the repository on db.
 func NewEquipmentRepository(db *sqlx.DB) *EquipmentRepository {
 	return &EquipmentRepository{db: db}
-}
-
-// equipmentRow is the batch values of an equipment_profile or recipe row.
-type equipmentRow struct {
-	BatchSize        float64         `db:"batch_size_l"`
-	PreBoilVolume    float64         `db:"pre_boil_volume_l"`
-	PostBoilVolume   sql.NullFloat64 `db:"post_boil_volume_l"`
-	Efficiency       float64         `db:"efficiency"`
-	BoilTime         int             `db:"boil_time_min"`
-	BitternessMethod string          `db:"bitterness_method"`
-	Elevation        float64         `db:"elevation_m"`
 }
 
 func newEquipmentRow(p equipment.Profile) equipmentRow {
@@ -45,36 +60,6 @@ func newEquipmentRow(p equipment.Profile) equipmentRow {
 		Elevation:        p.ElevationInMeters,
 	}
 }
-
-func (r equipmentRow) profile(id int64, name string) equipment.Profile {
-	p := equipment.Profile{
-		ID:                id,
-		Name:              name,
-		BatchSize:         volume.NewInLiter(r.BatchSize),
-		PreBoilVolume:     volume.NewInLiter(r.PreBoilVolume),
-		Efficiency:        r.Efficiency,
-		BoilTime:          r.BoilTime,
-		BitternessMethod:  hop.Method(r.BitternessMethod),
-		ElevationInMeters: r.Elevation,
-	}
-
-	if r.PostBoilVolume.Valid {
-		p.PostBoilVolume = volume.NewInLiter(r.PostBoilVolume.Float64)
-	}
-
-	return p
-}
-
-type profileRow struct {
-	ID   int64  `db:"id"`
-	Name string `db:"name"`
-	equipmentRow
-}
-
-const selectProfile = `
-SELECT id, name, batch_size_l, pre_boil_volume_l, post_boil_volume_l,
-       efficiency, boil_time_min, bitterness_method, elevation_m
-FROM equipment_profile`
 
 // Create stores the profile, ignoring its ID, and returns the new ID.
 func (r *EquipmentRepository) Create(ctx context.Context, p equipment.Profile) (int64, error) {
@@ -122,4 +107,23 @@ func (r *EquipmentRepository) List(ctx context.Context) ([]equipment.Profile, er
 	}
 
 	return profiles, nil
+}
+
+func (r equipmentRow) profile(id int64, name string) equipment.Profile {
+	p := equipment.Profile{
+		ID:                id,
+		Name:              name,
+		BatchSize:         volume.NewInLiter(r.BatchSize),
+		PreBoilVolume:     volume.NewInLiter(r.PreBoilVolume),
+		Efficiency:        r.Efficiency,
+		BoilTime:          r.BoilTime,
+		BitternessMethod:  hop.Method(r.BitternessMethod),
+		ElevationInMeters: r.Elevation,
+	}
+
+	if r.PostBoilVolume.Valid {
+		p.PostBoilVolume = volume.NewInLiter(r.PostBoilVolume.Float64)
+	}
+
+	return p
 }
