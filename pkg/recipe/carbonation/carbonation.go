@@ -8,9 +8,9 @@ import (
 	"gobrew/pkg/measure/volume"
 )
 
-// Molar masses in g/mol, from standard atomic weights (C 12.011, H 1.008,
-// O 15.999).
 const (
+	// Molar masses in g/mol, from standard atomic weights (C 12.011, H 1.008,
+	// O 15.999).
 	molarMassCO2             = 12.011 + 2*15.999                       // 44.009
 	molarMassSucrose         = 12*12.011 + 22*1.008 + 11*15.999        // C12H22O11 = 342.297
 	molarMassDextroseHydrate = 6*12.011 + 12*1.008 + 6*15.999 + 18.015 // C6H12O6·H2O = 198.17
@@ -21,35 +21,25 @@ const (
 	// usage defines one "volume of CO₂" as one liter of gas per liter of beer
 	// at STP, so a beer at 1 volume holds 1.977 g of CO₂ per liter.
 	gramsPerVolumeOfCO2 = 1.977
-)
 
-// Fermentation stoichiometry: each mole of fermentable sugar yields the
-// following moles of CO₂ (and the same number of moles of ethanol).
-//
-//	sucrose:  C12H22O11 + H2O → 4 C2H5OH + 4 CO2  (hydrolysis to glucose and
-//	          fructose, then 2 CO2 from each)
-//	dextrose: C6H12O6 → 2 C2H5OH + 2 CO2
-//
-// Corn sugar is sold as dextrose monohydrate, whose molar mass includes one
-// water. Dividing the grams of CO₂ wanted per liter by the CO₂ yield per gram
-// of sugar gives the grams of sugar per liter per volume of CO₂:
-//
-//	g sugar / L / vol = 1.977 × molar mass of sugar ÷ (moles of CO2 × 44.009)
-//
-// Sucrose: 1.977 × 342.297 ÷ (4 × 44.009) ≈ 3.844 g/L/vol.
-// Dextrose monohydrate: 1.977 × 198.17 ÷ (2 × 44.009) ≈ 4.451 g/L/vol.
-const (
+	// Fermentation stoichiometry: each mole of fermentable sugar yields the
+	// following moles of CO₂ (and the same number of moles of ethanol).
+	//
+	//	sucrose:  C12H22O11 + H2O → 4 C2H5OH + 4 CO2  (hydrolysis to glucose and
+	//	          fructose, then 2 CO2 from each)
+	//	dextrose: C6H12O6 → 2 C2H5OH + 2 CO2
+	//
+	// Corn sugar is sold as dextrose monohydrate, whose molar mass includes one
+	// water. Dividing the grams of CO₂ wanted per liter by the CO₂ yield per gram
+	// of sugar gives the grams of sugar per liter per volume of CO₂:
+	//
+	//	g sugar / L / vol = 1.977 × molar mass of sugar ÷ (moles of CO2 × 44.009)
+	//
+	// Sucrose: 1.977 × 342.297 ÷ (4 × 44.009) ≈ 3.844 g/L/vol.
+	// Dextrose monohydrate: 1.977 × 198.17 ÷ (2 × 44.009) ≈ 4.451 g/L/vol.
 	sucroseGramsPerLiterPerVolume  = gramsPerVolumeOfCO2 * molarMassSucrose / (4 * molarMassCO2)
 	dextroseGramsPerLiterPerVolume = gramsPerVolumeOfCO2 * molarMassDextroseHydrate / (2 * molarMassCO2)
 )
-
-// Sugar is a fermentable used to prime bottles. It holds the grams of sugar
-// that yield one volume of CO₂ in one liter of beer, assuming complete
-// fermentation.
-type Sugar struct {
-	name                   string
-	gramsPerLiterPerVolume float64
-}
 
 // Predefined priming sugars.
 var (
@@ -57,6 +47,16 @@ var (
 	Sucrose = Sugar{name: "sucrose", gramsPerLiterPerVolume: sucroseGramsPerLiterPerVolume}
 	// Dextrose is corn sugar (dextrose monohydrate).
 	Dextrose = Sugar{name: "dextrose", gramsPerLiterPerVolume: dextroseGramsPerLiterPerVolume}
+)
+
+type (
+	// Sugar is a fermentable used to prime bottles. It holds the grams of sugar
+	// that yield one volume of CO₂ in one liter of beer, assuming complete
+	// fermentation.
+	Sugar struct {
+		name                   string
+		gramsPerLiterPerVolume float64
+	}
 )
 
 // String returns the name of the sugar.

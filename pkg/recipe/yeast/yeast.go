@@ -8,48 +8,47 @@ import (
 	"gobrew/pkg/measure/volume"
 )
 
-// Form is how the yeast is packaged.
-type Form string
-
-// Forms.
+// Forms and flocculation levels.
 const (
 	DryForm    Form = "dry"
 	LiquidForm Form = "liquid"
-)
 
-// Flocculation is how readily the yeast settles out of the beer.
-type Flocculation string
-
-// Flocculation levels.
-const (
 	LowFlocculation      Flocculation = "low"
 	MediumFlocculation   Flocculation = "medium"
 	HighFlocculation     Flocculation = "high"
 	VeryHighFlocculation Flocculation = "very high"
 )
 
-// AttenuationRange is the apparent attenuation a strain usually reaches, as
-// decimal fractions (0.75 means 75%).
-type AttenuationRange struct {
-	Min, Max float64
-}
+type (
+	// Form is how the yeast is packaged.
+	Form string
 
-// TemperatureRange is the fermentation temperature a strain tolerates.
-type TemperatureRange struct {
-	Min, Max temperature.Temperature
-}
+	// Flocculation is how readily the yeast settles out of the beer.
+	Flocculation string
 
-// Yeast is a yeast addition: the amount pitched and the strain's data.
-type Yeast struct {
-	// Quantity is the total amount pitched (two 11.5 g packs are 23 g).
-	Quantity mass.Mass
-	// Starter is the volume of the starter; zero means no starter.
-	Starter      volume.Volume
-	Form         Form
-	Attenuation  AttenuationRange
-	Temperature  TemperatureRange
-	Flocculation Flocculation
-}
+	// AttenuationRange is the apparent attenuation a strain usually reaches, as
+	// decimal fractions (0.75 means 75%).
+	AttenuationRange struct {
+		Min, Max float64
+	}
+
+	// TemperatureRange is the fermentation temperature a strain tolerates.
+	TemperatureRange struct {
+		Min, Max temperature.Temperature
+	}
+
+	// Yeast is a yeast addition: the amount pitched and the strain's data.
+	Yeast struct {
+		// Quantity is the total amount pitched (two 11.5 g packs are 23 g).
+		Quantity mass.Mass
+		// Starter is the volume of the starter; zero means no starter.
+		Starter      volume.Volume
+		Form         Form
+		Attenuation  AttenuationRange
+		Temperature  TemperatureRange
+		Flocculation Flocculation
+	}
+)
 
 // ExpectedAttenuation returns the midpoint of the attenuation range, as a
 // decimal fraction. Feed it to the Attenuation input of the fermentable

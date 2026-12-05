@@ -10,33 +10,37 @@ import (
 	"gobrew/pkg/recipe/hop"
 )
 
-// ErrInvalidProfile is returned, wrapped, by [Profile.Validate] for each
-// invalid field.
-var ErrInvalidProfile = errors.New("invalid equipment profile")
+var (
+	// ErrInvalidProfile is returned, wrapped, by [Profile.Validate] for each
+	// invalid field.
+	ErrInvalidProfile = errors.New("invalid equipment profile")
+)
 
-// Profile is an equipment profile.
-type Profile struct {
-	// ID identifies a stored profile; zero means not stored yet.
-	ID   int64
-	Name string
-	// BatchSize is the volume in the fermenter.
-	BatchSize volume.Volume
-	// PreBoilVolume is the wort collected before the boil.
-	PreBoilVolume volume.Volume
-	// PostBoilVolume is the volume in the kettle at the end of the boil. A
-	// zero value means the same as BatchSize.
-	PostBoilVolume volume.Volume
-	// Efficiency is the brewhouse efficiency into the boil kettle, as a
-	// decimal fraction (0.72 means 72%).
-	Efficiency float64
-	// BoilTime is the boil length in minutes.
-	BoilTime int
-	// BitternessMethod is the IBU formula.
-	BitternessMethod hop.Method
-	// ElevationInMeters is the brewery elevation above sea level; only
-	// [hop.GaretzMethod] uses it.
-	ElevationInMeters float64
-}
+type (
+	// Profile is an equipment profile.
+	Profile struct {
+		// ID identifies a stored profile; zero means not stored yet.
+		ID   int64
+		Name string
+		// BatchSize is the volume in the fermenter.
+		BatchSize volume.Volume
+		// PreBoilVolume is the wort collected before the boil.
+		PreBoilVolume volume.Volume
+		// PostBoilVolume is the volume in the kettle at the end of the boil. A
+		// zero value means the same as BatchSize.
+		PostBoilVolume volume.Volume
+		// Efficiency is the brewhouse efficiency into the boil kettle, as a
+		// decimal fraction (0.72 means 72%).
+		Efficiency float64
+		// BoilTime is the boil length in minutes.
+		BoilTime int
+		// BitternessMethod is the IBU formula.
+		BitternessMethod hop.Method
+		// ElevationInMeters is the brewery elevation above sea level; only
+		// [hop.GaretzMethod] uses it.
+		ElevationInMeters float64
+	}
+)
 
 // WortVolume returns the volume at the end of the boil: PostBoilVolume, or
 // BatchSize when it is zero.
