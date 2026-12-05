@@ -40,21 +40,25 @@ screen.
 | Fermentation projection down to the FG (04) | ✅ | `fermentation.Fit`, `Curve.GravityAt`, `Curve.TimeTo` |
 | Metric / imperial toggle (all) | ✅ | `system.System.Units`, `To(unit)` on each measurement type; per-user storage is part of section 2 |
 
-## 2. Domain model and persistence (all ❌)
+## 2. Domain model and persistence
 
-- **Recipe**: name, BJCP style, fermentables, hops (boil or dry hop), yeast,
-  notes. The `yeast` package covers the strain (lab, product, form,
-  attenuation and temperature ranges, flocculation); amount and starter are
-  still missing.
-- **Equipment profile** (02 "Trocar perfil"): final volume, pre-boil volume,
-  efficiency, boil time, default IBU formula.
-- **Batch** (#07): number, status (Planejado, Brassagem hoje,
+- ✅ **Recipe** (02): `recipe.Recipe` holds the name, style, a copy of the
+  equipment profile, named fermentables, hops (boil or dry hop), yeast
+  (strain, amount, starter) and notes. `Recipe.Stats` gives every figure
+  on screen 02 (OG, FG, pre-boil gravity, ABV, IBU per addition, color,
+  BU:GU, GU and % of grist, style verdicts). Schema in
+  `seed/recipe_schema.sql`. Missing: Go IDs and a repository.
+- ✅ **Equipment profile** (02 "Trocar perfil"): `equipment.Profile` with
+  final, pre-boil and end-of-boil volumes, efficiency, boil time, IBU
+  formula and elevation. Schema in `seed/equipment_schema.sql`. Missing:
+  a repository.
+- ❌ **Batch** (#07): number, status (Planejado, Brassagem hoje,
   Fermentando · Dn, Condicionando, Concluído · nota), dates.
-- **Pre-brew checklist** (02 "Antes da brassagem") and estimated cost.
-- **Catalogs** (sidebar "Catálogos"): styles, hops, fermentables and glassware
+- ❌ **Pre-brew checklist** (02 "Antes da brassagem") and estimated cost.
+- ❌ **Catalogs** (sidebar "Catálogos"): styles, hops, fermentables and glassware
   are seeded in SQL, with no Go access. There is no yeast catalog and no
   search (01 "Buscar receita, estilo ou ingrediente").
-- **Glassware per style** (09): `style.glassware_id` is seeded. The default
+- ❌ **Glassware per style** (09): `style.glassware_id` is seeded. The default
   glass for the 66 styles without one is not modeled.
 
 ## 3. Batch logbook (all ❌ unless noted)
@@ -116,8 +120,8 @@ screen.
    pre-boil refractometer reading, a `Style` type with range checks, a
    `yeast` package, the fermentation projection (04), unit systems
    (metric / US). Nothing open in the library.
-2. Domain model and persistence: recipe, equipment, batch, measurements,
-   events, incidents, tasting.
+2. Domain model and persistence: 🟡 recipe and equipment (types and
+   schema); batch, measurements, events, incidents, tasting.
 3. API, then the web and mobile app.
 
 ## Code review: what can be fixed in code
