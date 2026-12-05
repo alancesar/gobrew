@@ -16,8 +16,9 @@ make fmt     # golangci-lint fmt ./...
 
 ## Layout
 
-- `pkg/measure/...`: measurement types (color, density, mass, pressure,
-  temperature, volume) and unit conversions.
+- `pkg/measure/...`: measurement types (color, density, length, mass,
+  pressure, temperature, volume), unit conversions and unit systems
+  (`system`: metric or US display units).
 - `pkg/recipe/...`: brewing formulas: `alcohol`, `carbonation` (priming),
   `fermentable` (gravity, efficiency, color), `fermentation` (gravity
   projection), `hop` (IBU, BU:GU), `style` (BJCP range check), `yeast`.

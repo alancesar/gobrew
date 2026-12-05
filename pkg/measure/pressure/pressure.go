@@ -67,6 +67,11 @@ func (p Pressure) In(unit Unit) float64 {
 	return p.amount * p.unit.inKgfcm2() / unit.inKgfcm2()
 }
 
+// To returns the pressure converted to unit.
+func (p Pressure) To(unit Unit) Pressure {
+	return New(p.In(unit), unit)
+}
+
 // String formats the pressure for display, e.g. "12PSI".
 func (p Pressure) String() string {
 	return numeric.Format(p.amount) + p.unit.Symbol()

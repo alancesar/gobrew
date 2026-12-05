@@ -65,6 +65,11 @@ func (t Temperature) InFahrenheit() float64 {
 	return t.In(Fahrenheit)
 }
 
+// To returns the temperature converted to unit.
+func (t Temperature) To(unit Unit) Temperature {
+	return New(t.In(unit), unit)
+}
+
 // String formats the temperature for display, e.g. "20°C".
 func (t Temperature) String() string {
 	return numeric.Format(t.amount) + t.unit.Symbol()

@@ -71,6 +71,11 @@ func (m Mass) In(unit Unit) float64 {
 	return m.amount * m.unit.inGrams() / unit.inGrams()
 }
 
+// To returns the mass converted to unit.
+func (m Mass) To(unit Unit) Mass {
+	return New(m.In(unit), unit)
+}
+
 // String formats the mass for display, e.g. "40g" or "1.5lb".
 func (m Mass) String() string {
 	return numeric.Format(m.amount) + m.unit.Symbol()
