@@ -35,7 +35,7 @@ screen.
 | BU:GU ratio and the malty ↔ hoppy scale (02) | ✅ | `hop.BUGU`; the scale itself is presentation |
 | GU and % of grist per fermentable (02) | ✅ | `fermentable.List.Contributions` |
 | IBU per hop addition (02) | ✅ | `hop.Bitterness.Additions` |
-| "No estilo" check against the BJCP ranges (02) | ❌ | Ranges exist in `seed/style_*.sql`; there is no Go `Style` type |
+| "No estilo" check against the BJCP ranges (02) | ✅ | `style.Style.Check`; loading styles from the seed is part of section 2 |
 | Brewhouse efficiency "até aqui", from real volume and gravity (03) | ✅ | `fermentable.List.Efficiency`, `PreBoilEfficiency` |
 | Fermentation projection down to the FG (04) | ❌ | |
 | Metric / imperial toggle (all) | 🟡 | Units and conversions exist; there is no user preference |
@@ -43,8 +43,9 @@ screen.
 ## 2. Domain model and persistence (all ❌)
 
 - **Recipe**: name, BJCP style, fermentables, hops (boil or dry hop), yeast,
-  notes. There is no `yeast` package (lab, product, attenuation, amount,
-  temperature range, dry or liquid, starter).
+  notes. The `yeast` package covers the strain (lab, product, form,
+  attenuation and temperature ranges, flocculation); amount and starter are
+  still missing.
 - **Equipment profile** (02 "Trocar perfil"): final volume, pre-boil volume,
   efficiency, boil time, default IBU formula.
 - **Batch** (#07): number, status (Planejado, Brassagem hoje,
@@ -109,9 +110,10 @@ screen.
 
 ## Suggested order
 
-1. Library: BU:GU, GU and IBU per item, a Garetz `Method`, priming,
+1. ✅ Library: BU:GU, GU and IBU per item, a Garetz `Method`, priming,
    pre-boil refractometer reading, a `Style` type with range checks, a
-   `yeast` package.
+   `yeast` package. Still open in the library: the fermentation projection
+   (04) and a units preference.
 2. Domain model and persistence: recipe, equipment, batch, measurements,
    events, incidents, tasting.
 3. API, then the web and mobile app.
