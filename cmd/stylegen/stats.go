@@ -16,33 +16,37 @@ const (
 	statSRM = "SRM"
 )
 
-var statNames = []string{statABV, statOG, statFG, statIBU, statSRM}
+var (
+	statNames = []string{statABV, statOG, statFG, statIBU, statSRM}
 
-// statToken matches a statistic label ("IBUs:" or "IBU:") or a range with an
-// optional percent sign and qualifier ("3.5 – 5.0% (table)").
-var statToken = regexp.MustCompile(
-	`(?P<label>OG|FG|IBUs?|SRM|ABV):` +
-		`|(?P<min>\d+(?:\.\d+)?)%?\s*[–-]\s*(?P<max>\d+(?:\.\d+)?)(?P<pct>%)?` +
-		`(?:\s*\((?P<qual>[a-z]+)\))?`)
+	// statToken matches a statistic label ("IBUs:" or "IBU:") or a range with an
+	// optional percent sign and qualifier ("3.5 – 5.0% (table)").
+	statToken = regexp.MustCompile(
+		`(?P<label>OG|FG|IBUs?|SRM|ABV):` +
+			`|(?P<min>\d+(?:\.\d+)?)%?\s*[–-]\s*(?P<max>\d+(?:\.\d+)?)(?P<pct>%)?` +
+			`(?:\s*\((?P<qual>[a-z]+)\))?`)
 
-// textLabel matches a statistic label that follows other text.
-var textLabel = regexp.MustCompile(`\s+(OG|FG|IBUs?|SRM|ABV):`)
+	// textLabel matches a statistic label that follows other text.
+	textLabel = regexp.MustCompile(`\s+(OG|FG|IBUs?|SRM|ABV):`)
+)
 
-// Range is an inclusive interval of a statistic.
-type Range struct {
-	Min, Max float64
-	// Text is the range as printed ("5.0 – 7.0%").
-	Text string
-	// Qualifier names the variant the range applies to ("pale"), if any.
-	Qualifier string
-}
+type (
+	// Range is an inclusive interval of a statistic.
+	Range struct {
+		Min, Max float64
+		// Text is the range as printed ("5.0 – 7.0%").
+		Text string
+		// Qualifier names the variant the range applies to ("pale"), if any.
+		Qualifier string
+	}
 
-// Stats are the vital statistics of a style. Ranges is empty when the
-// guidelines give them as text only; Notes then holds that text.
-type Stats struct {
-	Ranges map[string]Range
-	Notes  string
-}
+	// Stats are the vital statistics of a style. Ranges is empty when the
+	// guidelines give them as text only; Notes then holds that text.
+	Stats struct {
+		Ranges map[string]Range
+		Notes  string
+	}
+)
 
 // ParseStats reads the "Vital Statistics" text. Each statistic must have
 // at least one range, or none of them may have one. When a statistic has

@@ -40,22 +40,22 @@ const (
 	appendixLocalStylesTitle = "APPENDIX B: LOCAL STYLES"
 )
 
-// labels lists every field label; a line that starts with one of them
-// followed by a colon starts that field. Matching ignores case, because a
-// few styles write "Overall impression" or "Commercial examples".
-var labels = []string{
-	labelOverallImpression, labelAroma, labelAppearance, labelFlavor,
-	labelMouthfeel, labelComments, labelHistory, labelIngredients,
-	labelShortIngredients, labelStyleComparison, labelEntryInstructions,
-	labelDefinedTypes, labelVitalStatistics, labelStrengthClasses,
-	labelCommercialExamples, labelTags, labelSuggestedPlacement,
-}
-
-// foreignLabels open the Spanish or Portuguese text that precedes the
-// English description of some local styles (Appendix B).
-var foreignLabels = []string{"Impresión general:", "Impressão Geral:"}
-
 var (
+	// labels lists every field label; a line that starts with one of them
+	// followed by a colon starts that field. Matching ignores case, because a
+	// few styles write "Overall impression" or "Commercial examples".
+	labels = []string{
+		labelOverallImpression, labelAroma, labelAppearance, labelFlavor,
+		labelMouthfeel, labelComments, labelHistory, labelIngredients,
+		labelShortIngredients, labelStyleComparison, labelEntryInstructions,
+		labelDefinedTypes, labelVitalStatistics, labelStrengthClasses,
+		labelCommercialExamples, labelTags, labelSuggestedPlacement,
+	}
+
+	// foreignLabels open the Spanish or Portuguese text that precedes the
+	// English description of some local styles (Appendix B).
+	foreignLabels = []string{"Impresión general:", "Impressão Geral:"}
+
 	pageMarker      = regexp.MustCompile(`^<<<PAGE \d+>>>$`)
 	categoryHeader  = regexp.MustCompile(`^(\d{1,2})\. ([A-Z][A-Z ,&'-]+)$`)
 	styleHeader     = regexp.MustCompile(`^(\d{1,2})([A-G])\. (.+)$`)
@@ -68,40 +68,111 @@ var (
 	pageNumber      = regexp.MustCompile(`^(\d+|[ivxlc]+)$`)
 )
 
-// Category is a BJCP category, numbered 1 to 34.
-type Category struct {
-	ID   int
-	Name string
+type (
+	// block is the raw text of a style or a category: its header and lines.
+	block struct {
+		style    *Style
+		category int
+		lines    []string
+	}
+
+	// splitter cuts the lines into one block per category introduction and per
+	// style.
+	splitter struct {
+		blocks     []block
+		categories []Category
+		cur        *block
+		category   int // -1 outside the categories
+		appendixB  bool
+	}
+
+	// Category is a BJCP category, numbered 1 to 34.
+	Category struct {
+		ID   int
+		Name string
+	}
+
+	// Style is one style description from the guidelines.
+	Style struct {
+		// Code is the BJCP code, zero-padded ("01A") or a local style ("X4").
+		Code string
+		// CategoryID is 0 for the local styles of Appendix B.
+		CategoryID int
+		// SuggestedCategoryID is where a local style is entered in
+		// competitions; 0 when the guidelines give none.
+		SuggestedCategoryID int
+		Name                string
+		Introduction        string
+		// Fields holds the text of each field, keyed by its label.
+		Fields map[string]string
+	}
+
+	// Guidelines is the parsed content of the guidelines.
+	Guidelines struct {
+		Categories []Category
+		Styles     []Style
+		// TagReference lists the tags of the "Style Tag Reference" table.
+		TagReference []string
+	}
+)
+
+func (sp *splitter) flush() {
+	if sp.cur != nil {
+		sp.blocks = append(sp.blocks, *sp.cur)
+		sp.cur = nil
+	}
 }
 
-// Style is one style description from the guidelines.
-type Style struct {
-	// Code is the BJCP code, zero-padded ("01A") or a local style ("X4").
-	Code string
-	// CategoryID is 0 for the local styles of Appendix B.
-	CategoryID int
-	// SuggestedCategoryID is where a local style is entered in
-	// competitions; 0 when the guidelines give none.
-	SuggestedCategoryID int
-	Name                string
-	Introduction        string
-	// Fields holds the text of each field, keyed by its label.
-	Fields map[string]string
+func (sp *splitter) start(b block) {
+	sp.flush()
+	sp.cur = &b
 }
 
-// Guidelines is the parsed content of the guidelines.
-type Guidelines struct {
-	Categories []Category
-	Styles     []Style
-	// TagReference lists the tags of the "Style Tag Reference" table.
-	TagReference []string
+func (sp *splitter) add(l string) {
+	if sp.cur != nil {
+		sp.cur.lines = append(sp.cur.lines, l)
+	}
 }
 
-// block is the raw text of a style or a category: its header and lines.
-type block struct {
-	style    *Style
-	category int
-	lines    []string
+// line handles a line of categories 1 to 34.
+func (sp *splitter) line(l string) {
+	if m := categoryHeader.FindStringSubmatch(l); m != nil {
+		sp.category, _ = strconv.Atoi(m[1])
+		sp.categories = append(sp.categories, Category{ID: sp.category, Name: titleCase(m[2])})
+		sp.start(block{category: sp.category})
+		return
+	}
+	if sp.category <= 0 {
+		return
+	}
+	if m := styleHeader.FindStringSubmatch(l); m != nil {
+		code := fmt.Sprintf("%02s%s", m[1], m[2])
+		sp.start(block{category: sp.category, style: &Style{Code: code, CategoryID: sp.category, Name: m[3]}})
+		return
+	}
+	if m := subStyleHeader.FindStringSubmatch(l); m != nil {
+		s := &Style{Code: historicalBeerCode, CategoryID: sp.category, Name: m[2]}
+		if m[1] == specialtyIPAPrefix {
+			s.Code, s.Name = specialtyIPAParent, specialtyIPAPrefix+" - "+m[2]
+		}
+		sp.start(block{category: sp.category, style: s})
+		return
+	}
+	sp.add(l)
+}
+
+// localLine handles a line of Appendix B.
+func (sp *splitter) localLine(l string) {
+	m := localHeader.FindStringSubmatch(l)
+	if m == nil {
+		sp.add(l)
+		return
+	}
+	code := "X" + m[1]
+	if sp.cur != nil && sp.cur.style != nil && sp.cur.style.Code == code {
+		return // the header is repeated with the translated text
+	}
+	sp.start(block{style: &Style{Code: code, Name: m[2]}})
 }
 
 // Parse reads the text of the guidelines, as written by tools/pdftext.py.
@@ -237,16 +308,6 @@ func parseTagReference(lines []string) ([]string, error) {
 	return tags, nil
 }
 
-// splitter cuts the lines into one block per category introduction and per
-// style.
-type splitter struct {
-	blocks     []block
-	categories []Category
-	cur        *block
-	category   int // -1 outside the categories
-	appendixB  bool
-}
-
 // splitBlocks cuts the lines into blocks and returns the categories found.
 func splitBlocks(lines []string) ([]block, []Category) {
 	var sp splitter
@@ -266,65 +327,6 @@ func splitBlocks(lines []string) ([]block, []Category) {
 	}
 	sp.flush()
 	return sp.blocks, sp.categories
-}
-
-func (sp *splitter) flush() {
-	if sp.cur != nil {
-		sp.blocks = append(sp.blocks, *sp.cur)
-		sp.cur = nil
-	}
-}
-
-func (sp *splitter) start(b block) {
-	sp.flush()
-	sp.cur = &b
-}
-
-func (sp *splitter) add(l string) {
-	if sp.cur != nil {
-		sp.cur.lines = append(sp.cur.lines, l)
-	}
-}
-
-// line handles a line of categories 1 to 34.
-func (sp *splitter) line(l string) {
-	if m := categoryHeader.FindStringSubmatch(l); m != nil {
-		sp.category, _ = strconv.Atoi(m[1])
-		sp.categories = append(sp.categories, Category{ID: sp.category, Name: titleCase(m[2])})
-		sp.start(block{category: sp.category})
-		return
-	}
-	if sp.category <= 0 {
-		return
-	}
-	if m := styleHeader.FindStringSubmatch(l); m != nil {
-		code := fmt.Sprintf("%02s%s", m[1], m[2])
-		sp.start(block{category: sp.category, style: &Style{Code: code, CategoryID: sp.category, Name: m[3]}})
-		return
-	}
-	if m := subStyleHeader.FindStringSubmatch(l); m != nil {
-		s := &Style{Code: historicalBeerCode, CategoryID: sp.category, Name: m[2]}
-		if m[1] == specialtyIPAPrefix {
-			s.Code, s.Name = specialtyIPAParent, specialtyIPAPrefix+" - "+m[2]
-		}
-		sp.start(block{category: sp.category, style: s})
-		return
-	}
-	sp.add(l)
-}
-
-// localLine handles a line of Appendix B.
-func (sp *splitter) localLine(l string) {
-	m := localHeader.FindStringSubmatch(l)
-	if m == nil {
-		sp.add(l)
-		return
-	}
-	code := "X" + m[1]
-	if sp.cur != nil && sp.cur.style != nil && sp.cur.style.Code == code {
-		return // the header is repeated with the translated text
-	}
-	sp.start(block{style: &Style{Code: code, Name: m[2]}})
 }
 
 // buildStyle splits a style block into its fields.
