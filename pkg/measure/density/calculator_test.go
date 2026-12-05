@@ -1,6 +1,7 @@
 package density
 
 import (
+	"math"
 	"testing"
 
 	"gobrew/pkg/numeric"
@@ -82,5 +83,36 @@ func TestRefractometerCorrectionIsNotRounded(t *testing.T) {
 	got := RefractometerCorrection(NewInBrix(12), NewInBrix(8), 1.04).InSG()
 	if got == numeric.Round(got, 3) {
 		t.Errorf("RefractometerCorrection() = %v, should not be rounded", got)
+	}
+}
+
+func TestFromRefractometer(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		brix float64
+		wcf  float64
+		want float64
+	}{
+		{name: "divides by the WCF", brix: 12.48, wcf: 1.04, want: 12},
+		{name: "WCF of 1 keeps the reading", brix: 12, wcf: 1, want: 12},
+		{name: "zero WCF is ignored", brix: 12, wcf: 0, want: 12},
+		{name: "negative WCF is ignored", brix: 12, wcf: -1.04, want: 12},
+		{name: "NaN WCF is ignored", brix: 12, wcf: math.NaN(), want: 12},
+		{name: "Inf WCF is ignored", brix: 12, wcf: math.Inf(1), want: 12},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := FromRefractometer(tt.brix, tt.wcf)
+			if got.Unit() != Brix.Symbol() {
+				t.Errorf("unit = %q, want Brix", got.Unit())
+			}
+			if math.Abs(got.Amount()-tt.want) > 1e-9 {
+				t.Errorf("FromRefractometer(%v, %v) = %v, want %v", tt.brix, tt.wcf, got.Amount(), tt.want)
+			}
+		})
 	}
 }

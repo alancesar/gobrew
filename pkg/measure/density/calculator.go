@@ -18,9 +18,7 @@ import "math"
 // correction). The result is not rounded; [Density.String] formats it with the
 // display precision.
 func RefractometerCorrection(og, fg Density, wortCorrection float64) Density {
-	if wortCorrection <= 0 || math.IsNaN(wortCorrection) || math.IsInf(wortCorrection, 0) {
-		wortCorrection = 1
-	}
+	wortCorrection = sanitizeWortCorrection(wortCorrection)
 
 	ob := refractometerBrix(og, wortCorrection)
 	fb := refractometerBrix(fg, wortCorrection)
@@ -41,4 +39,30 @@ func refractometerBrix(d Density, wortCorrection float64) float64 {
 	}
 
 	return d.InBrix()
+}
+
+// FromRefractometer converts a refractometer reading of unfermented wort (a
+// pre-boil or original gravity reading) into the actual wort density. Before
+// fermentation there is no alcohol to skew the reading, so the only
+// adjustment is dividing the Brix reading by the wort correction factor (WCF,
+// typically ~1.04). For readings taken after fermentation has started use
+// [RefractometerCorrection] instead.
+//
+// The result is a Density in Brix (the scale of the refractometer); convert it
+// with [Density.InSG] when a specific gravity is needed.
+//
+// A wortCorrection that is not a positive finite number is treated as 1 (no
+// correction), as in [RefractometerCorrection].
+func FromRefractometer(brix, wortCorrection float64) Density {
+	return NewInBrix(brix / sanitizeWortCorrection(wortCorrection))
+}
+
+// sanitizeWortCorrection returns wortCorrection, or 1 (no correction) when it
+// is not a positive finite number.
+func sanitizeWortCorrection(wortCorrection float64) float64 {
+	if wortCorrection <= 0 || math.IsNaN(wortCorrection) || math.IsInf(wortCorrection, 0) {
+		return 1
+	}
+
+	return wortCorrection
 }

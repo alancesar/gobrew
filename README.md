@@ -22,8 +22,59 @@ make lint         # run golangci-lint (configured in .golangci.yml)
 | Path              | Contents                                                                                                |
 |-------------------|---------------------------------------------------------------------------------------------------------|
 | `pkg/measure/...` | Immutable measurement types (color, density, mass, pressure, temperature, volume) and unit conversions. |
-| `pkg/recipe/...`  | Brewing formulas: alcohol, fermentables (gravity, color), hops (IBU).                                   |
+| `pkg/recipe/...`  | Brewing formulas: alcohol, fermentables (gravity, color), hops (IBU), priming, styles (BJCP range check), yeast.  |
 | `pkg/numeric`     | Float formatting, rounding and comparison helpers.                                                      |
+
+## Gravity
+
+`fermentable.List` estimates the gravities of a recipe from its fermentables.
+The formulas give unrounded values.
+
+**Efficiency** is the brewhouse efficiency **into the boil kettle**: the
+fraction of the potential points (PPG × lb) of the mashed ingredients that
+reaches the kettle. Losses after the boil are not part of it. Ingredients that
+are not mashed (sugars, extracts) give all their points.
+
+$$GU = \frac{\sum PPG \times lb \times (E \text{ if mashed})}{V}$$
+
+- The **end-of-boil** (kettle) gravity spreads the points over the volume in
+  the kettle at the end of the boil. It is the `wortGravity` the IBU formulas
+  take.
+- The **original gravity** is the kettle gravity, diluted only if water is
+  added after the boil: *V* is the larger of the end-of-boil volume and the
+  batch size, as for the IBU (Daniels, chapter 9). Wort left in the kettle
+  does not concentrate it. For example, 266 points ending the boil at 5.5 gal
+  give 1.048 in the kettle and in a 5 gal fermenter.
+- The **pre-boil** gravity spreads the points over the wort collected,
+  leaving out the fermentables marked `LateAddition` (added during the boil,
+  e.g. sugar).
+- `FG = OG − (OG − 1) × attenuation`.
+
+```go
+grist := fermentable.List{
+	{PPG: 35, Quantity: mass.NewInPound(10), Mashed: true},
+	{PPG: 46, Quantity: mass.NewInPound(1), LateAddition: true},
+}
+
+g := grist.ExpectedGravity(fermentable.GravityRequest{
+	Efficiency:     0.76,
+	Attenuation:    0.75,
+	PostBoilVolume: volume.NewInUSGallon(5.5), // zero means "same as BatchSize"
+	BatchSize:      volume.NewInUSGallon(5),
+})
+// g.PostBoil and g.Original: 1.0567; g.Final: 1.0142
+
+preBoil := grist.ExpectedPreBoilGravity(0.76, volume.NewInUSGallon(7)) // 1.038
+```
+
+The inverses give the efficiency a measured gravity implies:
+`grist.Efficiency(kettleGravity, kettleVolume)` and
+`grist.PreBoilEfficiency(preBoilGravity, wortCollected)` (NaN when nothing is
+mashed). `grist.Contributions(efficiency)` returns each fermentable's points,
+share of the grist by weight and by points, and its GU for a volume
+(`Contribution.GravityUnits`).
+
+Zero volumes are not checked and give ±Inf or NaN.
 
 ## IBU formulas
 
@@ -164,6 +215,41 @@ $$IBU = \frac{α \times w \times 1000}{V_b} \times \frac{BF \times BTF}{4.15}$$
 
 Tinseth fitted the formula on whole hops and published no pellet factor, so
 the hop form is ignored.
+
+## Refractometer, BU:GU and priming
+
+- **Pre-boil / OG refractometer reading:** `density.FromRefractometer(brix, wcf)`
+  divides the Brix reading by the wort correction factor (typically 1.04) and
+  returns a `Density` in Brix. Use `density.RefractometerCorrection` for
+  readings of fermenting or finished beer.
+- **BU:GU:** `hop.BUGU(ibu, og)` is `IBU ÷ ((OG − 1) × 1000)`; about 0.5 is
+  balanced, higher is hoppier. An OG of 1.000 gives ±Inf.
+- **Bottle priming:** `carbonation.PrimingSugar(target, highestTemp, beer,
+  sugar)` returns the mass of `carbonation.Sucrose` or `carbonation.Dextrose`
+  for a target volumes of CO₂, discounting the residual CO₂ left by
+  fermentation (`carbonation.ResidualCO2`). This is not from Daniels; see
+  TODO.md section 12.
+
+## Style check
+
+`style.Style` holds the BJCP 2015 vital statistics (OG, FG, IBU, SRM, ABV) as
+optional ranges; a nil range means the guidelines give no figure. `Check`
+compares a `style.Stats` with them and returns one verdict per statistic
+(`Below`, `Within`, `Above` or `Unknown`); limits are inclusive.
+`Result.InStyle` is true when no defined statistic is out of range.
+
+```go
+res := apa.Check(style.Stats{OG: og, FG: fg, Bitterness: ibu, Color: srm, AlcoholByVolume: abv})
+if !res.InStyle() { /* res.Bitterness == style.Above, ... */ }
+```
+
+## Yeast
+
+`yeast.Yeast` describes a strain: laboratory, product, form (dry or liquid),
+attenuation range, fermentation temperature range and flocculation.
+`ExpectedAttenuation` is the midpoint of the attenuation range, ready to feed
+the fermentable gravity estimate; `InTemperatureRange` checks a fermentation
+temperature.
 
 ## References
 

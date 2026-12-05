@@ -327,3 +327,48 @@ What it does not settle: Rager, Garetz, the pellet factor and MCU → SRM.
 
 - [x] Palmer's worked example is a Tinseth reference test
       (`TestHops_ExpectedBitterness_PalmerExample`: 31.35, about 25 + 6).
+
+## 11. Efficiency and post-boil volume — **decided**
+
+Code review items 4, 5, 10 and 12 (ROADMAP.md) for `pkg/recipe/fermentable`.
+The book does not define the efficiency the library uses, so this is a
+decision, not a citation. Efficiency is the brewhouse efficiency **into the
+boil kettle**. The kettle gravity at the end of the boil is points ÷
+post-boil volume; the OG equals it, diluted only by water added after the
+boil: points ÷ max(post-boil volume, batch size), the same rule as Daniels'
+`V_gal` (item 6). Wort lost after the boil does not concentrate it.
+
+- [x] `ExpectedGravity(GravityRequest) Gravity` returns the end-of-boil,
+      original and final gravities; a zero `PostBoilVolume` means the batch
+      size. Test: 266 points at 5.5 gal → 1.048 in the kettle and in a 5 gal
+      fermenter (the old code gave 1.053); top-up 3 → 5 gal.
+- [x] `Fermentable.LateAddition`: left out of the pre-boil gravity.
+- [x] `Contributions` (points, weight and points shares, GU per volume).
+- [x] `Efficiency` and `PreBoilEfficiency`, the inverses; NaN when nothing is
+      mashed.
+- [x] Zero volumes give ±Inf or NaN, documented (code review item 6).
+
+## 12. Bottle priming — not in the book
+
+Daniels, *Designing Great Beers*, does not cover bottle priming, so
+`pkg/recipe/carbonation` rests on the following sources and assumptions
+instead of the book.
+
+- **Residual CO₂:** `3.0378 − 0.050062·T + 0.00026555·T²` volumes, with T in
+  °F, the highest temperature the beer reached after fermentation started.
+  This is the quadratic fit widely published in homebrew priming calculators.
+  Its original author is not known, so no citation is given.
+- **Sugar factors:** derived from fermentation stoichiometry with standard
+  atomic weights, not taken from published tables. Sucrose
+  (C12H22O11 + H2O → 4 C2H5OH + 4 CO2, 342.297 g/mol) gives 3.844 g/L per
+  volume of CO₂; dextrose monohydrate (C6H12O6·H2O, 198.17 g/mol, 2 CO2)
+  gives 4.451 g/L per volume. Both assume complete fermentation of the sugar.
+- **1 volume of CO₂ = 1.977 g/L:** the density of CO₂ at 0 °C and 1 atm
+  (about 1.9768 g/L), the usual brewing definition of a volume of CO₂.
+- **Sanity check:** 5 US gal at 2.4 volumes and 68 °F needs about 130 g
+  (4.6 oz) of corn sugar or 112 g (3.9 oz) of table sugar, in line with
+  common calculators.
+- **Clamp:** when the residual CO₂ meets or exceeds the target the result is
+  zero rather than negative.
+- **Not modelled:** sugar in other forms (honey, DME, dextrose anhydrous),
+  and the volume added by the priming solution.

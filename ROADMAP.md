@@ -29,22 +29,23 @@ screen.
 | ABV, ABW, apparent attenuation (02, 04, 05) | ✅ | `alcohol.CalculateStrength` |
 | IBU by Tinseth, Rager and Daniels (02 "Amargor por fórmula") | ✅ | `hop.Hops.ExpectedBitterness` |
 | IBU by Garetz, with altitude (02, "em breve") | ✅ | `hop.GaretzMethod`, with `BitternessRequest.ElevationInMeters` |
-| Refractometer with WCF (04, 08) | 🟡 | `density.RefractometerCorrection` covers fermenting wort. Missing: Brix → SG for unfermented wort divided by the WCF (pre-boil reading in 08). Check that the correction is Terrill's, as the screen says |
+| Refractometer with WCF (04, 08) | ✅ | `density.RefractometerCorrection` covers fermenting wort. `density.FromRefractometer` for unfermented wort (pre-boil reading in 08). The correction is Terrill's |
 | Forced carbonation: pressure, temperature, altitude → vol CO₂ (05) | ✅ | `pressure.VolumesOfCarbonationAtElevation` |
-| Bottle priming (05 "Garrafa · priming", "em breve") | ❌ | Sugar amount for a target vol CO₂ |
-| BU:GU ratio and the malty ↔ hoppy scale (02) | ❌ | IBU ÷ gravity units |
-| GU and % of grist per fermentable (02) | ❌ | `points` is private and only returns the total |
+| Bottle priming (05 "Garrafa · priming", "em breve") | ✅ | `carbonation.PrimingSugar` (not from the book, TODO.md item 12) |
+| BU:GU ratio and the malty ↔ hoppy scale (02) | ✅ | `hop.BUGU`; the scale itself is presentation |
+| GU and % of grist per fermentable (02) | ✅ | `fermentable.List.Contributions` |
 | IBU per hop addition (02) | ✅ | `hop.Bitterness.Additions` |
-| "No estilo" check against the BJCP ranges (02) | ❌ | Ranges exist in `seed/style_*.sql`; there is no Go `Style` type |
-| Brewhouse efficiency "até aqui", from real volume and gravity (03) | ❌ | |
+| "No estilo" check against the BJCP ranges (02) | ✅ | `style.Style.Check`; loading styles from the seed is part of section 2 |
+| Brewhouse efficiency "até aqui", from real volume and gravity (03) | ✅ | `fermentable.List.Efficiency`, `PreBoilEfficiency` |
 | Fermentation projection down to the FG (04) | ❌ | |
 | Metric / imperial toggle (all) | 🟡 | Units and conversions exist; there is no user preference |
 
 ## 2. Domain model and persistence (all ❌)
 
 - **Recipe**: name, BJCP style, fermentables, hops (boil or dry hop), yeast,
-  notes. There is no `yeast` package (lab, product, attenuation, amount,
-  temperature range, dry or liquid, starter).
+  notes. The `yeast` package covers the strain (lab, product, form,
+  attenuation and temperature ranges, flocculation); amount and starter are
+  still missing.
 - **Equipment profile** (02 "Trocar perfil"): final volume, pre-boil volume,
   efficiency, boil time, default IBU formula.
 - **Batch** (#07): number, status (Planejado, Brassagem hoje,
@@ -109,9 +110,10 @@ screen.
 
 ## Suggested order
 
-1. Library: BU:GU, GU and IBU per item, a Garetz `Method`, priming,
+1. ✅ Library: BU:GU, GU and IBU per item, a Garetz `Method`, priming,
    pre-boil refractometer reading, a `Style` type with range checks, a
-   `yeast` package.
+   `yeast` package. Still open in the library: the fermentation projection
+   (04) and a units preference.
 2. Domain model and persistence: recipe, equipment, batch, measurements,
    events, incidents, tasting.
 3. API, then the web and mobile app.
@@ -148,7 +150,7 @@ pass today (`make test`). Items are grouped by kind; each names the file.
    iteration (TODO.md, items 7 and 9). Decide, then make Garetz and Daniels
    agree. *Done:* both use the total IBU (the book's "desired IBU", table
    9.5); Daniels applies it only with `BitternessRequest.HopConcentration`.
-4. **Gravity and post-boil losses** (`fermentable/fermentable.go`):
+4. ✅ **Gravity and post-boil losses** (`fermentable/fermentable.go`):
    `ExpectedGravity` divides all the points by `batchSize` (the fermenter
    volume). If wort is left in the kettle, the gravity in the fermenter is the
    end-of-boil gravity, not higher. For example, 266 points ending the boil
@@ -158,21 +160,24 @@ pass today (`make test`). Items are grouped by kind; each names the file.
    `ExpectedPreBoilGravity` uses the same efficiency for the wort before the
    boil. Pick one definition of efficiency, document it, and add the
    end-of-boil volume as an input if needed. This also feeds the IBU, which
-   takes the end-of-boil gravity.
-5. **Boil sugars before the boil** (`fermentable/fermentable.go`):
+   takes the end-of-boil gravity. *Done:* efficiency into the kettle;
+   `GravityRequest.PostBoilVolume`; `Gravity.PostBoil` feeds the IBU (TODO.md,
+   item 11).
+5. ✅ **Boil sugars before the boil** (`fermentable/fermentable.go`):
    `ExpectedPreBoilGravity` counts ingredients with `Mashed: false` (sugars,
    extracts), which are usually added during the boil and are not in the
    pre-boil reading (03, 08). This needs a "when added" field, or excluding
-   them from the pre-boil gravity.
+   them from the pre-boil gravity. *Done:* `Fermentable.LateAddition`.
 
 ### Robustness
 
-6. 🟡 **Degenerate inputs give NaN or ±Inf:** `alcohol.CalculateStrength` with
+6. ✅ **Degenerate inputs give NaN or ±Inf:** `alcohol.CalculateStrength` with
    OG = 1.000 (attenuation is 0/0) or OG ≥ 1.775; `ExpectedGravity`,
    `ExpectedColor` and every IBU method with a zero volume; Garetz with a
    zero end-of-boil volume. These are fine for a library, but should be
    documented, or turned into errors once inputs come from users (app,
-   section 4).
+   section 4). *Done:* documented in each doc comment; errors are left for
+   input validation in the app.
 7. ✅ **Unknown IBU method returns 0** (`hop.Hops.ExpectedBitterness`): a typo in
    a stored "default IBU formula" (equipment profile) would show 0 IBU. Return
    an error, or validate `Method` when parsing. *Done:* `ErrUnknownMethod`
@@ -187,13 +192,14 @@ pass today (`make test`). Items are grouped by kind; each names the file.
    Move its inputs (gravity, volumes, method, elevation, later hop
    concentration) to a request struct, so adding inputs does not break every
    caller again. *Done:* `hop.BitternessRequest`.
-10. **GU and % of grist per fermentable (02):** export a per-item breakdown
+10. ✅ **GU and % of grist per fermentable (02):** export a per-item breakdown
     (points, GU, % of the grist by weight and by points) instead of the
     private `points` total.
-11. **Pre-boil refractometer reading (08):** add
+11. ✅ **Pre-boil refractometer reading (08):** add
     `density.FromRefractometer(brix, wcf)`, which returns `Brix ÷ WCF` for
     unfermented wort. Today a caller has to divide by hand.
-12. **Small additions with known formulas:** BU:GU (`IBU ÷ ((OG − 1) × 1000)`);
+12. ✅ **Small additions with known formulas:** BU:GU (`IBU ÷ ((OG − 1) × 1000)`);
     bottle priming (sugar for a target vol CO₂, from the residual CO₂ at the
     highest fermentation temperature); brewhouse efficiency from the measured
-    volume and gravity (03), the inverse of `calculateGravity`.
+    volume and gravity (03), the inverse of `calculateGravity`. *Done:*
+    `hop.BUGU`, `carbonation.PrimingSugar`, `fermentable.List.Efficiency`.
