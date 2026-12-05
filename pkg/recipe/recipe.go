@@ -1,0 +1,241 @@
+// Package recipe models a beer recipe, its ingredients and equipment, and
+// estimates its vital statistics with the formulas of the subpackages.
+package recipe
+
+import (
+	"errors"
+	"fmt"
+
+	"gobrew/pkg/measure/color"
+	"gobrew/pkg/measure/density"
+	"gobrew/pkg/recipe/alcohol"
+	"gobrew/pkg/recipe/equipment"
+	"gobrew/pkg/recipe/fermentable"
+	"gobrew/pkg/recipe/hop"
+	"gobrew/pkg/recipe/style"
+	"gobrew/pkg/recipe/yeast"
+)
+
+// ErrInvalidRecipe is returned, wrapped, by [Recipe.Validate] for each
+// invalid field.
+var ErrInvalidRecipe = errors.New("invalid recipe")
+
+// Fermentable is a named fermentable of a recipe.
+type Fermentable struct {
+	Name string
+	fermentable.Fermentable
+}
+
+// Hop is a named hop addition of a recipe.
+type Hop struct {
+	Name string
+	hop.Hop
+}
+
+// Yeast is the named yeast of a recipe, with the product it is sold as.
+type Yeast struct {
+	Name       string
+	Laboratory string
+	Product    string
+	yeast.Yeast
+}
+
+// Recipe is a beer recipe.
+type Recipe struct {
+	Name string
+	// Style is the target style. The zero value means no style: every
+	// verdict of [Stats.Style] is [style.Unknown].
+	Style style.Style
+	// Equipment holds the batch values of the recipe. It is a copy, so
+	// changing it does not change the profile it came from.
+	Equipment    equipment.Profile
+	Fermentables []Fermentable
+	Hops         []Hop
+	Yeast        Yeast
+	Notes        string
+}
+
+// Stats are the estimated vital statistics of a recipe. Values are not
+// rounded.
+type Stats struct {
+	// Gravity holds the end-of-boil, original and final gravities.
+	Gravity fermentable.Gravity
+	// PreBoilGravity is the gravity of the wort collected before the boil.
+	PreBoilGravity density.Density
+	Strength       alcohol.Strength
+	// Bitterness is aligned with [Recipe.Hops].
+	Bitterness hop.Bitterness
+	Color      color.Color
+	// BUGU is the bitterness-to-gravity ratio.
+	BUGU float64
+	// Contributions is aligned with [Recipe.Fermentables].
+	Contributions []fermentable.Contribution
+	// Style holds the verdict of each statistic against the style's ranges.
+	Style style.Result
+}
+
+// Stats validates the recipe and estimates its vital statistics:
+//
+//   - gravities from the fermentables, the equipment's efficiency and
+//     volumes, and the yeast's expected attenuation;
+//   - bitterness with the equipment's method and elevation, from the
+//     end-of-boil gravity and volume;
+//   - color for the batch size, alcohol from OG and FG, BU:GU, and the
+//     check against the style.
+//
+// It returns the error of [Recipe.Validate] for an invalid recipe.
+func (r Recipe) Stats() (Stats, error) {
+	if err := r.Validate(); err != nil {
+		return Stats{}, err
+	}
+
+	eq := r.Equipment
+	fermentables := r.fermentables()
+
+	gravity := fermentables.ExpectedGravity(fermentable.GravityRequest{
+		Efficiency:     eq.Efficiency,
+		Attenuation:    r.Yeast.ExpectedAttenuation(),
+		PostBoilVolume: eq.PostBoilVolume,
+		BatchSize:      eq.BatchSize,
+	})
+
+	bitterness, err := r.hops().ExpectedBitterness(hop.BitternessRequest{
+		WortGravity:       gravity.PostBoil,
+		WortVolume:        eq.WortVolume(),
+		BatchSize:         eq.BatchSize,
+		Method:            eq.BitternessMethod,
+		ElevationInMeters: eq.ElevationInMeters,
+	})
+	if err != nil {
+		return Stats{}, fmt.Errorf("bitterness: %w", err)
+	}
+
+	strength := alcohol.CalculateStrength(gravity.Original, gravity.Final)
+	beerColor := fermentables.ExpectedColor(eq.BatchSize)
+
+	return Stats{
+		Gravity:        gravity,
+		PreBoilGravity: fermentables.ExpectedPreBoilGravity(eq.Efficiency, eq.PreBoilVolume),
+		Strength:       strength,
+		Bitterness:     bitterness,
+		Color:          beerColor,
+		BUGU:           hop.BUGU(bitterness.Total(), gravity.Original),
+		Contributions:  fermentables.Contributions(eq.Efficiency),
+		Style: r.Style.Check(style.Stats{
+			OG:              gravity.Original,
+			FG:              gravity.Final,
+			Bitterness:      bitterness.Total(),
+			Color:           beerColor,
+			AlcoholByVolume: strength.AlcoholByVolume,
+		}),
+	}, nil
+}
+
+// Validate returns every problem in the recipe, joined, each wrapping
+// [ErrInvalidRecipe], including those of [equipment.Profile.Validate]. It
+// returns nil for a valid recipe.
+func (r Recipe) Validate() error {
+	var errs []error
+
+	invalid := func(format string, args ...any) {
+		errs = append(errs, fmt.Errorf("%w: "+format, append([]any{ErrInvalidRecipe}, args...)...))
+	}
+
+	if r.Name == "" {
+		invalid("name is empty")
+	}
+
+	if err := r.Equipment.Validate(); err != nil {
+		errs = append(errs, fmt.Errorf("%w: %w", ErrInvalidRecipe, err))
+	}
+
+	if len(r.Fermentables) == 0 {
+		invalid("no fermentables")
+	}
+
+	for i, f := range r.Fermentables {
+		validateFermentable(i, f, invalid)
+	}
+
+	for i, h := range r.Hops {
+		validateHop(i, h, r.Equipment.BoilTime, invalid)
+	}
+
+	validateYeast(r.Yeast, invalid)
+
+	return errors.Join(errs...)
+}
+
+type reporter func(format string, args ...any)
+
+func validateFermentable(i int, f Fermentable, invalid reporter) {
+	if f.Quantity.Amount() <= 0 {
+		invalid("fermentable %d (%s): quantity must be positive, got %v", i, f.Name, f.Quantity)
+	}
+
+	if f.PPG < 0 {
+		invalid("fermentable %d (%s): PPG must not be negative, got %v", i, f.Name, f.PPG)
+	}
+}
+
+func validateHop(i int, h Hop, boilTime int, invalid reporter) {
+	if h.Quantity.Amount() <= 0 {
+		invalid("hop %d (%s): quantity must be positive, got %v", i, h.Name, h.Quantity)
+	}
+
+	if h.AlphaAcids < 0 || h.AlphaAcids > 1 {
+		invalid("hop %d (%s): alpha acids must be in [0, 1], got %v", i, h.Name, h.AlphaAcids)
+	}
+
+	switch h.Form {
+	case hop.PelletHopForm, hop.WholeHopForm:
+	default:
+		invalid("hop %d (%s): unknown form %q", i, h.Name, h.Form)
+	}
+
+	if h.Application.Duration < 0 {
+		invalid("hop %d (%s): duration must not be negative, got %d", i, h.Name, h.Application.Duration)
+	}
+
+	switch h.Application.Type {
+	case hop.BoilApplication:
+		if boilTime > 0 && h.Application.Duration > boilTime {
+			invalid("hop %d (%s): boiled %d min, longer than the %d min boil",
+				i, h.Name, h.Application.Duration, boilTime)
+		}
+	case hop.DryHoppingApplication:
+	default:
+		invalid("hop %d (%s): unknown application %q", i, h.Name, h.Application.Type)
+	}
+}
+
+func validateYeast(y Yeast, invalid reporter) {
+	a := y.Attenuation
+	if a.Min < 0 || a.Max >= 1 || a.Min > a.Max {
+		invalid("yeast %s: attenuation range must be within [0, 1) with min ≤ max, got %v–%v", y.Name, a.Min, a.Max)
+	}
+
+	if y.Quantity.Amount() < 0 {
+		invalid("yeast %s: quantity must not be negative, got %v", y.Name, y.Quantity)
+	}
+}
+
+// fermentables returns the fermentables without their names.
+func (r Recipe) fermentables() fermentable.List {
+	list := make(fermentable.List, len(r.Fermentables))
+	for i, f := range r.Fermentables {
+		list[i] = f.Fermentable
+	}
+
+	return list
+}
+
+// hops returns the hop additions without their names.
+func (r Recipe) hops() hop.Hops {
+	list := make(hop.Hops, len(r.Hops))
+	for i, h := range r.Hops {
+		list[i] = h.Hop
+	}
+
+	return list
+}
