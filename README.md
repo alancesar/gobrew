@@ -22,7 +22,7 @@ make lint         # run golangci-lint (configured in .golangci.yml)
 | Path              | Contents                                                                                                |
 |-------------------|---------------------------------------------------------------------------------------------------------|
 | `pkg/measure/...` | Immutable measurement types (color, density, mass, pressure, temperature, volume) and unit conversions. |
-| `pkg/recipe/...`  | Brewing formulas: alcohol, fermentables (gravity, color), hops (IBU), priming, styles (BJCP range check), yeast.  |
+| `pkg/recipe/...`  | Brewing formulas: alcohol, fermentables (gravity, color), fermentation projection, hops (IBU), priming, styles (BJCP range check), yeast. |
 | `pkg/numeric`     | Float formatting, rounding and comparison helpers.                                                      |
 
 ## Gravity
@@ -416,6 +416,35 @@ compares a `style.Stats` with them and returns one verdict per statistic
 res := apa.Check(style.Stats{OG: og, FG: fg, Bitterness: ibu, Color: srm, AlcoholByVolume: abv})
 if !res.InStyle() { /* res.Bitterness == style.Above, ... */ }
 ```
+
+## Fermentation projection
+
+`fermentation.Fit(readings, fg)` fits a curve to the gravity readings taken
+since pitching (refractometer readings already corrected with
+`density.RefractometerCorrection`) and projects it down to the expected final
+gravity, `fg` (OG with the yeast's expected attenuation). The gravity above
+the FG decays exponentially (first-order kinetics):
+
+```text
+G(t) = FG + (G₀ − FG) × e^(−k·t)        t in days since pitching
+```
+
+`G₀` and `k` come from a weighted least-squares line through `ln(G − FG)`
+against `t`, with weights `(G − FG)²`, which undo the distortion the
+logarithm gives readings near the FG. `G₀` is fitted, not the OG, so a lag
+phase shifts the curve instead of skewing the rate.
+
+- `Curve.GravityAt(t)` returns the projected gravity.
+- `Curve.TimeTo(g)` returns when the curve reaches `g`. The curve never
+  reaches the FG; ask for `FG + 0.001` to know when fermentation should be
+  done.
+- Readings at or below `fg` are left out of the fit. `ErrNotEnoughReadings`
+  when fewer than two readings at different times remain;
+  `ErrNotFermenting` when the gravity is not falling.
+
+This is not from Daniels: the model is the usual first-order approximation
+of attenuation over time, and it ignores temperature changes and the yeast
+growth phase.
 
 ## Yeast
 

@@ -467,3 +467,27 @@ Not reached (tried twice): Tinseth's own page and Norm Pyle's Hops FAQ
 the Numbers" (not online), Grainfather's IBU help page (removed), and the
 Brewer's Friend and HomebrewTalk threads (403). Palmer's priming chapter was
 reached on the second try (`howtobrew.com/section-1/chapter-11`).
+
+## 14. Fermentation projection — **decided** (not in the book)
+
+The book has no model of gravity over time. Screen 04 draws the readings and
+a dashed projection down to the expected FG.
+
+- **Model:** first-order decay of the gravity above the FG,
+  `G(t) = FG + (G₀ − FG) e^(−kt)`. On the wireframe's readings (OG 1.051,
+  US-05 at 77 %, FG 1.0117) `ln((G − FG) / (OG − FG))` falls almost linearly
+  (−0.57, −1.25, −2.00, −2.48, −2.84 over D1–D5), so the model fits.
+- **Asymptote:** the expected FG is an input, not fitted. A three-parameter
+  fit (free FG) needs readings near the end to be stable, which is exactly
+  when a projection is least useful.
+- **Fit:** weighted least squares on `ln(G − FG)` with weights `(G − FG)²`.
+  Unweighted and `(G − FG)` weights were compared on the wireframe's readings:
+  k = 0.61, 0.66, 0.69 per day, FG + 1 point at D5.8, D5.6, D5.3. The
+  squared weights reproduce the early readings best and stay within 0.0008
+  of the late ones.
+- **G₀ fitted, not the OG:** a lag phase after pitching would otherwise bend
+  the rate.
+- **Not modelled:** temperature (diacetyl rest, cold crash), the yeast
+  growth (sigmoid) phase, and readings below the expected FG (left out of
+  the fit; the beer is out-attenuating the estimate).
+
