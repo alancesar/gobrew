@@ -1,10 +1,7 @@
 package hop
 
-// Ray Daniels' utilization tables ("Designing Great Beers", Brewers
-// Publications, 1996, chapter 9, table 9.3 "Basic hop utilization values")
-// map boil time (minutes) to hop utilization, with one column for whole hops
-// and another for pellets. Both columns were checked against the book. The
-// book's last row is "75 or more", hence the open-ended above value.
+// Daniels' utilization tables map boil time, in minutes, to hop utilization,
+// for whole hops and for pellets. 75 minutes or more use the last value.
 var (
 	danielsWholeUtilizationTable = rangeTable{
 		ranges: []rangeValue{
@@ -45,23 +42,15 @@ func danielsUtilizationTable(form Form) rangeTable {
 	return danielsWholeUtilizationTable
 }
 
-// expectedDanielsBitterness implements Ray Daniels' formula ("Designing
-// Great Beers", chapter 9, equation IBU #1) for each addition of h:
+// expectedDanielsBitterness implements Ray Daniels' formula for each
+// addition of h:
 //
-//	IBU = (U × W_oz × AA × 7489) / (V_gal × C_gravity [× HCF])
+//	IBU = (U × W_oz × AA × 7489) / (V_gal × (1 + GA) [× HCF])
 //
-// U comes from table 9.3, whole or pellet column according to the hop form;
-// C_gravity = 1 + GA of the end-of-boil gravity; V_gal is the final volume
-// (see [BitternessRequest.finalVolume]). The result is aligned with h, 0 for
-// non-boil additions.
-//
-// With r.HopConcentration, the denominator of every boil addition is also
-// multiplied by the book's hop concentration factor (table 9.5):
-//
-//	HCF = (final vol. ÷ boil vol.) × IBU / 260 + 1
-//
-// where IBU is the book's "desired IBU", the total of every boil addition,
-// solved by fixed-point iteration (see [hoppingRateFactor]).
+// U comes from the whole or pellet table, by hop form, and V_gal is
+// [BitternessRequest.finalVolume]. With r.HopConcentration every boil
+// addition is also divided by HCF (see [hoppingRateFactor]). The result is
+// aligned with h, 0 for non-boil additions.
 func (h Hops) expectedDanielsBitterness(r BitternessRequest) []float64 {
 	ga := calculateGravityAdjustment(r.WortGravity.InSG())
 	gallons := r.finalVolume().InUSGallons()

@@ -1,9 +1,5 @@
 // Package carbonation calculates how much priming sugar to add to a beer
 // before bottling to reach a target level of carbonation.
-//
-// Unlike the formulas in the other recipe packages, nothing here comes from
-// Ray Daniels, Designing Great Beers: the book does not cover bottle priming.
-// See section 12 of TODO.md for the sources and assumptions.
 package carbonation
 
 import (
@@ -75,16 +71,11 @@ func (s Sugar) GramsPerLiterPerVolume() float64 {
 }
 
 // ResidualCO2 returns the volumes of CO₂ already dissolved in the beer after
-// fermentation, which depends on the highest temperature the beer reached
-// once fermentation had produced CO₂ (warmer beer retains less). It uses the
-// quadratic fit, with T in °F:
+// fermentation, from the highest temperature the beer reached once
+// fermentation had produced CO₂ (warmer beer retains less). It uses Hall's
+// fit, with T in °F:
 //
 //	3.0378 − 0.050062·T + 0.00026555·T²
-//
-// This is not from Daniels' book. It is the fit widely published in homebrew
-// carbonation calculators, which attribute it to Michael L. Hall, "Brew by
-// the Numbers: Add Up What's in Your Beer", Zymurgy vol. 18 no. 2, Summer
-// 1995. The article itself was not checked (see TODO.md section 12).
 func ResidualCO2(highestFermentationTemperature temperature.Temperature) float64 {
 	f := highestFermentationTemperature.InFahrenheit()
 

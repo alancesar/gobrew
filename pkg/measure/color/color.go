@@ -79,15 +79,11 @@ func (c Color) In(unit Unit) float64 {
 	}
 }
 
-// MaltRating returns the color rating of a malt, in degrees Lovibond, as
-// used by the MCU (malt color units) calculation.
-//
-// For malts, Ray Daniels ("Designing Great Beers", chapter 7, table 7.8)
-// treats SRM and °L as the same scale: the SRM method is the basis on which
-// Lovibond ratings are assigned to grains. So a rating given in SRM or °L is
-// returned as is, and one given in EBC is converted with EBC ÷ 1.97. The
-// Lovibond ↔ SRM formula used by [Color.In] applies to beer color, not to
-// malt ratings.
+// MaltRating returns the color rating of a malt, in degrees Lovibond, for
+// the MCU (malt color units) calculation. For malts SRM and °L are the same
+// scale, so a rating in SRM or °L is returned as is and one in EBC is
+// divided by 1.97. The beer-color Lovibond ↔ SRM formula of [Color.In] does
+// not apply.
 func (c Color) MaltRating() float64 {
 	if c.unit == EBC {
 		return c.amount / ebcPerSRM

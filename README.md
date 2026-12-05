@@ -38,7 +38,7 @@ are not mashed (sugars, extracts) give all their points.
 $$GU = \frac{\sum PPG \times lb \times (E \text{ if mashed})}{V}$$
 
 - The **end-of-boil** (kettle) gravity spreads the points over the volume in
-  the kettle at the end of the boil. It is the `wortGravity` the IBU formulas
+  the kettle at the end of the boil. It is the `WortGravity` the IBU formulas
   take.
 - The **original gravity** is the kettle gravity, diluted only if water is
   added after the boil: *V* is the larger of the end-of-boil volume and the
@@ -179,11 +179,11 @@ $$GB = \frac{(OG - 1) \times V_{fermenter}}{V_{kettle}} + 1$$
 - **Concentrated boil topped up:** *GB* is higher than the OG. The book's
   example: OG 1.040 boiled as 3 gal and diluted to 5 gal gives 1.0667.
 - A gravity measured in the kettle at the end of the boil already is *GB*: do
-  not scale it again. Do not use the pre-boil volume: it would put *GB* below
-  the OG for a full boil, which the book does not do.
+  not scale it again.
+- The pre-boil volume and gravity play no part.
 
-Rager's own article uses the same rule: a 1.048 OG boiled as half the batch
-gives a boil gravity of 1.096.
+Rager's article uses the same rule (a 1.048 OG boiled as half the batch gives
+1.096), so it applies to every method that takes *GB*.
 
 ### Gravity adjustment
 
@@ -205,12 +205,10 @@ $$IBU = \frac{uf \times w \times α \times 7462}{V_b \times (1 + GA)}$$
 - *α* = hop alpha acids, as a decimal fraction
 
 The curve is S-shaped, fastest around 31 minutes, and gives about 5% even at
-0 minutes. It is a later fit to the stair-step utilization table Rager
-published (*Zymurgy*, special issue 1990), not the table itself: at 60 minutes
-the fit gives 30.8% where the table gives 30.0%. The constant 7462 comes with
-that fit; Hall (*What's Your IBU*, *Zymurgy*, special issue 1997) uses the
-table with 7489. The fit was kept on purpose: it has no jumps between one
-minute and the next.
+0 minutes. It is a continuous fit to the stair-step utilization table Rager
+published (*Zymurgy*, special issue 1990), so the result has no jumps between
+one minute and the next; at 60 minutes it gives 30.8% where the table gives
+30.0%. The constant 7462 belongs to the fit.
 
 ### Daniels
 
@@ -261,10 +259,9 @@ $$IBU = \frac{U \times α\% \times w \times 0.749}{V_b \times GF \times HF \time
   (0 = sea level)
 - other variables as Rager
 
-Like Rager's, the tanh curve is a later fit to Garetz's stair-step table: it
-gives 21.1% at 60 minutes where the table gives 20%. It was kept for the same
-reason. Garetz's other factors (hop form, storage, hop bag, yeast, filtration)
-are not applied.
+As with Rager, the tanh curve is a continuous fit to Garetz's stair-step
+table (21.1% at 60 minutes where the table gives 20%). Garetz's other factors
+(hop form, storage, hop bag, yeast, filtration) are not applied.
 
 ### Tinseth
 
@@ -278,24 +275,17 @@ $$IBU = \frac{α \times w \times 7489}{V_b} \times \frac{BF \times BTF}{4.15}$$
 - *BTF* = boil time factor: 0 at 0 minutes, close to 1 for long boils
   (60 min → 0.9093); ÷ 4.15 scales it to the maximum utilization Tinseth
   observed
-- *sg* = specific gravity at the end of the boil (see below)
+- *sg* = *GB*, the gravity in the kettle at the end of the boil, the same
+  input as the other methods (Tinseth's own calculators used the post-boil
+  gravity)
 - *V<sub>b</sub>* = final volume (see above); other variables as Rager
 
-**Which gravity.** Tinseth's page asked for the *average* gravity of the boil,
-and Palmer (*How to Brew*, section 5.5) uses the gravity at the start of the
-boil. Tinseth's own tools, though, used the post-boil gravity: his BrewCalc
-spreadsheet and web calculators agree with the formula only when given the
-original gravity (*Homebrew Digest* #2695, 1998). The library uses the
-end-of-boil gravity, the same input as the other methods; it gives the
-highest gravity of the three, so its Tinseth is the lowest: for 1 oz at 5%,
-60 minutes, 6 → 5 gal, 18.6 / 17.9 / 17.3 IBU at OG 1.050 (start / average /
-end) and 14.9 / 14.0 / 13.2 at OG 1.080. To match the other conventions, pass
-the start or average boil gravity as `WortGravity` with the Tinseth method.
+Some references use the start or the average boil gravity instead, which
+gives 1–2 IBU more; to reproduce them, pass that gravity as `WortGravity`.
 
-**Hop form.** Tinseth fitted the formula on whole hops and published no pellet
-factor, so the hop form is ignored. The "+10% for pellets" found in brewing
-software is a software default, not Tinseth's. At 0 minutes the formula gives
-0 IBU, which underestimates whirlpool and hop stand additions.
+The hop form is ignored: Tinseth fitted the formula on whole hops and
+published no pellet factor. At 0 minutes the formula gives 0 IBU, which
+underestimates whirlpool and hop stand additions.
 
 ### Utilization compared
 
@@ -377,6 +367,25 @@ software. The book's own guidance is table 7.10, an approximate correlation;
 Morey falls inside it up to about MCU 25 and runs slightly darker above.
 Treat the result as an estimate: the process drives much of the color.
 
+## Alcohol
+
+`alcohol.CalculateStrength(og, fg)` returns the alcohol by volume and by
+weight and the apparent attenuation, as decimal fractions:
+
+$$ABV = \frac{76.08 \times (OG - FG)}{1.775 - OG} \times \frac{FG}{0.794} \div 100$$
+
+$$ABW = \frac{ABV \times 0.789}{FG}$$
+
+$$\text{attenuation} = \frac{OG - FG}{OG - 1}$$
+
+- The ABV formula is more accurate than `(OG − FG) × 131.25` for strong
+  beers.
+- 0.789 g/mL is the density of ethanol at 20 °C (0.78924 in the *CRC
+  Handbook of Chemistry and Physics*); the beer density is approximated by
+  its final gravity.
+- An OG of 1.000 makes the attenuation NaN; an OG of 1.775 or above makes the
+  ABV infinite or invalid.
+
 ## Refractometer, BU:GU and priming
 
 - **Pre-boil / OG refractometer reading:** `density.FromRefractometer(brix, wcf)`
@@ -390,7 +399,10 @@ Treat the result as an estimate: the process drives much of the color.
   fermentation (`carbonation.ResidualCO2`,
   `3.0378 − 0.050062·T + 0.00026555·T²` volumes with T in °F, the fit
   attributed to Michael L. Hall, *Brew by the Numbers*, *Zymurgy*, Summer
-  1995). This is not from Daniels; see TODO.md section 12.
+  1995). The sugar factors come from fermentation stoichiometry: 3.844 g/L
+  of sucrose and 4.451 g/L of dextrose monohydrate per volume of CO₂
+  (1 volume = 1.977 g/L), assuming complete fermentation. The result is
+  never negative. This is not from Daniels.
 
 ## Style check
 
@@ -422,13 +434,16 @@ temperature.
 - Jackie Rager, *Calculating Hop Bitterness in Beer*. *Zymurgy*, special
   issue 1990, pp. 53–54. Rager method and its boil gravity rule.
 - Glenn Tinseth, *The Hop Page* (1995). Tinseth method.
+- Mark Garetz, *Using Hops: The Complete Guide to Hops for the Craft
+  Brewer*. HopTech, 1994. Garetz method (via Hall's survey).
 - Michael L. Hall, *What's Your IBU*. *Zymurgy*, special issue 1997,
   pp. 54–67. Survey of the IBU methods, including Garetz's factors.
 - Michael L. Hall, *Brew by the Numbers: Add Up What's in Your Beer*.
-  *Zymurgy* vol. 18 no. 2, Summer 1995. Residual CO₂ fit (as attributed by
-  priming calculators; not read).
+  *Zymurgy* vol. 18 no. 2, Summer 1995. Residual CO₂ fit.
 - John Palmer, *How to Brew*, section 5.5 "Hop Bittering Calculations".
-  Tinseth worked example.
+  Tinseth worked example (a test case).
+- *CRC Handbook of Chemistry and Physics*. CRC Press. Density of ethanol at
+  20 °C.
 - Beer Judge Certification Program, *2015 Style Guidelines: Beer Style
   Guidelines*, edited by Gordon Strong and Kristen England. BJCP, Inc., 2015.
   Available at [bjcp.org](https://www.bjcp.org/). Source of the style

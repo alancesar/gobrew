@@ -6,10 +6,8 @@ import (
 	"gobrew/pkg/measure/density"
 )
 
-// ethanolDensity is the density of ethanol in g/mL at 20 °C (0.78924 per the
-// CRC Handbook of Chemistry and Physics), rounded to 0.789. Since
-// ABW = ABV * ρ_ethanol / ρ_beer, and the beer density in g/mL is
-// approximated by its final gravity, ABW = ABV * 0.789 / FG.
+// ethanolDensity is the density of ethanol in g/mL at 20 °C. With the beer
+// density approximated by its final gravity, ABW = ABV × 0.789 / FG.
 const ethanolDensity = 0.789
 
 // Strength holds the estimated alcohol content of a beer. All fields are
