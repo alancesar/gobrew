@@ -12,7 +12,7 @@ yet.
 ```sh
 make build   # go build ./...
 make test    # go test -race ./...
-make lint    # golangci-lint run ./... (v2, configured in .golangci.yml)
+make lint    # golangci-lint run ./... (v2, .golangci.yml), then cmd/declorder
 make fmt     # golangci-lint fmt ./...
 make db-up   # docker compose up: PostgreSQL loaded with seed/ (empty volume only)
 make test-integration  # repository tests against it, via DATABASE_URL
@@ -37,6 +37,8 @@ database.
   `fermentation` (gravity projection), `hop` (IBU, BU:GU), `style` (BJCP
   range check), `yeast`.
 - `pkg/numeric`: float formatting, rounding and comparison helpers.
+- `internal/declorder`, `cmd/declorder`: the analyzer for the parts of the
+  file layout (see Conventions) that golangci-lint does not check.
 - `pkg/usecase`: `Equipment` and `Recipe` use cases (Create validates and
   stores, Get, List; Update and Delete for recipes), the repository
   interfaces and `ErrNotFound`.
@@ -116,5 +118,18 @@ Paper MCP tools to read them when a feature depends on a screen.
 - Units follow the book: avoirdupois ounces and US gallons.
 - Tests cover the book's worked examples and the reference cases in the
   README.
+- **File layout**, in this order:
+  1. one `const (...)`, with a blank line between groups of unrelated
+     constants;
+  2. one `var (...)`: sentinel errors, maps and other initializations;
+  3. one `type (...)`: unexported types first, then exported, each in the
+     order they appear;
+  4. constructors: `New` (or `New<Suffix>`) for the type named after the
+     package, `New<Type>` for the others;
+  5. methods, exported then unexported;
+  6. functions, exported then unexported.
+
+  `decorder`, `grouper` and `funcorder` (golangci-lint) and `declorder`
+  check all of it but the blank lines between constant groups.
 - Code, comments and docs are in English. Commits follow Conventional
   Commits (`feat:`, `fix:`, `docs:`, `chore:`, `test:`).
