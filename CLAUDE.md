@@ -19,8 +19,8 @@ make fmt     # golangci-lint fmt ./...
 - `pkg/measure/...`: measurement types (color, density, mass, pressure,
   temperature, volume) and unit conversions.
 - `pkg/recipe/...`: brewing formulas: `alcohol`, `carbonation` (priming),
-  `fermentable` (gravity, efficiency, color), `hop` (IBU, BU:GU), `style`
-  (BJCP range check), `yeast`.
+  `fermentable` (gravity, efficiency, color), `fermentation` (gravity
+  projection), `hop` (IBU, BU:GU), `style` (BJCP range check), `yeast`.
 - `pkg/numeric`: float formatting, rounding and comparison helpers.
 - `seed/`: `*_schema.sql` and `*_insert.sql` for styles, hops, fermentables
   and glassware, generated from `../data/homebrew/*.json`.

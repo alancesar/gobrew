@@ -37,7 +37,7 @@ screen.
 | IBU per hop addition (02) | ✅ | `hop.Bitterness.Additions` |
 | "No estilo" check against the BJCP ranges (02) | ✅ | `style.Style.Check`; loading styles from the seed is part of section 2 |
 | Brewhouse efficiency "até aqui", from real volume and gravity (03) | ✅ | `fermentable.List.Efficiency`, `PreBoilEfficiency` |
-| Fermentation projection down to the FG (04) | ❌ | |
+| Fermentation projection down to the FG (04) | ✅ | `fermentation.Fit`, `Curve.GravityAt`, `Curve.TimeTo` |
 | Metric / imperial toggle (all) | 🟡 | Units and conversions exist; there is no user preference |
 
 ## 2. Domain model and persistence (all ❌)
@@ -79,7 +79,9 @@ screen.
 - **Events**, planned or done, over a range of days: inoculation,
   krausen / blow-off, dry hop ("Registrar entrada"), diacetyl rest, cold
   crash.
-- Fermentation curve: readings, projection, temperature and event bands.
+- 🟡 Fermentation curve: the projection exists (section 1,
+  `fermentation.Fit`). Missing: the curve itself, with readings,
+  temperature and event bands.
 - **Maturation** (optional): racking, barrel, additions (fruit, coffee,
   vanilla), pH for sour beers.
 - **Incidents** ("Ocorrências"): title, day, description, severity, photo.
@@ -112,8 +114,8 @@ screen.
 
 1. ✅ Library: BU:GU, GU and IBU per item, a Garetz `Method`, priming,
    pre-boil refractometer reading, a `Style` type with range checks, a
-   `yeast` package. Still open in the library: the fermentation projection
-   (04) and a units preference.
+   `yeast` package, the fermentation projection (04). Still open in the
+   library: a units preference.
 2. Domain model and persistence: recipe, equipment, batch, measurements,
    events, incidents, tasting.
 3. API, then the web and mobile app.
