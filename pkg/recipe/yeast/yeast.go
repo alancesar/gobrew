@@ -1,7 +1,12 @@
-// Package yeast models a brewing yeast strain as sold by a laboratory.
+// Package yeast models a yeast addition: the strain's fermentation data and
+// the amount pitched.
 package yeast
 
-import "gobrew/pkg/measure/temperature"
+import (
+	"gobrew/pkg/measure/mass"
+	"gobrew/pkg/measure/temperature"
+	"gobrew/pkg/measure/volume"
+)
 
 // Form is how the yeast is packaged.
 type Form string
@@ -34,11 +39,12 @@ type TemperatureRange struct {
 	Min, Max temperature.Temperature
 }
 
-// Yeast describes a strain and the product it is sold as.
+// Yeast is a yeast addition: the amount pitched and the strain's data.
 type Yeast struct {
-	Laboratory   string
-	Product      string
-	Name         string
+	// Quantity is the total amount pitched (two 11.5 g packs are 23 g).
+	Quantity mass.Mass
+	// Starter is the volume of the starter; zero means no starter.
+	Starter      volume.Volume
 	Form         Form
 	Attenuation  AttenuationRange
 	Temperature  TemperatureRange

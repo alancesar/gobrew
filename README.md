@@ -22,9 +22,10 @@ make lint         # run golangci-lint (configured in .golangci.yml)
 | Path              | Contents                                                                                                |
 |-------------------|---------------------------------------------------------------------------------------------------------|
 | `pkg/measure/...` | Immutable measurement types (color, density, length, mass, pressure, temperature, volume), unit conversions and unit systems (`system`). |
-| `pkg/recipe/...`  | Brewing formulas: alcohol, fermentables (gravity, color), fermentation projection, hops (IBU), priming, styles (BJCP range check), yeast. |
+| `pkg/recipe`      | The recipe (named ingredients, equipment, style) and its estimated vital statistics, from the subpackages. |
+| `pkg/recipe/...`  | Brewing formulas: alcohol, equipment profile, fermentables (gravity, color), fermentation projection, hops (IBU), priming, styles (BJCP range check), yeast. |
 | `pkg/numeric`     | Float formatting, rounding and comparison helpers.                                                      |
-| `seed/`           | PostgreSQL schema and data for the style, hop, fermentable and glassware catalogs.                      |
+| `seed/`           | PostgreSQL schema and data for the style, hop, fermentable and glassware catalogs, and the schema for equipment profiles and recipes. |
 | `cmd/stylegen`    | Generator of `seed/style_insert.sql` from the BJCP guidelines (see its doc comment).                    |
 
 ## Gravity

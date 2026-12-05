@@ -3,6 +3,7 @@ package yeast_test
 import (
 	"testing"
 
+	"gobrew/pkg/measure/mass"
 	"gobrew/pkg/measure/temperature"
 	"gobrew/pkg/numeric"
 	"gobrew/pkg/recipe/yeast"
@@ -10,9 +11,7 @@ import (
 
 func safale05() yeast.Yeast {
 	return yeast.Yeast{
-		Laboratory:   "Fermentis",
-		Product:      "US-05",
-		Name:         "SafAle American Ale",
+		Quantity:     mass.NewInGram(11.5),
 		Form:         yeast.DryForm,
 		Attenuation:  yeast.AttenuationRange{Min: 0.78, Max: 0.82},
 		Temperature:  yeast.TemperatureRange{Min: temperature.NewInCelsius(18), Max: temperature.NewInCelsius(22)},
