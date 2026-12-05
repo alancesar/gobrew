@@ -9,6 +9,7 @@ import (
 
 	"github.com/jmoiron/sqlx"
 
+	"gobrew/internal/repository/postgres"
 	"gobrew/pkg/measure/color"
 	"gobrew/pkg/measure/mass"
 	"gobrew/pkg/measure/temperature"
@@ -19,112 +20,8 @@ import (
 	"gobrew/pkg/recipe/hop"
 	"gobrew/pkg/recipe/style"
 	"gobrew/pkg/recipe/yeast"
-	"gobrew/pkg/repository/postgres"
 	"gobrew/pkg/usecase"
 )
-
-// open connects to DATABASE_URL (make db-up). It skips the test when
-// DATABASE_URL is not set. Tests only add rows and look up the ones they
-// added, so they run in parallel and leave existing data alone.
-func open(t *testing.T) *sqlx.DB {
-	t.Helper()
-
-	url := os.Getenv("DATABASE_URL")
-	if url == "" {
-		t.Skip("DATABASE_URL not set; run make db-up and make test-integration")
-	}
-
-	db, err := postgres.Open(t.Context(), url)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	t.Cleanup(func() { _ = db.Close() })
-
-	return db
-}
-
-func biab() equipment.Profile {
-	return equipment.Profile{
-		Name:              "Panela única 40 L · BIAB",
-		BatchSize:         volume.NewInLiter(23),
-		PreBoilVolume:     volume.NewInLiter(28),
-		PostBoilVolume:    volume.NewInLiter(24.5),
-		Efficiency:        0.72,
-		BoilTime:          60,
-		BitternessMethod:  hop.GaretzMethod,
-		ElevationInMeters: 760,
-	}
-}
-
-func malt(name, maltster, country string, kg, lovibond, ppg float64) recipe.Fermentable {
-	return recipe.Fermentable{
-		Name:     name,
-		Maltster: maltster,
-		Country:  country,
-		Quantity: mass.NewInKilogram(kg),
-		Color:    color.NewInLovibond(lovibond),
-		PPG:      ppg,
-		Mashed:   true,
-	}
-}
-
-func addition(name, country string, grams, alpha float64, app hop.ApplicationType, duration int) recipe.Hop {
-	return recipe.Hop{
-		Name:        name,
-		Country:     country,
-		Quantity:    mass.NewInGram(grams),
-		AlphaAcids:  alpha,
-		Form:        hop.PelletHopForm,
-		Application: hop.Application{Type: app, Duration: duration},
-	}
-}
-
-// paleDoQuintal covers the optional values: a late sugar without maltster
-// or country, a hop without country, a dry hop and a yeast starter. The
-// sugar and the first Cascade are custom; the other ingredients come from
-// the catalog.
-func paleDoQuintal(profile equipment.Profile) recipe.Recipe {
-	sugar := malt("Açúcar invertido", "", "", 0.3, 1, 46)
-	sugar.Mashed = false
-	sugar.LateAddition = true
-
-	pale := malt("Pale Ale", "Crisp", "GBR", 4.5, 3, 37)
-	pale.Slug = "crisp-malting-pale-ale-gbr"
-
-	crystal := malt("Crystal 40", "Briess", "USA", 0.4, 40, 34)
-	crystal.Slug = "briess-caramel-malt-40l-usa"
-
-	magnum := addition("Magnum", "DEU", 20, 0.12, hop.BoilApplication, 60)
-	magnum.Slug = "magnum"
-
-	dryHop := addition("Cascade", "USA", 50, 0.055, hop.DryHoppingApplication, 4)
-	dryHop.Slug = "cascade-us"
-
-	return recipe.Recipe{
-		Name:         "Pale do Quintal",
-		Style:        style.Style{Slug: "american-pale-ale"},
-		Equipment:    profile,
-		Fermentables: []recipe.Fermentable{pale, crystal, sugar},
-		Hops: []recipe.Hop{
-			magnum,
-			addition("Cascade", "", 30, 0.055, hop.BoilApplication, 5),
-			dryHop,
-		},
-		Yeast: recipe.Yeast{
-			Name:         "SafAle American Ale",
-			Laboratory:   "Fermentis",
-			Product:      "US-05",
-			Quantity:     mass.NewInGram(23),
-			Starter:      volume.NewInLiter(1.5),
-			Form:         yeast.DryForm,
-			Attenuation:  yeast.AttenuationRange{Min: 0.78, Max: 0.82},
-			Temperature:  yeast.TemperatureRange{Min: temperature.NewInCelsius(18), Max: temperature.NewInCelsius(22)},
-			Flocculation: yeast.MediumFlocculation,
-		},
-		Notes: "Dry hop no D5.",
-	}
-}
 
 func TestEquipmentRepository(t *testing.T) {
 	t.Parallel()
@@ -426,6 +323,109 @@ func TestRecipeRepository_errors(t *testing.T) {
 
 	if _, err := uc.Update(ctx, missing); !errors.Is(err, usecase.ErrNotFound) {
 		t.Errorf("Update(-1) error = %v, want %v", err, usecase.ErrNotFound)
+	}
+}
+
+// open connects to DATABASE_URL (make db-up). It skips the test when
+// DATABASE_URL is not set. Tests only add rows and look up the ones they
+// added, so they run in parallel and leave existing data alone.
+func open(t *testing.T) *sqlx.DB {
+	t.Helper()
+
+	url := os.Getenv("DATABASE_URL")
+	if url == "" {
+		t.Skip("DATABASE_URL not set; run make db-up and make test-integration")
+	}
+
+	db, err := postgres.Open(t.Context(), url)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { _ = db.Close() })
+
+	return db
+}
+
+func biab() equipment.Profile {
+	return equipment.Profile{
+		Name:              "Panela única 40 L · BIAB",
+		BatchSize:         volume.NewInLiter(23),
+		PreBoilVolume:     volume.NewInLiter(28),
+		PostBoilVolume:    volume.NewInLiter(24.5),
+		Efficiency:        0.72,
+		BoilTime:          60,
+		BitternessMethod:  hop.GaretzMethod,
+		ElevationInMeters: 760,
+	}
+}
+
+func malt(name, maltster, country string, kg, lovibond, ppg float64) recipe.Fermentable {
+	return recipe.Fermentable{
+		Name:     name,
+		Maltster: maltster,
+		Country:  country,
+		Quantity: mass.NewInKilogram(kg),
+		Color:    color.NewInLovibond(lovibond),
+		PPG:      ppg,
+		Mashed:   true,
+	}
+}
+
+func addition(name, country string, grams, alpha float64, app hop.ApplicationType, duration int) recipe.Hop {
+	return recipe.Hop{
+		Name:        name,
+		Country:     country,
+		Quantity:    mass.NewInGram(grams),
+		AlphaAcids:  alpha,
+		Form:        hop.PelletHopForm,
+		Application: hop.Application{Type: app, Duration: duration},
+	}
+}
+
+// paleDoQuintal covers the optional values: a late sugar without maltster
+// or country, a hop without country, a dry hop and a yeast starter. The
+// sugar and the first Cascade are custom; the other ingredients come from
+// the catalog.
+func paleDoQuintal(profile equipment.Profile) recipe.Recipe {
+	sugar := malt("Açúcar invertido", "", "", 0.3, 1, 46)
+	sugar.Mashed = false
+	sugar.LateAddition = true
+
+	pale := malt("Pale Ale", "Crisp", "GBR", 4.5, 3, 37)
+	pale.Slug = "crisp-malting-pale-ale-gbr"
+
+	crystal := malt("Crystal 40", "Briess", "USA", 0.4, 40, 34)
+	crystal.Slug = "briess-caramel-malt-40l-usa"
+
+	magnum := addition("Magnum", "DEU", 20, 0.12, hop.BoilApplication, 60)
+	magnum.Slug = "magnum"
+
+	dryHop := addition("Cascade", "USA", 50, 0.055, hop.DryHoppingApplication, 4)
+	dryHop.Slug = "cascade-us"
+
+	return recipe.Recipe{
+		Name:         "Pale do Quintal",
+		Style:        style.Style{Slug: "american-pale-ale"},
+		Equipment:    profile,
+		Fermentables: []recipe.Fermentable{pale, crystal, sugar},
+		Hops: []recipe.Hop{
+			magnum,
+			addition("Cascade", "", 30, 0.055, hop.BoilApplication, 5),
+			dryHop,
+		},
+		Yeast: recipe.Yeast{
+			Name:         "SafAle American Ale",
+			Laboratory:   "Fermentis",
+			Product:      "US-05",
+			Quantity:     mass.NewInGram(23),
+			Starter:      volume.NewInLiter(1.5),
+			Form:         yeast.DryForm,
+			Attenuation:  yeast.AttenuationRange{Min: 0.78, Max: 0.82},
+			Temperature:  yeast.TemperatureRange{Min: temperature.NewInCelsius(18), Max: temperature.NewInCelsius(22)},
+			Flocculation: yeast.MediumFlocculation,
+		},
+		Notes: "Dry hop no D5.",
 	}
 }
 

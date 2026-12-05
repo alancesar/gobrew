@@ -42,7 +42,7 @@ database.
 - `pkg/usecase`: `Equipment` and `Recipe` use cases (Create validates and
   stores, Get, List; Update and Delete for recipes), the repository
   interfaces and `ErrNotFound`.
-- `pkg/repository/postgres`: the repositories, with sqlx on the pgx
+- `internal/repository/postgres`: the repositories, with sqlx on the pgx
   `database/sql` driver. Values are stored in liters, grams, °C and °L;
   zero optional values (post-boil volume, yeast amount, starter, maltster,
   country) are NULL. A recipe refers to its style by `style.Style.Slug` and

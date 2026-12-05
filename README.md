@@ -30,7 +30,7 @@ make db-down           # stop it and drop its volume
 | `pkg/recipe/...`  | Brewing formulas: alcohol, equipment profile, fermentables (gravity, color), fermentation projection, hops (IBU), priming, styles (BJCP range check), yeast. |
 | `pkg/numeric`     | Float formatting, rounding and comparison helpers.                                                      |
 | `pkg/usecase`     | Use cases that validate and store recipes and equipment profiles (create, get, list), with the repository interfaces. |
-| `pkg/repository/postgres` | PostgreSQL repositories for the use cases, with sqlx and the pgx driver.                        |
+| `internal/repository/postgres` | PostgreSQL repositories for the use cases, with sqlx and the pgx driver.                        |
 | `seed/`           | PostgreSQL schema and data for the style, hop, fermentable and glassware catalogs, and the schema for equipment profiles and recipes. |
 | `cmd/stylegen`    | Generator of `seed/style_insert.sql` from the BJCP guidelines (see its doc comment).                    |
 

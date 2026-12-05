@@ -19,6 +19,22 @@ import (
 	"gobrew/pkg/recipe/yeast"
 )
 
+const (
+	selectRecipe = `
+SELECT r.id, r.name, r.notes, r.style_id, r.equipment_profile_id,
+       ep.name AS equipment_profile_name,
+       r.batch_size_l, r.pre_boil_volume_l, r.post_boil_volume_l, r.efficiency,
+       r.boil_time_min, r.bitterness_method, r.elevation_m,
+       s.slug AS style_slug, s.bjcp_id AS style_bjcp_id, s.name AS style_name,
+       sc.name AS style_category,
+       s.og_min, s.og_max, s.fg_min, s.fg_max, s.bitterness_min, s.bitterness_max,
+       s.color_min, s.color_max, s.alcohol_by_volume_min, s.alcohol_by_volume_max
+FROM recipe r
+LEFT JOIN equipment_profile ep ON ep.id = r.equipment_profile_id
+LEFT JOIN style s ON s.id = r.style_id
+LEFT JOIN style_category sc ON sc.id = s.category_id`
+)
+
 // Errors returned, wrapped, by [RecipeRepository.Create] and
 // [RecipeRepository.Update] when no catalog entry has the slug of the
 // recipe's style, fermentable or hop.
@@ -28,87 +44,114 @@ var (
 	ErrUnknownHop         = errors.New("unknown hop")
 )
 
-// RecipeRepository stores recipes in the recipe, recipe_fermentable,
-// recipe_hop and recipe_yeast tables.
-type RecipeRepository struct {
-	db *sqlx.DB
-}
+type (
+	recipeRow struct {
+		ID          int64          `db:"id"`
+		Name        string         `db:"name"`
+		Notes       string         `db:"notes"`
+		StyleID     sql.NullInt64  `db:"style_id"`
+		ProfileID   sql.NullInt64  `db:"equipment_profile_id"`
+		ProfileName sql.NullString `db:"equipment_profile_name"`
+		equipmentRow
+		styleRow
+	}
+
+	styleRow struct {
+		Slug          sql.NullString  `db:"style_slug"`
+		BJCPID        sql.NullString  `db:"style_bjcp_id"`
+		Name          sql.NullString  `db:"style_name"`
+		Category      sql.NullString  `db:"style_category"`
+		OGMin         sql.NullFloat64 `db:"og_min"`
+		OGMax         sql.NullFloat64 `db:"og_max"`
+		FGMin         sql.NullFloat64 `db:"fg_min"`
+		FGMax         sql.NullFloat64 `db:"fg_max"`
+		BitternessMin sql.NullFloat64 `db:"bitterness_min"`
+		BitternessMax sql.NullFloat64 `db:"bitterness_max"`
+		ColorMin      sql.NullFloat64 `db:"color_min"`
+		ColorMax      sql.NullFloat64 `db:"color_max"`
+		ABVMin        sql.NullFloat64 `db:"alcohol_by_volume_min"`
+		ABVMax        sql.NullFloat64 `db:"alcohol_by_volume_max"`
+	}
+
+	fermentableRow struct {
+		RecipeID      int64          `db:"recipe_id"`
+		Position      int            `db:"position"`
+		FermentableID sql.NullInt64  `db:"fermentable_id"`
+		Slug          sql.NullString `db:"slug"`
+		Name          string         `db:"name"`
+		Maltster      sql.NullString `db:"maltster"`
+		Country       sql.NullString `db:"country"`
+		Quantity      float64        `db:"quantity_g"`
+		Color         float64        `db:"color"`
+		PPG           float64        `db:"ppg"`
+		Mashed        bool           `db:"mashed"`
+		LateAddition  bool           `db:"late_addition"`
+	}
+
+	hopRow struct {
+		RecipeID    int64          `db:"recipe_id"`
+		Position    int            `db:"position"`
+		HopID       sql.NullInt64  `db:"hop_id"`
+		Slug        sql.NullString `db:"slug"`
+		Name        string         `db:"name"`
+		Country     sql.NullString `db:"country"`
+		Quantity    float64        `db:"quantity_g"`
+		AlphaAcids  float64        `db:"alpha_acids"`
+		Form        string         `db:"form"`
+		Application string         `db:"application"`
+		Duration    int            `db:"duration"`
+	}
+
+	yeastRow struct {
+		RecipeID       int64           `db:"recipe_id"`
+		Name           string          `db:"name"`
+		Laboratory     string          `db:"laboratory"`
+		Product        string          `db:"product"`
+		Quantity       sql.NullFloat64 `db:"quantity_g"`
+		Starter        sql.NullFloat64 `db:"starter_volume_l"`
+		Form           string          `db:"form"`
+		AttenuationMin float64         `db:"attenuation_min"`
+		AttenuationMax float64         `db:"attenuation_max"`
+		TemperatureMin float64         `db:"temperature_min_c"`
+		TemperatureMax float64         `db:"temperature_max_c"`
+		Flocculation   string          `db:"flocculation"`
+	}
+
+	// RecipeRepository stores recipes in the recipe, recipe_fermentable,
+	// recipe_hop and recipe_yeast tables.
+	RecipeRepository struct {
+		db *sqlx.DB
+	}
+)
 
 // NewRecipeRepository returns the repository on db.
 func NewRecipeRepository(db *sqlx.DB) *RecipeRepository {
 	return &RecipeRepository{db: db}
 }
 
-type recipeRow struct {
-	ID          int64          `db:"id"`
-	Name        string         `db:"name"`
-	Notes       string         `db:"notes"`
-	StyleID     sql.NullInt64  `db:"style_id"`
-	ProfileID   sql.NullInt64  `db:"equipment_profile_id"`
-	ProfileName sql.NullString `db:"equipment_profile_name"`
-	equipmentRow
-	styleRow
-}
+// newRecipeRow returns the recipe row of rec, with the ID of its style.
+func newRecipeRow(ctx context.Context, tx *sqlx.Tx, rec recipe.Recipe) (recipeRow, error) {
+	row := recipeRow{
+		Name:         rec.Name,
+		Notes:        rec.Notes,
+		ProfileID:    sql.NullInt64{Int64: rec.Equipment.ID, Valid: rec.Equipment.ID != 0},
+		equipmentRow: newEquipmentRow(rec.Equipment),
+	}
 
-type styleRow struct {
-	Slug          sql.NullString  `db:"style_slug"`
-	BJCPID        sql.NullString  `db:"style_bjcp_id"`
-	Name          sql.NullString  `db:"style_name"`
-	Category      sql.NullString  `db:"style_category"`
-	OGMin         sql.NullFloat64 `db:"og_min"`
-	OGMax         sql.NullFloat64 `db:"og_max"`
-	FGMin         sql.NullFloat64 `db:"fg_min"`
-	FGMax         sql.NullFloat64 `db:"fg_max"`
-	BitternessMin sql.NullFloat64 `db:"bitterness_min"`
-	BitternessMax sql.NullFloat64 `db:"bitterness_max"`
-	ColorMin      sql.NullFloat64 `db:"color_min"`
-	ColorMax      sql.NullFloat64 `db:"color_max"`
-	ABVMin        sql.NullFloat64 `db:"alcohol_by_volume_min"`
-	ABVMax        sql.NullFloat64 `db:"alcohol_by_volume_max"`
-}
+	if rec.Style.Slug == "" {
+		return row, nil
+	}
 
-type fermentableRow struct {
-	RecipeID      int64          `db:"recipe_id"`
-	Position      int            `db:"position"`
-	FermentableID sql.NullInt64  `db:"fermentable_id"`
-	Slug          sql.NullString `db:"slug"`
-	Name          string         `db:"name"`
-	Maltster      sql.NullString `db:"maltster"`
-	Country       sql.NullString `db:"country"`
-	Quantity      float64        `db:"quantity_g"`
-	Color         float64        `db:"color"`
-	PPG           float64        `db:"ppg"`
-	Mashed        bool           `db:"mashed"`
-	LateAddition  bool           `db:"late_addition"`
-}
+	err := tx.GetContext(ctx, &row.StyleID, "SELECT id FROM style WHERE slug = $1", rec.Style.Slug)
+	if errors.Is(err, sql.ErrNoRows) {
+		return recipeRow{}, fmt.Errorf("%w: %q", ErrUnknownStyle, rec.Style.Slug)
+	}
 
-type hopRow struct {
-	RecipeID    int64          `db:"recipe_id"`
-	Position    int            `db:"position"`
-	HopID       sql.NullInt64  `db:"hop_id"`
-	Slug        sql.NullString `db:"slug"`
-	Name        string         `db:"name"`
-	Country     sql.NullString `db:"country"`
-	Quantity    float64        `db:"quantity_g"`
-	AlphaAcids  float64        `db:"alpha_acids"`
-	Form        string         `db:"form"`
-	Application string         `db:"application"`
-	Duration    int            `db:"duration"`
-}
+	if err != nil {
+		return recipeRow{}, fmt.Errorf("select style: %w", err)
+	}
 
-type yeastRow struct {
-	RecipeID       int64           `db:"recipe_id"`
-	Name           string          `db:"name"`
-	Laboratory     string          `db:"laboratory"`
-	Product        string          `db:"product"`
-	Quantity       sql.NullFloat64 `db:"quantity_g"`
-	Starter        sql.NullFloat64 `db:"starter_volume_l"`
-	Form           string          `db:"form"`
-	AttenuationMin float64         `db:"attenuation_min"`
-	AttenuationMax float64         `db:"attenuation_max"`
-	TemperatureMin float64         `db:"temperature_min_c"`
-	TemperatureMax float64         `db:"temperature_max_c"`
-	Flocculation   string          `db:"flocculation"`
+	return row, nil
 }
 
 // Create stores the recipe and its ingredients in one transaction, ignoring
@@ -230,196 +273,6 @@ func (r *RecipeRepository) Delete(ctx context.Context, id int64) error {
 
 	return nil
 }
-
-// newRecipeRow returns the recipe row of rec, with the ID of its style.
-func newRecipeRow(ctx context.Context, tx *sqlx.Tx, rec recipe.Recipe) (recipeRow, error) {
-	row := recipeRow{
-		Name:         rec.Name,
-		Notes:        rec.Notes,
-		ProfileID:    sql.NullInt64{Int64: rec.Equipment.ID, Valid: rec.Equipment.ID != 0},
-		equipmentRow: newEquipmentRow(rec.Equipment),
-	}
-
-	if rec.Style.Slug == "" {
-		return row, nil
-	}
-
-	err := tx.GetContext(ctx, &row.StyleID, "SELECT id FROM style WHERE slug = $1", rec.Style.Slug)
-	if errors.Is(err, sql.ErrNoRows) {
-		return recipeRow{}, fmt.Errorf("%w: %q", ErrUnknownStyle, rec.Style.Slug)
-	}
-
-	if err != nil {
-		return recipeRow{}, fmt.Errorf("select style: %w", err)
-	}
-
-	return row, nil
-}
-
-// catalogIDs returns the IDs of the slugs in table, or an error wrapping
-// unknown naming the first slug not found. Empty slugs are skipped.
-func catalogIDs(ctx context.Context, tx *sqlx.Tx, table string, slugs []string, unknown error) (map[string]int64, error) {
-	var wanted []string
-
-	for _, s := range slugs {
-		if s != "" {
-			wanted = append(wanted, s)
-		}
-	}
-
-	ids := make(map[string]int64, len(wanted))
-	if len(wanted) == 0 {
-		return ids, nil
-	}
-
-	query, args, err := sqlx.In("SELECT slug, id FROM "+table+" WHERE slug IN (?)", wanted)
-	if err != nil {
-		return nil, err
-	}
-
-	var rows []struct {
-		Slug string `db:"slug"`
-		ID   int64  `db:"id"`
-	}
-
-	if err := tx.SelectContext(ctx, &rows, tx.Rebind(query), args...); err != nil {
-		return nil, fmt.Errorf("select %s: %w", table, err)
-	}
-
-	for _, row := range rows {
-		ids[row.Slug] = row.ID
-	}
-
-	for _, s := range wanted {
-		if _, ok := ids[s]; !ok {
-			return nil, fmt.Errorf("%w: %q", unknown, s)
-		}
-	}
-
-	return ids, nil
-}
-
-// catalogID returns the catalog ID of slug in ids, NULL for an empty slug.
-func catalogID(ids map[string]int64, slug string) sql.NullInt64 {
-	id, ok := ids[slug]
-
-	return sql.NullInt64{Int64: id, Valid: ok}
-}
-
-func insertIngredients(ctx context.Context, tx *sqlx.Tx, id int64, rec recipe.Recipe) error {
-	if len(rec.Fermentables) > 0 {
-		slugs := make([]string, len(rec.Fermentables))
-		for i, f := range rec.Fermentables {
-			slugs[i] = f.Slug
-		}
-
-		catalog, err := catalogIDs(ctx, tx, "fermentable", slugs, ErrUnknownFermentable)
-		if err != nil {
-			return err
-		}
-
-		rows := make([]fermentableRow, len(rec.Fermentables))
-		for i, f := range rec.Fermentables {
-			rows[i] = fermentableRow{
-				RecipeID:      id,
-				Position:      i + 1,
-				FermentableID: catalogID(catalog, f.Slug),
-				Name:          f.Name,
-				Maltster:      nullString(f.Maltster),
-				Country:       nullString(f.Country),
-				Quantity:      f.Quantity.InGrams(),
-				Color:         f.Color.InLovibond(),
-				PPG:           f.PPG,
-				Mashed:        f.Mashed,
-				LateAddition:  f.LateAddition,
-			}
-		}
-
-		if _, err := tx.NamedExecContext(ctx, `
-			INSERT INTO recipe_fermentable (recipe_id, position, fermentable_id, name, maltster, country,
-			                                quantity_g, color, ppg, mashed, late_addition)
-			VALUES (:recipe_id, :position, :fermentable_id, :name, :maltster, :country,
-			        :quantity_g, :color, :ppg, :mashed, :late_addition)`, rows); err != nil {
-			return fmt.Errorf("insert fermentables: %w", err)
-		}
-	}
-
-	if len(rec.Hops) > 0 {
-		slugs := make([]string, len(rec.Hops))
-		for i, h := range rec.Hops {
-			slugs[i] = h.Slug
-		}
-
-		catalog, err := catalogIDs(ctx, tx, "hop", slugs, ErrUnknownHop)
-		if err != nil {
-			return err
-		}
-
-		rows := make([]hopRow, len(rec.Hops))
-		for i, h := range rec.Hops {
-			rows[i] = hopRow{
-				RecipeID:    id,
-				Position:    i + 1,
-				HopID:       catalogID(catalog, h.Slug),
-				Name:        h.Name,
-				Country:     nullString(h.Country),
-				Quantity:    h.Quantity.InGrams(),
-				AlphaAcids:  h.AlphaAcids,
-				Form:        string(h.Form),
-				Application: string(h.Application.Type),
-				Duration:    h.Application.Duration,
-			}
-		}
-
-		if _, err := tx.NamedExecContext(ctx, `
-			INSERT INTO recipe_hop (recipe_id, position, hop_id, name, country, quantity_g,
-			                        alpha_acids, form, application, duration)
-			VALUES (:recipe_id, :position, :hop_id, :name, :country, :quantity_g,
-			        :alpha_acids, :form, :application, :duration)`, rows); err != nil {
-			return fmt.Errorf("insert hops: %w", err)
-		}
-	}
-
-	y := rec.Yeast
-	if _, err := tx.NamedExecContext(ctx, `
-		INSERT INTO recipe_yeast (recipe_id, name, laboratory, product, quantity_g, starter_volume_l,
-		                          form, attenuation_min, attenuation_max,
-		                          temperature_min_c, temperature_max_c, flocculation)
-		VALUES (:recipe_id, :name, :laboratory, :product, :quantity_g, :starter_volume_l,
-		        :form, :attenuation_min, :attenuation_max,
-		        :temperature_min_c, :temperature_max_c, :flocculation)`, yeastRow{
-		RecipeID:       id,
-		Name:           y.Name,
-		Laboratory:     y.Laboratory,
-		Product:        y.Product,
-		Quantity:       nullPositive(y.Quantity.InGrams()),
-		Starter:        nullPositive(y.Starter.InLiters()),
-		Form:           string(y.Form),
-		AttenuationMin: y.Attenuation.Min,
-		AttenuationMax: y.Attenuation.Max,
-		TemperatureMin: y.Temperature.Min.InCelsius(),
-		TemperatureMax: y.Temperature.Max.InCelsius(),
-		Flocculation:   string(y.Flocculation),
-	}); err != nil {
-		return fmt.Errorf("insert yeast: %w", err)
-	}
-
-	return nil
-}
-
-const selectRecipe = `
-SELECT r.id, r.name, r.notes, r.style_id, r.equipment_profile_id,
-       ep.name AS equipment_profile_name,
-       r.batch_size_l, r.pre_boil_volume_l, r.post_boil_volume_l, r.efficiency,
-       r.boil_time_min, r.bitterness_method, r.elevation_m,
-       s.slug AS style_slug, s.bjcp_id AS style_bjcp_id, s.name AS style_name,
-       sc.name AS style_category,
-       s.og_min, s.og_max, s.fg_min, s.fg_max, s.bitterness_min, s.bitterness_max,
-       s.color_min, s.color_max, s.alcohol_by_volume_min, s.alcohol_by_volume_max
-FROM recipe r
-LEFT JOIN equipment_profile ep ON ep.id = r.equipment_profile_id
-LEFT JOIN style s ON s.id = r.style_id
-LEFT JOIN style_category sc ON sc.id = s.category_id`
 
 // Get returns the recipe with the ID, with its style's ranges, or an error
 // wrapping [usecase.ErrNotFound].
@@ -611,4 +464,155 @@ func (r yeastRow) yeast() recipe.Yeast {
 	}
 
 	return y
+}
+
+// catalogIDs returns the IDs of the slugs in table, or an error wrapping
+// unknown naming the first slug not found. Empty slugs are skipped.
+func catalogIDs(ctx context.Context, tx *sqlx.Tx, table string, slugs []string, unknown error) (map[string]int64, error) {
+	var wanted []string
+
+	for _, s := range slugs {
+		if s != "" {
+			wanted = append(wanted, s)
+		}
+	}
+
+	ids := make(map[string]int64, len(wanted))
+	if len(wanted) == 0 {
+		return ids, nil
+	}
+
+	query, args, err := sqlx.In("SELECT slug, id FROM "+table+" WHERE slug IN (?)", wanted)
+	if err != nil {
+		return nil, err
+	}
+
+	var rows []struct {
+		Slug string `db:"slug"`
+		ID   int64  `db:"id"`
+	}
+
+	if err := tx.SelectContext(ctx, &rows, tx.Rebind(query), args...); err != nil {
+		return nil, fmt.Errorf("select %s: %w", table, err)
+	}
+
+	for _, row := range rows {
+		ids[row.Slug] = row.ID
+	}
+
+	for _, s := range wanted {
+		if _, ok := ids[s]; !ok {
+			return nil, fmt.Errorf("%w: %q", unknown, s)
+		}
+	}
+
+	return ids, nil
+}
+
+// catalogID returns the catalog ID of slug in ids, NULL for an empty slug.
+func catalogID(ids map[string]int64, slug string) sql.NullInt64 {
+	id, ok := ids[slug]
+
+	return sql.NullInt64{Int64: id, Valid: ok}
+}
+
+func insertIngredients(ctx context.Context, tx *sqlx.Tx, id int64, rec recipe.Recipe) error {
+	if len(rec.Fermentables) > 0 {
+		slugs := make([]string, len(rec.Fermentables))
+		for i, f := range rec.Fermentables {
+			slugs[i] = f.Slug
+		}
+
+		catalog, err := catalogIDs(ctx, tx, "fermentable", slugs, ErrUnknownFermentable)
+		if err != nil {
+			return err
+		}
+
+		rows := make([]fermentableRow, len(rec.Fermentables))
+		for i, f := range rec.Fermentables {
+			rows[i] = fermentableRow{
+				RecipeID:      id,
+				Position:      i + 1,
+				FermentableID: catalogID(catalog, f.Slug),
+				Name:          f.Name,
+				Maltster:      nullString(f.Maltster),
+				Country:       nullString(f.Country),
+				Quantity:      f.Quantity.InGrams(),
+				Color:         f.Color.InLovibond(),
+				PPG:           f.PPG,
+				Mashed:        f.Mashed,
+				LateAddition:  f.LateAddition,
+			}
+		}
+
+		if _, err := tx.NamedExecContext(ctx, `
+			INSERT INTO recipe_fermentable (recipe_id, position, fermentable_id, name, maltster, country,
+			                                quantity_g, color, ppg, mashed, late_addition)
+			VALUES (:recipe_id, :position, :fermentable_id, :name, :maltster, :country,
+			        :quantity_g, :color, :ppg, :mashed, :late_addition)`, rows); err != nil {
+			return fmt.Errorf("insert fermentables: %w", err)
+		}
+	}
+
+	if len(rec.Hops) > 0 {
+		slugs := make([]string, len(rec.Hops))
+		for i, h := range rec.Hops {
+			slugs[i] = h.Slug
+		}
+
+		catalog, err := catalogIDs(ctx, tx, "hop", slugs, ErrUnknownHop)
+		if err != nil {
+			return err
+		}
+
+		rows := make([]hopRow, len(rec.Hops))
+		for i, h := range rec.Hops {
+			rows[i] = hopRow{
+				RecipeID:    id,
+				Position:    i + 1,
+				HopID:       catalogID(catalog, h.Slug),
+				Name:        h.Name,
+				Country:     nullString(h.Country),
+				Quantity:    h.Quantity.InGrams(),
+				AlphaAcids:  h.AlphaAcids,
+				Form:        string(h.Form),
+				Application: string(h.Application.Type),
+				Duration:    h.Application.Duration,
+			}
+		}
+
+		if _, err := tx.NamedExecContext(ctx, `
+			INSERT INTO recipe_hop (recipe_id, position, hop_id, name, country, quantity_g,
+			                        alpha_acids, form, application, duration)
+			VALUES (:recipe_id, :position, :hop_id, :name, :country, :quantity_g,
+			        :alpha_acids, :form, :application, :duration)`, rows); err != nil {
+			return fmt.Errorf("insert hops: %w", err)
+		}
+	}
+
+	y := rec.Yeast
+	if _, err := tx.NamedExecContext(ctx, `
+		INSERT INTO recipe_yeast (recipe_id, name, laboratory, product, quantity_g, starter_volume_l,
+		                          form, attenuation_min, attenuation_max,
+		                          temperature_min_c, temperature_max_c, flocculation)
+		VALUES (:recipe_id, :name, :laboratory, :product, :quantity_g, :starter_volume_l,
+		        :form, :attenuation_min, :attenuation_max,
+		        :temperature_min_c, :temperature_max_c, :flocculation)`, yeastRow{
+		RecipeID:       id,
+		Name:           y.Name,
+		Laboratory:     y.Laboratory,
+		Product:        y.Product,
+		Quantity:       nullPositive(y.Quantity.InGrams()),
+		Starter:        nullPositive(y.Starter.InLiters()),
+		Form:           string(y.Form),
+		AttenuationMin: y.Attenuation.Min,
+		AttenuationMax: y.Attenuation.Max,
+		TemperatureMin: y.Temperature.Min.InCelsius(),
+		TemperatureMax: y.Temperature.Max.InCelsius(),
+		Flocculation:   string(y.Flocculation),
+	}); err != nil {
+		return fmt.Errorf("insert yeast: %w", err)
+	}
+
+	return nil
 }
