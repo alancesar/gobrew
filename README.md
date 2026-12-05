@@ -4,17 +4,21 @@
 
 A homebrewing calculator library written in Go: immutable measurement types
 with unit conversions, and brewing formulas such as bitterness (IBU), gravity,
-color and alcohol.
+color and alcohol. It also stores recipes and equipment profiles in
+PostgreSQL.
 
 ## Getting started
 
-Requirements: Go 1.27+ and, for linting,
+Requirements: Go 1.27+, Docker for the database and, for linting,
 [golangci-lint](https://golangci-lint.run/) v2.
 
 ```sh
-make build        # compile every package
-make test         # run the tests with the race detector
-make lint         # run golangci-lint (configured in .golangci.yml)
+make build             # compile every package
+make test              # run the tests with the race detector (database tests are skipped)
+make lint              # run golangci-lint (configured in .golangci.yml)
+make db-up             # start PostgreSQL (docker-compose.yml) loaded with seed/
+make test-integration  # run the repository tests against it (DATABASE_URL)
+make db-down           # stop it and drop its volume
 ```
 
 ## Project layout
@@ -25,6 +29,8 @@ make lint         # run golangci-lint (configured in .golangci.yml)
 | `pkg/recipe`      | The recipe (named ingredients, equipment, style) and its estimated vital statistics, from the subpackages. |
 | `pkg/recipe/...`  | Brewing formulas: alcohol, equipment profile, fermentables (gravity, color), fermentation projection, hops (IBU), priming, styles (BJCP range check), yeast. |
 | `pkg/numeric`     | Float formatting, rounding and comparison helpers.                                                      |
+| `pkg/usecase`     | Use cases that validate and store recipes and equipment profiles (create, get, list), with the repository interfaces. |
+| `pkg/repository/postgres` | PostgreSQL repositories for the use cases, with sqlx and the pgx driver.                        |
 | `seed/`           | PostgreSQL schema and data for the style, hop, fermentable and glassware catalogs, and the schema for equipment profiles and recipes. |
 | `cmd/stylegen`    | Generator of `seed/style_insert.sql` from the BJCP guidelines (see its doc comment).                    |
 

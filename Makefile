@@ -1,4 +1,6 @@
-.PHONY: build test lint fmt
+.PHONY: build test lint fmt db-up db-down test-integration
+
+DATABASE_URL ?= postgres://gobrew:gobrew@localhost:5432/gobrew?sslmode=disable
 
 build:
 	go build ./...
@@ -11,3 +13,12 @@ lint:
 
 fmt:
 	golangci-lint fmt ./...
+
+db-up:
+	docker compose up -d --wait
+
+db-down:
+	docker compose down -v
+
+test-integration:
+	DATABASE_URL='$(DATABASE_URL)' go test -race -count=1 ./pkg/repository/...

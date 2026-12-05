@@ -11,9 +11,10 @@ The wireframes are these screens:
 
 They describe a full brewing logbook app. Today gobrew is only a calculation
 library (`pkg/measure`, `pkg/recipe`, `pkg/numeric`), plus the PostgreSQL seed
-for the catalogs in `seed/` (styles, hops, fermentables, glassware). The HTTP
-API was removed in `ac630c0`. There is no persistence, no app, and no notion of
-a recipe, a batch or a logbook.
+for the catalogs in `seed/` (styles, hops, fermentables, glassware) and the
+storage of recipes and equipment profiles (`pkg/usecase`,
+`pkg/repository/postgres`). The HTTP API was removed in `ac630c0`. There is
+no app, and no notion of a batch or a logbook.
 
 Legend: ✅ exists · 🟡 partial · ❌ missing. The number in brackets is the
 screen.
@@ -48,11 +49,16 @@ screen.
   starter) and notes. `Recipe.Stats` gives every figure
   on screen 02 (OG, FG, pre-boil gravity, ABV, IBU per addition, color,
   BU:GU, GU and % of grist, style verdicts). Schema in
-  `seed/recipe_schema.sql`. Missing: Go IDs and a repository.
+  `seed/recipe_schema.sql`. Stored with `usecase.Recipe` (create, get,
+  list) in `postgres.RecipeRepository`; the style is referenced by its slug
+  and read back with its ranges. Missing: update and delete, and the link
+  of each ingredient to its catalog entry (`fermentable_id`, `hop_id` are
+  stored as NULL).
 - ✅ **Equipment profile** (02 "Trocar perfil"): `equipment.Profile` with
   final, pre-boil and end-of-boil volumes, efficiency, boil time, IBU
-  formula and elevation. Schema in `seed/equipment_schema.sql`. Missing:
-  a repository.
+  formula and elevation. Schema in `seed/equipment_schema.sql`. Stored
+  with `usecase.Equipment` (create, get, list) in
+  `postgres.EquipmentRepository`. Missing: update and delete.
 - ❌ **Batch** (#07): number, status (Planejado, Brassagem hoje,
   Fermentando · Dn, Condicionando, Concluído · nota), dates.
 - ❌ **Pre-brew checklist** (02 "Antes da brassagem") and estimated cost.
@@ -122,8 +128,9 @@ screen.
    pre-boil refractometer reading, a `Style` type with range checks, a
    `yeast` package, the fermentation projection (04), unit systems
    (metric / US). Nothing open in the library.
-2. Domain model and persistence: 🟡 recipe and equipment (types and
-   schema); batch, measurements, events, incidents, tasting.
+2. Domain model and persistence: ✅ recipe and equipment (types, schema,
+   use cases and PostgreSQL repositories); batch, measurements, events,
+   incidents, tasting.
 3. API, then the web and mobile app.
 
 ## Code review: what can be fixed in code
