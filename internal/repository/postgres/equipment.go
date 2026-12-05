@@ -2,7 +2,6 @@ package postgres
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 
 	"github.com/jmoiron/sqlx"
@@ -20,23 +19,6 @@ FROM equipment_profile`
 )
 
 type (
-	// equipmentRow is the batch values of an equipment_profile or recipe row.
-	equipmentRow struct {
-		BatchSize        float64         `db:"batch_size_l"`
-		PreBoilVolume    float64         `db:"pre_boil_volume_l"`
-		PostBoilVolume   sql.NullFloat64 `db:"post_boil_volume_l"`
-		Efficiency       float64         `db:"efficiency"`
-		BoilTime         int             `db:"boil_time_min"`
-		BitternessMethod string          `db:"bitterness_method"`
-		Elevation        float64         `db:"elevation_m"`
-	}
-
-	profileRow struct {
-		ID   int64  `db:"id"`
-		Name string `db:"name"`
-		equipmentRow
-	}
-
 	// EquipmentRepository stores equipment profiles in the equipment_profile
 	// table.
 	EquipmentRepository struct {

@@ -1,13 +1,17 @@
 // Package declorder checks the parts of the file layout that golangci-lint's
 // decorder, grouper and funcorder leave out: unexported types before exported
-// ones in the type block, constructor names, and constructors, then methods,
-// then functions, each exported before unexported.
+// ones in the type block, entities in entity.go, constructor names, and
+// constructors, then methods, then functions, each exported before
+// unexported.
 package declorder
 
 import (
 	"go/ast"
 	"go/token"
 	"go/types"
+	"path/filepath"
+	"reflect"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -19,12 +23,17 @@ const (
 	doc = `check the order of type and function declarations and constructor names
 
 Inside a type (...) block, unexported types come before exported ones.
+An entity, a struct with a field tagged db or gorm, is declared in a file
+named entity.go, and entity.go declares no other type; test files are
+exempt.
 Functions come in this order: constructors, exported methods, unexported
 methods, exported functions, unexported functions. A constructor is a
 function named New, or New followed by an upper-case letter (new for
 unexported ones), whose first result is a type of the package or a pointer
 to one. The constructor of a type named after its package is New or
 New<Suffix>, never New<Type>; any other type's is New<Type>[<Suffix>].`
+
+	entityFile = "entity.go"
 
 	constructor kind = iota
 	exportedMethod
@@ -41,6 +50,9 @@ var (
 		Doc:  doc,
 		Run:  run,
 	}
+
+	// entityTags are the struct tag keys that make a struct an entity.
+	entityTags = []string{"db", "gorm"}
 
 	kindNames = [...]string{
 		constructor:        "constructor",
@@ -72,11 +84,19 @@ func (c checker) checkFile(file *ast.File) {
 		lastName string
 	)
 
+	filename := c.pass.Fset.Position(file.Pos()).Filename
+	entities := !strings.HasSuffix(filename, "_test.go")
+	inEntityFile := filepath.Base(filename) == entityFile
+
 	for _, decl := range file.Decls {
 		switch decl := decl.(type) {
 		case *ast.GenDecl:
 			if decl.Tok == token.TYPE {
 				c.checkTypeBlock(decl)
+
+				if entities {
+					c.checkEntities(decl, inEntityFile)
+				}
 			}
 		case *ast.FuncDecl:
 			k := c.kindOf(decl)
@@ -106,6 +126,26 @@ func (c checker) checkTypeBlock(decl *ast.GenDecl) {
 		case !name.IsExported() && exported != "":
 			c.pass.Reportf(name.Pos(), "unexported type %s should be declared before exported type %s",
 				name.Name, exported)
+		}
+	}
+}
+
+// checkEntities reports entities declared outside entity.go and other types
+// declared in it.
+func (c checker) checkEntities(decl *ast.GenDecl, inEntityFile bool) {
+	for _, spec := range decl.Specs {
+		typeSpec, ok := spec.(*ast.TypeSpec)
+		if !ok {
+			continue
+		}
+
+		name := typeSpec.Name.Name
+		switch entity := isEntity(typeSpec); {
+		case entity && !inEntityFile:
+			c.pass.Reportf(typeSpec.Pos(), "entity %s should be declared in %s", name, entityFile)
+		case !entity && inEntityFile:
+			c.pass.Reportf(typeSpec.Pos(), "type %s is not an entity and should not be declared in %s",
+				name, entityFile)
 		}
 	}
 }
@@ -219,6 +259,34 @@ func constructorPrefix(name string) (string, bool) {
 	}
 
 	return "", false
+}
+
+// isEntity reports whether spec is a struct with a field tagged with one of
+// entityTags.
+func isEntity(spec *ast.TypeSpec) bool {
+	st, ok := spec.Type.(*ast.StructType)
+	if !ok {
+		return false
+	}
+
+	for _, field := range st.Fields.List {
+		if field.Tag == nil {
+			continue
+		}
+
+		tag, err := strconv.Unquote(field.Tag.Value)
+		if err != nil {
+			continue
+		}
+
+		for _, key := range entityTags {
+			if _, ok := reflect.StructTag(tag).Lookup(key); ok {
+				return true
+			}
+		}
+	}
+
+	return false
 }
 
 func upperFirst(s string) string {

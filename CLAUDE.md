@@ -129,6 +129,10 @@ Paper MCP tools to read them when a feature depends on a screen.
   5. methods, exported then unexported;
   6. functions, exported then unexported.
 
+  Entities, structs with a field tagged `db` or `gorm`, are declared in the
+  package's `entity.go`, which declares no other type (test files are
+  exempt); their constructors and methods stay with the code that uses them.
+
   `decorder`, `grouper` and `funcorder` (golangci-lint) and `declorder`
   check all of it but the blank lines between constant groups.
 - Code, comments and docs are in English. Commits follow Conventional
