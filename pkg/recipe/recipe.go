@@ -22,6 +22,9 @@ var ErrInvalidRecipe = errors.New("invalid recipe")
 
 // Fermentable is a named fermentable of a recipe.
 type Fermentable struct {
+	// Slug is the catalog entry the fermentable came from; empty for a
+	// custom one. Name and values are the recipe's own copy.
+	Slug string
 	Name string
 	// Maltster is the manufacturer; color and PPG come from its spec.
 	Maltster string
@@ -33,6 +36,9 @@ type Fermentable struct {
 
 // Hop is a named hop addition of a recipe.
 type Hop struct {
+	// Slug is the catalog entry the hop came from; empty for a custom one.
+	// Name and values are the recipe's own copy.
+	Slug string
 	// Name is the variety.
 	Name string
 	// Country is the country where the hop is grown, ISO 3166-1 alpha-3

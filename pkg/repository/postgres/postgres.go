@@ -36,6 +36,20 @@ func notFound(err error) error {
 	return err
 }
 
+// affected returns [usecase.ErrNotFound] when the statement changed no row.
+func affected(result sql.Result) error {
+	n, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+
+	if n == 0 {
+		return usecase.ErrNotFound
+	}
+
+	return nil
+}
+
 // nullString returns NULL for an empty string.
 func nullString(s string) sql.NullString {
 	return sql.NullString{String: s, Valid: s != ""}
