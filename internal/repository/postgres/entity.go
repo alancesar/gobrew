@@ -2,6 +2,17 @@ package postgres
 
 import (
 	"database/sql"
+
+	"gobrew/pkg/measure/color"
+	"gobrew/pkg/measure/density"
+	"gobrew/pkg/measure/mass"
+	"gobrew/pkg/measure/temperature"
+	"gobrew/pkg/measure/volume"
+	"gobrew/pkg/recipe"
+	"gobrew/pkg/recipe/equipment"
+	"gobrew/pkg/recipe/hop"
+	"gobrew/pkg/recipe/style"
+	"gobrew/pkg/recipe/yeast"
 )
 
 type (
@@ -94,3 +105,134 @@ type (
 		Flocculation   string          `db:"flocculation"`
 	}
 )
+
+func newEquipmentRow(p equipment.Profile) equipmentRow {
+	return equipmentRow{
+		BatchSize:        p.BatchSize.InLiters(),
+		PreBoilVolume:    p.PreBoilVolume.InLiters(),
+		PostBoilVolume:   nullPositive(p.PostBoilVolume.InLiters()),
+		Efficiency:       p.Efficiency,
+		BoilTime:         p.BoilTime,
+		BitternessMethod: string(p.BitternessMethod),
+		Elevation:        p.ElevationInMeters,
+	}
+}
+
+// newRecipeRow returns the recipe row of rec, with styleID as its style.
+func newRecipeRow(rec recipe.Recipe, styleID sql.NullInt64) recipeRow {
+	return recipeRow{
+		Name:         rec.Name,
+		Notes:        rec.Notes,
+		StyleID:      styleID,
+		ProfileID:    sql.NullInt64{Int64: rec.Equipment.ID, Valid: rec.Equipment.ID != 0},
+		equipmentRow: newEquipmentRow(rec.Equipment),
+	}
+}
+
+func (r equipmentRow) profile(id int64, name string) equipment.Profile {
+	p := equipment.Profile{
+		ID:                id,
+		Name:              name,
+		BatchSize:         volume.NewInLiter(r.BatchSize),
+		PreBoilVolume:     volume.NewInLiter(r.PreBoilVolume),
+		Efficiency:        r.Efficiency,
+		BoilTime:          r.BoilTime,
+		BitternessMethod:  hop.Method(r.BitternessMethod),
+		ElevationInMeters: r.Elevation,
+	}
+
+	if r.PostBoilVolume.Valid {
+		p.PostBoilVolume = volume.NewInLiter(r.PostBoilVolume.Float64)
+	}
+
+	return p
+}
+
+func (r styleRow) style() style.Style {
+	if !r.Slug.Valid {
+		return style.Style{}
+	}
+
+	s := style.Style{
+		ID:       r.BJCPID.String,
+		Slug:     r.Slug.String,
+		Name:     r.Name.String,
+		Category: r.Category.String,
+	}
+
+	if r.OGMin.Valid && r.OGMax.Valid {
+		s.OG = &style.Range[density.Density]{Min: density.NewInSG(r.OGMin.Float64), Max: density.NewInSG(r.OGMax.Float64)}
+	}
+
+	if r.FGMin.Valid && r.FGMax.Valid {
+		s.FG = &style.Range[density.Density]{Min: density.NewInSG(r.FGMin.Float64), Max: density.NewInSG(r.FGMax.Float64)}
+	}
+
+	if r.BitternessMin.Valid && r.BitternessMax.Valid {
+		s.Bitterness = &style.Range[float64]{Min: r.BitternessMin.Float64, Max: r.BitternessMax.Float64}
+	}
+
+	if r.ColorMin.Valid && r.ColorMax.Valid {
+		s.Color = &style.Range[color.Color]{Min: color.NewInSRM(r.ColorMin.Float64), Max: color.NewInSRM(r.ColorMax.Float64)}
+	}
+
+	if r.ABVMin.Valid && r.ABVMax.Valid {
+		s.AlcoholByVolume = &style.Range[float64]{Min: r.ABVMin.Float64, Max: r.ABVMax.Float64}
+	}
+
+	return s
+}
+
+func (r fermentableRow) fermentable() recipe.Fermentable {
+	return recipe.Fermentable{
+		Slug:         r.Slug.String,
+		Name:         r.Name,
+		Maltster:     r.Maltster.String,
+		Country:      r.Country.String,
+		Quantity:     mass.NewInGram(r.Quantity),
+		Color:        color.NewInLovibond(r.Color),
+		PPG:          r.PPG,
+		Mashed:       r.Mashed,
+		LateAddition: r.LateAddition,
+	}
+}
+
+func (r hopRow) hop() recipe.Hop {
+	return recipe.Hop{
+		Slug:       r.Slug.String,
+		Name:       r.Name,
+		Country:    r.Country.String,
+		Quantity:   mass.NewInGram(r.Quantity),
+		AlphaAcids: r.AlphaAcids,
+		Form:       hop.Form(r.Form),
+		Application: hop.Application{
+			Type:     hop.ApplicationType(r.Application),
+			Duration: r.Duration,
+		},
+	}
+}
+
+func (r yeastRow) yeast() recipe.Yeast {
+	y := recipe.Yeast{
+		Name:        r.Name,
+		Laboratory:  r.Laboratory,
+		Product:     r.Product,
+		Form:        yeast.Form(r.Form),
+		Attenuation: yeast.AttenuationRange{Min: r.AttenuationMin, Max: r.AttenuationMax},
+		Temperature: yeast.TemperatureRange{
+			Min: temperature.NewInCelsius(r.TemperatureMin),
+			Max: temperature.NewInCelsius(r.TemperatureMax),
+		},
+		Flocculation: yeast.Flocculation(r.Flocculation),
+	}
+
+	if r.Quantity.Valid {
+		y.Quantity = mass.NewInGram(r.Quantity.Float64)
+	}
+
+	if r.Starter.Valid {
+		y.Starter = volume.NewInLiter(r.Starter.Float64)
+	}
+
+	return y
+}

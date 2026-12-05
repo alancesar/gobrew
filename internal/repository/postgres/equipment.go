@@ -6,9 +6,7 @@ import (
 
 	"github.com/jmoiron/sqlx"
 
-	"gobrew/pkg/measure/volume"
 	"gobrew/pkg/recipe/equipment"
-	"gobrew/pkg/recipe/hop"
 )
 
 const (
@@ -29,18 +27,6 @@ type (
 // NewEquipmentRepository returns the repository on db.
 func NewEquipmentRepository(db *sqlx.DB) *EquipmentRepository {
 	return &EquipmentRepository{db: db}
-}
-
-func newEquipmentRow(p equipment.Profile) equipmentRow {
-	return equipmentRow{
-		BatchSize:        p.BatchSize.InLiters(),
-		PreBoilVolume:    p.PreBoilVolume.InLiters(),
-		PostBoilVolume:   nullPositive(p.PostBoilVolume.InLiters()),
-		Efficiency:       p.Efficiency,
-		BoilTime:         p.BoilTime,
-		BitternessMethod: string(p.BitternessMethod),
-		Elevation:        p.ElevationInMeters,
-	}
 }
 
 // Create stores the profile, ignoring its ID, and returns the new ID.
@@ -89,23 +75,4 @@ func (r *EquipmentRepository) List(ctx context.Context) ([]equipment.Profile, er
 	}
 
 	return profiles, nil
-}
-
-func (r equipmentRow) profile(id int64, name string) equipment.Profile {
-	p := equipment.Profile{
-		ID:                id,
-		Name:              name,
-		BatchSize:         volume.NewInLiter(r.BatchSize),
-		PreBoilVolume:     volume.NewInLiter(r.PreBoilVolume),
-		Efficiency:        r.Efficiency,
-		BoilTime:          r.BoilTime,
-		BitternessMethod:  hop.Method(r.BitternessMethod),
-		ElevationInMeters: r.Elevation,
-	}
-
-	if r.PostBoilVolume.Valid {
-		p.PostBoilVolume = volume.NewInLiter(r.PostBoilVolume.Float64)
-	}
-
-	return p
 }

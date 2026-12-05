@@ -24,8 +24,8 @@ const (
 
 Inside a type (...) block, unexported types come before exported ones.
 An entity, a struct with a field tagged db or gorm, is declared in a file
-named entity.go, and entity.go declares no other type; test files are
-exempt.
+named entity.go together with its constructors and methods, and entity.go
+declares nothing else; test files are exempt.
 Functions come in this order: constructors, exported methods, unexported
 methods, exported functions, unexported functions. A constructor is a
 function named New, or New followed by an upper-case letter (new for
@@ -71,6 +71,8 @@ type (
 	checker struct {
 		pass    *analysis.Pass
 		pkgName string
+		// entities holds the names of the package's entities.
+		entities map[string]bool
 	}
 )
 
@@ -99,7 +101,11 @@ func (c checker) checkFile(file *ast.File) {
 				}
 			}
 		case *ast.FuncDecl:
-			k := c.kindOf(decl)
+			k, owner := c.kindOf(decl)
+			if entities {
+				c.checkEntityFunc(decl, k, owner, inEntityFile)
+			}
+
 			if k < last {
 				c.pass.Reportf(decl.Pos(), "%s %s should be declared before %s %s",
 					k, decl.Name.Name, last, lastName)
@@ -150,35 +156,54 @@ func (c checker) checkEntities(decl *ast.GenDecl, inEntityFile bool) {
 	}
 }
 
-func (c checker) kindOf(decl *ast.FuncDecl) kind {
-	exported := decl.Name.IsExported()
-
-	switch {
-	case decl.Recv != nil && exported:
-		return exportedMethod
-	case decl.Recv != nil:
-		return unexportedMethod
-	case c.checkConstructor(decl):
-		return constructor
-	case exported:
-		return exportedFunction
-	default:
-		return unexportedFunction
+// checkEntityFunc reports a constructor or method of an entity declared
+// outside entity.go, and any other function declared in it.
+func (c checker) checkEntityFunc(decl *ast.FuncDecl, k kind, owner string, inEntityFile bool) {
+	switch entity := c.entities[owner]; {
+	case entity && !inEntityFile:
+		c.pass.Reportf(decl.Pos(), "%s %s of entity %s should be declared in %s",
+			k, decl.Name.Name, owner, entityFile)
+	case !entity && inEntityFile:
+		c.pass.Reportf(decl.Pos(), "%s %s is not a constructor or method of an entity and should not be declared in %s",
+			k, decl.Name.Name, entityFile)
 	}
 }
 
-// checkConstructor reports whether decl is a constructor and, if it is,
-// whether its name follows the convention.
-func (c checker) checkConstructor(decl *ast.FuncDecl) bool {
+// kindOf returns the kind of decl and the type it belongs to: the receiver
+// of a method, the type a constructor builds, or "" for a function.
+func (c checker) kindOf(decl *ast.FuncDecl) (kind, string) {
+	exported := decl.Name.IsExported()
+	if decl.Recv != nil {
+		if exported {
+			return exportedMethod, c.receiverType(decl)
+		}
+
+		return unexportedMethod, c.receiverType(decl)
+	}
+
+	if typ := c.checkConstructor(decl); typ != "" {
+		return constructor, typ
+	}
+
+	if exported {
+		return exportedFunction, ""
+	}
+
+	return unexportedFunction, ""
+}
+
+// checkConstructor returns the type decl constructs, or "" when it is not a
+// constructor, and reports whether its name follows the convention.
+func (c checker) checkConstructor(decl *ast.FuncDecl) string {
 	name := decl.Name.Name
 	prefix, ok := constructorPrefix(name)
 	if !ok {
-		return false
+		return ""
 	}
 
 	typ := c.constructedType(decl)
 	if typ == "" {
-		return false
+		return ""
 	}
 
 	stutter := prefix + upperFirst(typ)
@@ -189,7 +214,7 @@ func (c checker) checkConstructor(decl *ast.FuncDecl) bool {
 				name, typ, prefix, suffix)
 		}
 
-		return true
+		return typ
 	}
 
 	if !strings.HasPrefix(name, stutter) {
@@ -197,7 +222,7 @@ func (c checker) checkConstructor(decl *ast.FuncDecl) bool {
 			name, typ, stutter, strings.TrimPrefix(name, prefix))
 	}
 
-	return true
+	return typ
 }
 
 // constructedType returns the name of the package type, or the type a
@@ -213,7 +238,22 @@ func (c checker) constructedType(decl *ast.FuncDecl) string {
 		return ""
 	}
 
-	typ := results.At(0).Type()
+	return c.localTypeName(results.At(0).Type())
+}
+
+// receiverType returns the name of the type of the receiver of decl.
+func (c checker) receiverType(decl *ast.FuncDecl) string {
+	fn, ok := c.pass.TypesInfo.Defs[decl.Name].(*types.Func)
+	if !ok || fn.Signature().Recv() == nil {
+		return ""
+	}
+
+	return c.localTypeName(fn.Signature().Recv().Type())
+}
+
+// localTypeName returns the name of typ, or of the type it points to, when
+// it is a named type of the package, or "" otherwise.
+func (c checker) localTypeName(typ types.Type) string {
 	if ptr, ok := typ.(*types.Pointer); ok {
 		typ = ptr.Elem()
 	}
@@ -228,8 +268,9 @@ func (c checker) constructedType(decl *ast.FuncDecl) string {
 
 func run(pass *analysis.Pass) (any, error) {
 	c := checker{
-		pass:    pass,
-		pkgName: strings.TrimSuffix(pass.Pkg.Name(), "_test"),
+		pass:     pass,
+		pkgName:  strings.TrimSuffix(pass.Pkg.Name(), "_test"),
+		entities: entities(pass),
 	}
 
 	for _, file := range pass.Files {
@@ -259,6 +300,33 @@ func constructorPrefix(name string) (string, bool) {
 	}
 
 	return "", false
+}
+
+// entities returns the names of the entities declared in the package's
+// files, test files excluded.
+func entities(pass *analysis.Pass) map[string]bool {
+	names := make(map[string]bool)
+
+	for _, file := range pass.Files {
+		if strings.HasSuffix(pass.Fset.Position(file.Pos()).Filename, "_test.go") {
+			continue
+		}
+
+		for _, decl := range file.Decls {
+			gen, ok := decl.(*ast.GenDecl)
+			if !ok || gen.Tok != token.TYPE {
+				continue
+			}
+
+			for _, spec := range gen.Specs {
+				if typeSpec, ok := spec.(*ast.TypeSpec); ok && isEntity(typeSpec) {
+					names[typeSpec.Name.Name] = true
+				}
+			}
+		}
+	}
+
+	return names
 }
 
 // isEntity reports whether spec is a struct with a field tagged with one of
