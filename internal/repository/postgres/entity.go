@@ -129,7 +129,7 @@ func newRecipeRow(rec recipe.Recipe, styleID sql.NullInt64) recipeRow {
 	}
 }
 
-func (r equipmentRow) profile(id int64, name string) equipment.Profile {
+func (r equipmentRow) toDomain(id int64, name string) equipment.Profile {
 	p := equipment.Profile{
 		ID:                id,
 		Name:              name,
@@ -148,7 +148,7 @@ func (r equipmentRow) profile(id int64, name string) equipment.Profile {
 	return p
 }
 
-func (r styleRow) style() style.Style {
+func (r styleRow) toDomain() style.Style {
 	if !r.Slug.Valid {
 		return style.Style{}
 	}
@@ -183,7 +183,7 @@ func (r styleRow) style() style.Style {
 	return s
 }
 
-func (r fermentableRow) fermentable() recipe.Fermentable {
+func (r fermentableRow) toDomain() recipe.Fermentable {
 	return recipe.Fermentable{
 		Slug:         r.Slug.String,
 		Name:         r.Name,
@@ -197,7 +197,7 @@ func (r fermentableRow) fermentable() recipe.Fermentable {
 	}
 }
 
-func (r hopRow) hop() recipe.Hop {
+func (r hopRow) toDomain() recipe.Hop {
 	return recipe.Hop{
 		Slug:       r.Slug.String,
 		Name:       r.Name,
@@ -212,7 +212,7 @@ func (r hopRow) hop() recipe.Hop {
 	}
 }
 
-func (r yeastRow) yeast() recipe.Yeast {
+func (r yeastRow) toDomain() recipe.Yeast {
 	y := recipe.Yeast{
 		Name:        r.Name,
 		Laboratory:  r.Laboratory,

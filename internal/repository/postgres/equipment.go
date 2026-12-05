@@ -59,7 +59,7 @@ func (r *EquipmentRepository) Get(ctx context.Context, id int64) (equipment.Prof
 		return equipment.Profile{}, fmt.Errorf("select equipment profile: %w", notFound(err))
 	}
 
-	return row.profile(row.ID, row.Name), nil
+	return row.toDomain(row.ID, row.Name), nil
 }
 
 // List returns every profile, ordered by ID.
@@ -71,7 +71,7 @@ func (r *EquipmentRepository) List(ctx context.Context) ([]equipment.Profile, er
 
 	profiles := make([]equipment.Profile, len(rows))
 	for i, row := range rows {
-		profiles[i] = row.profile(row.ID, row.Name)
+		profiles[i] = row.toDomain(row.ID, row.Name)
 	}
 
 	return profiles, nil

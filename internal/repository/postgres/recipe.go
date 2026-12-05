@@ -213,8 +213,8 @@ func (r *RecipeRepository) load(ctx context.Context, rows []recipeRow) ([]recipe
 		recipes[i] = recipe.Recipe{
 			ID:        row.ID,
 			Name:      row.Name,
-			Style:     row.style(),
-			Equipment: row.profile(row.ProfileID.Int64, row.ProfileName.String),
+			Style:     row.styleRow.toDomain(),
+			Equipment: row.equipmentRow.toDomain(row.ProfileID.Int64, row.ProfileName.String),
 			Notes:     row.Notes,
 		}
 		index[row.ID] = &recipes[i]
@@ -233,7 +233,7 @@ func (r *RecipeRepository) load(ctx context.Context, rows []recipeRow) ([]recipe
 
 	for _, f := range fermentables {
 		rec := index[f.RecipeID]
-		rec.Fermentables = append(rec.Fermentables, f.fermentable())
+		rec.Fermentables = append(rec.Fermentables, f.toDomain())
 	}
 
 	var hops []hopRow
@@ -248,7 +248,7 @@ func (r *RecipeRepository) load(ctx context.Context, rows []recipeRow) ([]recipe
 
 	for _, h := range hops {
 		rec := index[h.RecipeID]
-		rec.Hops = append(rec.Hops, h.hop())
+		rec.Hops = append(rec.Hops, h.toDomain())
 	}
 
 	var yeasts []yeastRow
@@ -260,7 +260,7 @@ func (r *RecipeRepository) load(ctx context.Context, rows []recipeRow) ([]recipe
 	}
 
 	for _, y := range yeasts {
-		index[y.RecipeID].Yeast = y.yeast()
+		index[y.RecipeID].Yeast = y.toDomain()
 	}
 
 	return recipes, nil
