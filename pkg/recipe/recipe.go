@@ -51,12 +51,15 @@ type Yeast struct {
 
 // Recipe is a beer recipe.
 type Recipe struct {
+	// ID identifies a stored recipe; zero means not stored yet.
+	ID   int64
 	Name string
 	// Style is the target style. The zero value means no style: every
 	// verdict of [Stats.Style] is [style.Unknown].
 	Style style.Style
 	// Equipment holds the batch values of the recipe. It is a copy, so
-	// changing it does not change the profile it came from.
+	// changing it does not change the profile it came from; its ID is that
+	// profile's, or zero.
 	Equipment    equipment.Profile
 	Fermentables []Fermentable
 	Hops         []Hop
@@ -232,8 +235,24 @@ func validateYeast(y Yeast, invalid reporter) {
 		invalid("yeast %s: attenuation range must be within [0, 1) with min ≤ max, got %v–%v", y.Name, a.Min, a.Max)
 	}
 
+	if y.Temperature.Min.InCelsius() > y.Temperature.Max.InCelsius() {
+		invalid("yeast %s: temperature range reversed, got %v–%v", y.Name, y.Temperature.Min, y.Temperature.Max)
+	}
+
 	if y.Quantity.Amount() < 0 {
 		invalid("yeast %s: quantity must not be negative, got %v", y.Name, y.Quantity)
+	}
+
+	switch y.Form {
+	case yeast.DryForm, yeast.LiquidForm:
+	default:
+		invalid("yeast %s: unknown form %q", y.Name, y.Form)
+	}
+
+	switch y.Flocculation {
+	case yeast.LowFlocculation, yeast.MediumFlocculation, yeast.HighFlocculation, yeast.VeryHighFlocculation:
+	default:
+		invalid("yeast %s: unknown flocculation %q", y.Name, y.Flocculation)
 	}
 }
 

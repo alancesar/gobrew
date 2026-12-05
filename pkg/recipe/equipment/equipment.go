@@ -16,6 +16,8 @@ var ErrInvalidProfile = errors.New("invalid equipment profile")
 
 // Profile is an equipment profile.
 type Profile struct {
+	// ID identifies a stored profile; zero means not stored yet.
+	ID   int64
 	Name string
 	// BatchSize is the volume in the fermenter.
 	BatchSize volume.Volume
