@@ -97,7 +97,9 @@ func TestHops_ExpectedBitterness_HallSampleBeer(t *testing.T) {
 // John Palmer, "How to Brew", section 5.5 "Hop Bittering Calculations": 3 US
 // gal boiled at 1.080 and topped up to 5 US gal, with 1.5 oz Perle at 6.4%
 // for 60 minutes and 1 oz Liberty at 4.6% for 15 minutes. Palmer rounds to
-// 25 + 6 = 31 IBU.
+// 25 + 6 = 31 IBU. Palmer's 1.080 is the gravity at the start of the boil and
+// his example ignores evaporation, so the test passes it as the end-of-boil
+// WortGravity unchanged.
 func TestHops_ExpectedBitterness_PalmerExample(t *testing.T) {
 	t.Parallel()
 

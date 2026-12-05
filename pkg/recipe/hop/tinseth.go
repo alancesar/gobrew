@@ -8,8 +8,11 @@ package hop
 //
 // The bigness factor uses the end-of-boil gravity and V_l is the final
 // volume (see [BitternessRequest.finalVolume]). The result is aligned with h,
-// 0 for non-boil additions. No pellet adjustment is applied: there is no published factor
-// from Tinseth for it.
+// 0 for non-boil additions. Tinseth's page asked for the average boil
+// gravity, but his own calculators used the post-boil gravity (Homebrew
+// Digest #2695, 1998); the end-of-boil gravity keeps the input shared with
+// the other methods (see TODO.md item 4). No pellet adjustment is applied:
+// there is no published factor from Tinseth for it.
 func (h Hops) expectedTinsethBitterness(r BitternessRequest) []float64 {
 	bignessFactor := calculateBignessFactor(r.WortGravity.InSG())
 	liters := r.finalVolume().InLiters()

@@ -47,13 +47,15 @@ C_gravity 1.15, not 1.083. These values are covered by
 
 The book has no Rager formula, so its "Book" column is empty. The library's
 Rager value (20.0) applies the book's boil gravity rule to Rager's gravity
-adjustment, by analogy with Daniels. That is an extrapolation, not a
-citation: whether Rager's original article (Zymurgy, special issue 1990)
-dilutes the gravity by a pre-boil volume, as the notes do, was not checked.
-Hall's survey (item 9) quotes Rager's correction with `SG_boil`, "the specific
-gravity of the boil (which may differ from the original specific gravity of
-the wort)", the same form Daniels uses; it does not mention a pre-boil volume.
-That supports the extrapolation but is still not the original article.
+adjustment, by analogy with Daniels. **Confirmed by Rager's own article**
+(Jackie Rager, "Calculating Hop Bitterness in Beer", *Zymurgy* Special 1990,
+pp. 53–54, read in a reproduction, see item 13): "if my brew kettle will only
+boil 2.5 gallons (half the batch) then my gravity of boil (GB) would be 1.096,
+twice the 1.048 OG". GB is the OG scaled by the boiled volume, as in the
+book; there is no pre-boil volume. The IBU formula uses the batch volume
+(5 gal) with the constant 7462. Rager's original utilization is a table
+(e.g. 30.0% at 51–60 min, 5.0% below 5 min); the library keeps the tanh fit
+(item 9). Hall's survey (item 9) quotes the same correction with `SG_boil`.
 
 What already matched and was confirmed by the book: Daniels' constant 7489,
 the whole-hop table (`[min, max)` ranges), the gravity adjustment
@@ -115,16 +117,47 @@ The notes' table is identical to the book's table 9.3.
       not describe *sg* as the OG of the final batch with a pre-boil *V_f*; it
       follows the book: *sg* is the gravity in the kettle at the end of the
       boil, equal to the OG for a full boil, with the book's worked example.
-- [ ] **Tinseth with the average boil gravity — not covered by the book.**
-      Kept the end-of-boil gravity, consistent with the other methods.
+- [x] **Tinseth with the average boil gravity — not covered by the book.
+      Decided: keep the end-of-boil gravity**, consistent with the other
+      methods and with Tinseth's own calculators (below). The README's
+      formula reference explains the three conventions, the numbers, and
+      how to pass the start or average boil gravity instead.
       Palmer (item 10) uses the gravity of the boil, not the OG, and takes
       the **initial** boil gravity; he notes that "others have suggested
       that the average boil gravity should be used" and puts the difference
       at 1–3 IBU. The end-of-boil gravity is higher than both, so the
       library's Tinseth sits slightly below Palmer's. Decide whether to keep
       it (consistent with Rager and Daniels) or say so in the README.
+      **Online sources (item 13) favour the average boil gravity:** Tinseth
+      himself, second hand (a 1995 Valhalla Brewing newsletter reporting his
+      reply, and Alchemy Overlord's "Specific Gravity and IBUs", which says
+      Tinseth "uses the term 'average gravity' to denote the average specific
+      gravity of the wort during the boil"), the Foambyte IBU calculator
+      ("Average gravity of the wort during the boil") and others. Palmer
+      alone uses the initial gravity; no source uses the end-of-boil gravity.
+      For the reference example the three give 18.6 / 17.9 / 17.3 IBU at
+      OG 1.050 and 14.9 / 14.0 / 13.2 at OG 1.080 (initial / average / end,
+      pre-boil 6 gal). Tinseth's own page (realbeer.com/hops) is offline and
+      the archived copy could not be fetched. **But Tinseth's own tools
+      disagree with his text** (Homebrew Digest #2695, 23 April 1998,
+      "Tinseth's IBU calculation" and "Tinseth 'Boil Gravity'"): Fred Johnson
+      writes that "on his web page he refers to using the AVERAGE gravity",
+      yet Tinseth's BrewCalc 1.1 spreadsheet "uses the POST-BOIL gravity" and
+      the formula "appears to be derived from post-boil gravity data"; Troy
+      Hager finds that "the calculators on Tinseth's website agree with the
+      program's results _if_ the gravity you use is the original gravity,
+      i.e. post-boil gravity". So the text says average, the tools and
+      possibly the fit say post-boil, which is what the library uses. An
+      optional pre-boil gravity for Tinseth alone was considered and not
+      added. The reference notes said "ideally the average boil gravity"
+      but their code passed the fermenter OG, which for a concentrated boil
+      topped up (3 → 5 gal, OG 1.050) gives 17.3 IBU against the library's
+      12.8; the notes were corrected to the kettle gravity.
 - [x] Daniels: pellet column in the utilization table, citing table 9.3.
-- [ ] **Tinseth +10% for pellets — rejected.** The book has no Tinseth
+- [x] **Tinseth +10% for pellets — rejected.** Online (item 13) the 10%
+      traces back to a ProMash default, applied by Brewer's Friend; a forum
+      report (second hand) says Tinseth "never once tested a pellet hop".
+      The book has no Tinseth
       formula and only says the whole/pellet difference "may range from
       25 percent to undetectable"; no source by Tinseth was found. The README
       says Tinseth ignores the hop form. Hall (item 9) confirms it: "The
@@ -143,7 +176,12 @@ The notes' table is identical to the book's table 9.3.
       the hard-coded 2500 ft. The book only says altitude matters above about
       3,000 ft; the temperature factor comes from Garetz's own book, which was
       not checked. Hall (item 9) quotes it as `1 / (1 + E_ft / 27500)`, the
-      same factor.
+      same factor. Also confirmed by Brew Your Own, "High Elevation Brewing"
+      (`TF = ((elevation in feet / 550) × 0.02) + 1`, a multiplier on the
+      bittering hops, i.e. dividing utilization; Denver 5,280 ft → 1.19), by
+      Norm Pyle's Hops FAQ (TF in the combined adjustment `GF × HF × TF`) and
+      by Asian Beer Network, which cites *Using Hops* p. 137. Several
+      secondary sources agree; the book itself is still unchecked.
 - [x] **Rejected:** computing the boil gravity from a pre-boil volume and the
       final OG (same reason as item 1). The boil gravity is the end-of-boil
       gravity.
@@ -240,8 +278,13 @@ the low range, where neither line applies, and it falls inside table 7.10 up
 to about MCU 25 (MCU 30 gives 15.4 SRM, just above the 11–15 row). Above
 that it runs slightly darker than the table.
 
-- [ ] Optional: document in the README that the MCU → SRM estimate is
+- [x] Documented in the README that the MCU → SRM estimate is
       approximate and cite table 7.10 as the book's guidance.
+
+Morey is also the de facto standard (item 13): BeerSmith ("an excellent
+estimate of beer color throughout the range from 1-50 SRM"), Brewfather and
+Grainfather (both `1.49 × MCU^0.69`) and *Craft Beer & Brewing* use it. That
+shows it is common, not that it is accurate.
 
 ## 9. Hall's survey (Zymurgy 1997) — **secondary source**
 
@@ -284,6 +327,11 @@ What it adds (not applied):
 - [ ] Garetz's other factors, not applied by `GaretzMethod` (item 5): hop form
       1.1 for pellets boiled 10–30 min; storage `e^(−k M_t M_st t)`; hop bag
       0.9 / 0.8; yeast flocculation 0.95 / 1.0 / 1.05; filtration 1.0–0.975.
+      Few tools apply them (item 13): Alchemy Overlord's Garetz calculator
+      applies hop form, yeast, filtration and freshness, and dropped the bag
+      factor because "previous experiments have shown this has no effect";
+      BeerSmith applies none. If any is added, hop form is the candidate;
+      the bag factor can be rejected.
 - [x] Hall says Daniels' 1996 edition gives no pellet factor, only "between
       1 and 1.25". The edition used here is
       "© 1996, 2000", ISBN 978-0-937381-50-2: the 2000 revision, which has the
@@ -317,7 +365,9 @@ What it confirms:
   for grams and liters with % alpha acids: the same constant as Daniels.
 - Gb is the gravity **of the boil**, not the OG: for a concentrated boil it
   is the kettle gravity, and V is the recipe (final) volume, as in items 1
-  and 6.
+  and 6. Palmer takes the gravity at the **start** of the boil and his
+  example ignores evaporation, so its 1.080 is passed to the library as the
+  end-of-boil gravity unchanged (item 4).
 - Worked example: 6 lb DME boiled in 3 gal, topped up to 5 gal (boil
   gravity 1.080); 1.5 oz Perle 6.4% at 60 min and 1 oz Liberty 4.6% at
   15 min give 25 + 6 = **31 IBU**. The library gives 31.35 (whole hops,
@@ -357,12 +407,20 @@ instead of the book.
 - **Residual CO₂:** `3.0378 − 0.050062·T + 0.00026555·T²` volumes, with T in
   °F, the highest temperature the beer reached after fermentation started.
   This is the quadratic fit widely published in homebrew priming calculators.
-  Its original author is not known, so no citation is given.
+  At least three of them (Captain Brew, Homebrew Academy, Niche Calculators)
+  attribute it to Michael L. Hall, "Brew by the Numbers — Add Up What's in
+  Your Beer", *Zymurgy* vol. 18 no. 2, Summer 1995 (the same author as
+  item 9), with the priming formula
+  `PS (g) = 15.195 × V_gal × (CD − 3.0378 + 0.050062 T − 0.00026555 T²)`.
+  The article itself was not read, so the citation is secondary.
 - **Sugar factors:** derived from fermentation stoichiometry with standard
   atomic weights, not taken from published tables. Sucrose
   (C12H22O11 + H2O → 4 C2H5OH + 4 CO2, 342.297 g/mol) gives 3.844 g/L per
   volume of CO₂; dextrose monohydrate (C6H12O6·H2O, 198.17 g/mol, 2 CO2)
   gives 4.451 g/L per volume. Both assume complete fermentation of the sugar.
+  Brew Your Own, "Dose Carbing", gives the same yields (198 g of glucose
+  monohydrate → 88 g of CO₂, 0.444; sucrose 4 CO₂, 0.514) with 1 volume =
+  1.97 g/L.
 - **1 volume of CO₂ = 1.977 g/L:** the density of CO₂ at 0 °C and 1 atm
   (about 1.9768 g/L), the usual brewing definition of a volume of CO₂.
 - **Sanity check:** 5 US gal at 2.4 volumes and 68 °F needs about 130 g
@@ -371,4 +429,38 @@ instead of the book.
 - **Clamp:** when the residual CO₂ meets or exceeds the target the result is
   zero rather than negative.
 - **Not modelled:** sugar in other forms (honey, DME, dextrose anhydrous),
-  and the volume added by the priming solution.
+  and the volume added by the priming solution. Calculators disagree on DME
+  (Omni 0.68 relative to sucrose; Brewer's Friend 68% attenuation; Brew Your
+  Own 75% fermentable × 0.51) and on honey (Omni 0.78; Homebrew Academy
+  38 PPG × 95%). If DME is added, take its fermentability as an input rather
+  than a fixed constant; honey has no consensus. Palmer (*How to Brew*,
+  chapter 11, table 13, "Priming Sugars for 5 US Gallons") gives corn sugar
+  114 g, cane sugar 104 g, honey 133 g and DME 152 g for the same level
+  (about 2.5 volumes with 4 oz of corn sugar), i.e. relative to corn sugar:
+  cane 0.91, honey 1.17, DME 1.33. Palmer's cane/corn ratio (0.91) is
+  higher than the library's stoichiometric one (3.844 / 4.451 = 0.86). He
+  uses a nomograph for temperature and cites no formula.
+
+## 13. Online sources (December 2026) — **secondary, by count of agreement**
+
+Searched to settle the open items. Confidence means "more independent sources
+say A than B", not that A is proven. The book still wins where it applies.
+
+| Question | Majority | Minority | Confidence |
+|----------|----------|----------|------------|
+| Rager's boil gravity (top of file) | OG × batch / boiled volume, no pre-boil volume (Rager's article, Hall) | — | High (primary) |
+| Tinseth's gravity (item 4) | Average boil gravity (Tinseth's text, second hand; Alchemy Overlord, Foambyte, 4calculators, HomebrewTalk) | Post-boil (Tinseth's own BrewCalc and web calculators, per Homebrew Digest #2695); initial (Palmer) | Medium: text and tools disagree |
+| Tinseth +10% for pellets (item 4) | Not from Tinseth (ProMash default) | — | Medium-high |
+| Garetz TF (item 5) | `1 + E_ft / 550 × 0.02`, dividing utilization (Brew Your Own, Hall, Norm Pyle, Asian Beer Network) | — | High |
+| Garetz extra factors (item 9) | Rarely applied (BeerSmith none) | Alchemy Overlord applies four, drops the bag | Medium |
+| MCU → SRM (item 8) | Morey (BeerSmith, Brewfather, Grainfather, *Craft Beer & Brewing*) | — | High (as a convention) |
+| Residual CO₂ (item 12) | Hall, "Brew by the Numbers", *Zymurgy* 1995 | One site gives another formula for Hall | Medium-high |
+| Sugar CO₂ yields (item 12) | Stoichiometry (Brew Your Own) | — | High |
+
+Not reached (tried twice): Tinseth's own page and Norm Pyle's Hops FAQ
+(realbeer.com retired; Wayback Machine snapshots of 23 Dec 2005 and 3 Jan
+2006 exist but every download timed out), the Valhalla Brewing newsletter
+(domain gone, no Wayback snapshot), Garetz's *Using Hops* and Hall's "Brew by
+the Numbers" (not online), Grainfather's IBU help page (removed), and the
+Brewer's Friend and HomebrewTalk threads (403). Palmer's priming chapter was
+reached on the second try (`howtobrew.com/section-1/chapter-11`).

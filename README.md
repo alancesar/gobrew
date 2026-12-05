@@ -76,13 +76,13 @@ share of the grist by weight and by points, and its GU for a volume
 
 Zero volumes are not checked and give ±Inf or NaN.
 
-## IBU formulas
+## Bitterness (IBU)
 
-The formulas give an unrounded value; round it when presenting it. The formulas
-follow Ray Daniels, *Designing Great Beers* (chapter 9), wherever the book
-covers them.
-
-### Usage
+`hop.Hops.ExpectedBitterness` estimates the bitterness of each hop addition
+with one of four methods: Rager, Daniels, Garetz or Tinseth. The values are
+unrounded; round them when presenting them. The formulas follow Ray Daniels,
+*Designing Great Beers* (chapter 9), wherever the book covers them; they are
+listed under [Formula reference](#formula-reference).
 
 ```go
 method, err := hop.ParseMethod("tinseth") // errors.Is(err, hop.ErrUnknownMethod)
@@ -112,24 +112,87 @@ for i, value := range ibu.Additions { // aligned with hops, 0 for dry hops
 their sum. An unknown method returns an error wrapping `hop.ErrUnknownMethod`.
 A zero volume gives ±Inf or NaN: the formulas divide by it.
 
-### Gravity boiling
+## Formula reference
 
-$$GB = sg$$
+Every bitterness formula used by the library, plus the related ones a brewer
+needs by hand (unit conversions, BU:GU, hop weight for a target). Gravity and
+volume rules follow Daniels, *Designing Great Beers*, chapter 9. Formulas not
+implemented by the library are marked as such.
 
-- *sg* = specific gravity at the end of the boil, before any water is added
+### Units and constants
 
-Daniels defines the boil gravity as the gravity of the wort in the kettle. For
-a full boil it equals the original gravity; for a concentrated boil topped up
-in the fermenter it is higher (the book's example: OG 1.040 boiled as 3 gal and
-diluted to 5 gal gives 1.066 in the kettle). The end-of-boil gravity already is
-that kettle gravity, so it is used as is and must not be scaled by a volume
-ratio. The pre-boil volume plays no part.
+The formulas below use the units of the book:
+
+- **Weight:** US avoirdupois ounces (1 oz = 28.35 g)
+- **Volume:** US liquid gallons (1 gal = 3.785 L), not imperial gallons
+- **Alpha acids:** decimal fraction (5% → 0.05), unless written *α%*
+- **Specific gravity:** decimal ratio (1.050), not °Plato or gravity points
+- **Time:** minutes
+- **Utilization:** decimal fraction (24% → 0.24)
+- **Result:** IBU ≈ mg/L of iso-alpha acids
+
+The constant 7489 converts ounces per gallon to mg/L. With grams and liters
+use 1000 instead (the library computes internally in metric). Rager's fit
+comes with its own constant, 7462.
+
+Every method has the same shape:
+
+$$IBU = \frac{\text{utilization} \times \text{weight} \times α \times \text{unit constant}}{\text{volume} \times \text{gravity correction}}$$
+
+### Unit conversions
+
+| From             | To                       | Formula                                   |
+|------------------|--------------------------|-------------------------------------------|
+| grams            | US ounces                | g ÷ 28.35                                 |
+| liters           | US gallons               | L ÷ 3.785                                 |
+| percent          | decimal fraction         | % ÷ 100                                   |
+| specific gravity | gravity points           | (sg − 1) × 1000, so 1.050 = 50 points     |
+| specific gravity | °Plato (approx.)         | 259 − 259 ÷ sg, so 1.050 ≈ 12.3 °P        |
+| °Plato           | specific gravity (approx.) | 259 ÷ (259 − °P)                        |
+
+The library converts with `pkg/measure` (mass, volume, density in SG and
+Brix); the °Plato approximation is not implemented.
+
+### Final volume
+
+$$V_b = \max(V_{kettle}, V_{fermenter})$$
+
+- *V<sub>kettle</sub>* = volume in the kettle at the end of the boil
+  (`WortVolume`)
+- *V<sub>fermenter</sub>* = volume in the fermenter, after any water is added
+  (`BatchSize`)
+
+Daniels defines it as "the larger of the final volume of the boil kettle or
+the total volume of wort in the fermenter". Water added after the boil dilutes
+the bitterness; wort lost after the boil does not concentrate it. The pre-boil
+volume plays no part. All four methods use it.
+
+### Boil gravity
+
+*GB* is the specific gravity of the wort **in the kettle at the end of the
+boil**, before any water is added: the library's `WortGravity`, used as is.
+When only the OG in the fermenter is known:
+
+$$GB = \frac{(OG - 1) \times V_{fermenter}}{V_{kettle}} + 1$$
+
+- **Full boil:** the volumes are equal, so *GB* = OG.
+- **Concentrated boil topped up:** *GB* is higher than the OG. The book's
+  example: OG 1.040 boiled as 3 gal and diluted to 5 gal gives 1.0667.
+- A gravity measured in the kettle at the end of the boil already is *GB*: do
+  not scale it again. Do not use the pre-boil volume: it would put *GB* below
+  the OG for a full boil, which the book does not do.
+
+Rager's own article uses the same rule: a 1.048 OG boiled as half the batch
+gives a boil gravity of 1.096.
 
 ### Gravity adjustment
 
 $$GA = \max\left(0, \frac{GB - 1.050}{0.2}\right)$$
 
-Worts at or below 1.050 need no adjustment.
+Worts at or below 1.050 need no adjustment; each 0.010 above it adds 0.05,
+about 5% less IBU. Daniels writes the correction as
+*C<sub>gravity</sub>* = 1 + *GA*, which "can never be less than 1.0"
+(OG 1.090 → 1.2). Rager, Daniels and Garetz use it; Tinseth does not.
 
 ### Rager
 
@@ -140,11 +203,9 @@ $$IBU = \frac{uf \times w \times α \times 7462}{V_b \times (1 + GA)}$$
 - *t* = boil time, in minutes
 - *w* = hop weight, in ounces
 - *α* = hop alpha acids, as a decimal fraction
-- *V<sub>b</sub>* = final volume, in US gallons: the larger of the end-of-boil
-  volume and the volume in the fermenter (Daniels). Water added after the boil
-  dilutes the bitterness; wort lost after the boil does not concentrate it.
 
-The tanh curve is a later fit to the stair-step utilization table Rager
+The curve is S-shaped, fastest around 31 minutes, and gives about 5% even at
+0 minutes. It is a later fit to the stair-step utilization table Rager
 published (*Zymurgy*, special issue 1990), not the table itself: at 60 minutes
 the fit gives 30.8% where the table gives 30.0%. The constant 7462 comes with
 that fit; Hall (*What's Your IBU*, *Zymurgy*, special issue 1997) uses the
@@ -153,8 +214,11 @@ minute and the next.
 
 ### Daniels
 
-Ray Daniels, *Designing Great Beers*, table 9.3, gives a utilization factor for
-each hop form:
+Equation IBU #1 of *Designing Great Beers*:
+
+$$IBU = \frac{uf \times w \times α \times 7489}{V_b \times (1 + GA)}$$
+
+The utilization factor comes from table 9.3, by hop form (`Hop.Form`):
 
 | Boil time (min) | Whole hops | Pellets |
 |-----------------|------------|---------|
@@ -166,19 +230,21 @@ each hop form:
 | 60 – 74         | 0.24       | 0.30    |
 | 75 or more      | 0.27       | 0.34    |
 
-$$IBU = \frac{uf \times w \times α \times 7489}{V_b \times (1 + GA)}$$
+Same variables as Rager. Because the table works in steps, a boil time near a
+boundary (59 → 60 min) changes the result abruptly.
 
-Same variables as Rager.
+#### Hop concentration factor (optional)
 
 With `HopConcentration: true` the denominator is also multiplied by the book's
-hop concentration factor (table 9.5), which the book recommends when part of
-the wort is boiled or the target is above 50 IBU:
+hop concentration factor (table 9.5, from Mark Garetz), which the book
+recommends when part of the wort is boiled or the target is above 50 IBU:
 
 $$HCF = \frac{V_b}{V_{boil}} \times \frac{IBU}{260} + 1$$
 
 - *V<sub>boil</sub>* = volume at the end of the boil
 - *IBU* = the "desired IBU": the total of every boil addition, solved by
   iteration because it depends on HCF. The same factor divides every addition.
+- Example: full boil at 40 IBU → 1.15; at 20 IBU → 1.08.
 
 It is off by default.
 
@@ -197,7 +263,8 @@ $$IBU = \frac{U \times α\% \times w \times 0.749}{V_b \times GF \times HF \time
 
 Like Rager's, the tanh curve is a later fit to Garetz's stair-step table: it
 gives 21.1% at 60 minutes where the table gives 20%. It was kept for the same
-reason.
+reason. Garetz's other factors (hop form, storage, hop bag, yeast, filtration)
+are not applied.
 
 ### Tinseth
 
@@ -205,16 +272,110 @@ $$BF = 1.65 \times 0.000125^{(sg - 1)}$$
 
 $$BTF = 1 - e^{-0.04 \times t}$$
 
-$$IBU = \frac{α \times w \times 1000}{V_b} \times \frac{BF \times BTF}{4.15}$$
+$$IBU = \frac{α \times w \times 7489}{V_b} \times \frac{BF \times BTF}{4.15}$$
 
-- *sg* = specific gravity at the end of the boil
-- *t* = boil time, in minutes
-- *α* = hop alpha acids, as a decimal fraction
-- *w* = hop weight, in grams
-- *V<sub>b</sub>* = final volume, in liters (same rule as Rager)
+- *BF* = bigness factor: smaller as gravity rises (1.050 → 1.0528)
+- *BTF* = boil time factor: 0 at 0 minutes, close to 1 for long boils
+  (60 min → 0.9093); ÷ 4.15 scales it to the maximum utilization Tinseth
+  observed
+- *sg* = specific gravity at the end of the boil (see below)
+- *V<sub>b</sub>* = final volume (see above); other variables as Rager
 
-Tinseth fitted the formula on whole hops and published no pellet factor, so
-the hop form is ignored.
+**Which gravity.** Tinseth's page asked for the *average* gravity of the boil,
+and Palmer (*How to Brew*, section 5.5) uses the gravity at the start of the
+boil. Tinseth's own tools, though, used the post-boil gravity: his BrewCalc
+spreadsheet and web calculators agree with the formula only when given the
+original gravity (*Homebrew Digest* #2695, 1998). The library uses the
+end-of-boil gravity, the same input as the other methods; it gives the
+highest gravity of the three, so its Tinseth is the lowest: for 1 oz at 5%,
+60 minutes, 6 → 5 gal, 18.6 / 17.9 / 17.3 IBU at OG 1.050 (start / average /
+end) and 14.9 / 14.0 / 13.2 at OG 1.080. To match the other conventions, pass
+the start or average boil gravity as `WortGravity` with the Tinseth method.
+
+**Hop form.** Tinseth fitted the formula on whole hops and published no pellet
+factor, so the hop form is ignored. The "+10% for pellets" found in brewing
+software is a software default, not Tinseth's. At 0 minutes the formula gives
+0 IBU, which underestimates whirlpool and hop stand additions.
+
+### Utilization compared
+
+Decimal utilization at a boil gravity of 1.050 (no gravity adjustment).
+
+| Boil time (min) | Tinseth | Rager | Garetz | Daniels (whole) |
+|-----------------|---------|-------|--------|-----------------|
+| 0               | 0.000   | 0.051 | 0.000  | 0.05            |
+| 5               | 0.046   | 0.057 | 0.000  | 0.05            |
+| 10              | 0.084   | 0.067 | 0.006  | 0.12            |
+| 15              | 0.114   | 0.082 | 0.032  | 0.12            |
+| 20              | 0.140   | 0.105 | 0.062  | 0.15            |
+| 30              | 0.177   | 0.171 | 0.121  | 0.19            |
+| 45              | 0.212   | 0.269 | 0.184  | 0.22            |
+| 60              | 0.231   | 0.308 | 0.211  | 0.24            |
+| 90              | 0.247   | 0.319 | 0.223  | 0.27            |
+
+### Reference example
+
+1 oz of hops, 5% alpha acids, 60 minutes, full boil ending at 5 gal.
+
+| OG    | Tinseth | Rager | Daniels (whole) | Daniels (pellets) |
+|-------|---------|-------|-----------------|-------------------|
+| 1.050 | 17.3    | 23.0  | 18.0            | 22.5              |
+| 1.080 | 13.2    | 20.0  | 15.6            | —                 |
+
+Tinseth penalizes high gravity the most.
+
+### Multiple additions
+
+$$IBU_{total} = \sum_i IBU_i$$
+
+Each addition is computed with its own weight, alpha acids and boil time
+(`Bitterness.Total`). Dry hops contribute no iso-alpha acids and give 0.
+
+### Hop weight for a target IBU
+
+Equation IBU #3 of the book, isolating *w* (not implemented by the library):
+
+$$w = \frac{IBU_{target} \times V_b \times (1 + GA)}{uf \times α \times 7489}$$
+
+Use 7462 for Rager. For Tinseth:
+$w = IBU \times V_b \div \left(α \times 7489 \times \frac{BF \times BTF}{4.15}\right)$;
+30 IBU at 5 gal, 5%, 60 min → 1.74 oz.
+
+### BU:GU
+
+$$BU{:}GU = \frac{IBU}{(OG - 1) \times 1000}$$
+
+`hop.BUGU(ibu, og)`. 40 IBU in a 1.050 beer → 0.8. Roughly: below 0.5 tends to
+taste malty, about 0.5 balanced, above 0.8 clearly bitter. An OG of 1.000
+gives ±Inf.
+
+### Limitations
+
+None of the formulas accounts for wort pH, kettle geometry, boil vigor, hop
+age (except Garetz's storage factor, not applied) or whirlpool time. Lab
+measurements of the same beer can differ noticeably; use one formula
+consistently so recipes stay comparable. Iso-alpha acids have a practical
+solubility limit, often cited around 100 IBU; the hop concentration factor
+accounts for part of it.
+
+## Color
+
+`fermentable.List.ExpectedColor(batchSize)` computes the malt color units of
+the grist (Daniels, chapter 7) and converts them to SRM with Morey's equation:
+
+$$MCU = \frac{\sum \text{malt color} \times lb}{V_{gal}}$$
+
+$$SRM = 1.4922 \times MCU^{0.6859}$$
+
+- *malt color* in °L or SRM (the same scale for malts, per the book; EBC ÷
+  1.97)
+- *V<sub>gal</sub>* = batch size, in US gallons
+- SRM × 1.97 = EBC, both ways
+
+Morey's equation is not from the book: it is the one used by most brewing
+software. The book's own guidance is table 7.10, an approximate correlation;
+Morey falls inside it up to about MCU 25 and runs slightly darker above.
+Treat the result as an estimate: the process drives much of the color.
 
 ## Refractometer, BU:GU and priming
 
@@ -222,13 +383,14 @@ the hop form is ignored.
   divides the Brix reading by the wort correction factor (typically 1.04) and
   returns a `Density` in Brix. Use `density.RefractometerCorrection` for
   readings of fermenting or finished beer.
-- **BU:GU:** `hop.BUGU(ibu, og)` is `IBU ÷ ((OG − 1) × 1000)`; about 0.5 is
-  balanced, higher is hoppier. An OG of 1.000 gives ±Inf.
+- **BU:GU:** `hop.BUGU(ibu, og)`, see [BU:GU](#bugu).
 - **Bottle priming:** `carbonation.PrimingSugar(target, highestTemp, beer,
   sugar)` returns the mass of `carbonation.Sucrose` or `carbonation.Dextrose`
   for a target volumes of CO₂, discounting the residual CO₂ left by
-  fermentation (`carbonation.ResidualCO2`). This is not from Daniels; see
-  TODO.md section 12.
+  fermentation (`carbonation.ResidualCO2`,
+  `3.0378 − 0.050062·T + 0.00026555·T²` volumes with T in °F, the fit
+  attributed to Michael L. Hall, *Brew by the Numbers*, *Zymurgy*, Summer
+  1995). This is not from Daniels; see TODO.md section 12.
 
 ## Style check
 
@@ -257,6 +419,16 @@ temperature.
   Beer Styles*. Boulder: Brewers Publications, 1996, 2000.
   ISBN 978-0-937381-50-2. Source of the gravity, color (MCU, chapter 7) and
   bitterness (chapter 9) formulas in `pkg/recipe`.
+- Jackie Rager, *Calculating Hop Bitterness in Beer*. *Zymurgy*, special
+  issue 1990, pp. 53–54. Rager method and its boil gravity rule.
+- Glenn Tinseth, *The Hop Page* (1995). Tinseth method.
+- Michael L. Hall, *What's Your IBU*. *Zymurgy*, special issue 1997,
+  pp. 54–67. Survey of the IBU methods, including Garetz's factors.
+- Michael L. Hall, *Brew by the Numbers: Add Up What's in Your Beer*.
+  *Zymurgy* vol. 18 no. 2, Summer 1995. Residual CO₂ fit (as attributed by
+  priming calculators; not read).
+- John Palmer, *How to Brew*, section 5.5 "Hop Bittering Calculations".
+  Tinseth worked example.
 - Beer Judge Certification Program, *2015 Style Guidelines: Beer Style
   Guidelines*, edited by Gordon Strong and Kristen England. BJCP, Inc., 2015.
   Available at [bjcp.org](https://www.bjcp.org/). Source of the style

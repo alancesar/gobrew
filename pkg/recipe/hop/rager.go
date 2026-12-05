@@ -12,7 +12,9 @@ import (
 //
 // GA is the gravity adjustment of the end-of-boil gravity and V_gal the final
 // volume (see [BitternessRequest.finalVolume]). The result is aligned with h,
-// 0 for non-boil additions.
+// 0 for non-boil additions. Rager's article uses the same boil gravity rule
+// as Daniels: a 1.048 OG boiled as half the batch gives a boil gravity of
+// 1.096, with the batch volume in the denominator.
 //
 // The tanh curve is a later fit to the stair-step utilization table Rager
 // published (Zymurgy, special issue 1990), not the table itself. The two
