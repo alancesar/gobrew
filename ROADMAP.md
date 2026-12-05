@@ -55,7 +55,7 @@ screen.
   are seeded in SQL, with no Go access. There is no yeast catalog and no
   search (01 "Buscar receita, estilo ou ingrediente").
 - **Glassware per style** (09): `style.glassware_id` is seeded. The default
-  glass for the 59 styles without one is not modeled.
+  glass for the 66 styles without one is not modeled.
 
 ## 3. Batch logbook (all ❌ unless noted)
 

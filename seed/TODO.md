@@ -1,7 +1,9 @@
 # TODO
 
-Open data-quality issues in the `../data/homebrew/*.json` sources, found while
-generating the `*_schema.sql` and `*_insert.sql` files in this directory.
+Open data-quality issues in the catalog sources, found while generating the
+`*_schema.sql` and `*_insert.sql` files in this directory: the
+`../data/homebrew/*.json` files for fermentables and hops, the *BJCP 2021
+Style Guidelines* for styles.
 
 Each item says what was done in the generated SQL (**applied**) and what is
 still **open**.
@@ -145,76 +147,110 @@ whose `substitutes` field is free text ("Challenger, Northdown").
 
 ## Styles
 
-Found in `../data/homebrew/homebrew_styles.json` (BJCP 2015, 118 records) while
-generating `style_schema.sql` and `style_insert.sql`.
+Found in the *BJCP 2021 Style Guidelines* while generating `style_insert.sql`
+with `cmd/stylegen`. The generator reads the text of the guidelines (see its
+doc comment) and `style_overrides.csv`, which holds what the guidelines do not
+give: the slug, the country and the glass of each style. It fails when a style
+has no override or an override matches no style.
+
+### Changes from the 2015 catalog
+
+The previous seed came from `../data/homebrew/homebrew_styles.json`
+(BJCP 2015, 118 records). The 2021 catalog has 127 styles: 122 in
+categories 1 to 34 and 5 local styles.
+
+- **Applied:**
+  - 07C Pale Kellerbier and Amber Kellerbier became a single 27A Kellerbier
+    (slug `kellerbier`); its statistics are "Same as base style", so its
+    ranges are `NULL`.
+  - 27A Gose moved to 23G (slug unchanged). 26A Trappist Single is Belgian
+    Single (`belgian-single`), 34A Clone Beer is Commercial Specialty Beer
+    (`commercial-specialty-beer`), 17D is spelled English Barley Wine (slug
+    `english-barleywine` unchanged), and category 26 is Monastic Ale.
+  - New styles: 21B Brut IPA, 21C Hazy IPA, 28D Straight Sour Beer,
+    29D Grape Ale, 30D Specialty Spice Beer and the local styles of
+    Appendix B, X1 to X5.
+  - Ranges changed in about 45 styles, mostly color. The guidelines' errata
+    are included (15B Irish Stout ABV 3.8-5.0%, X2 IPA Argenta ABV
+    5.0-6.5%, X3 Italian Grape Ale OG 1.045 and FG 1.005).
+  - Every text field, commercial example and tag was replaced by its 2021
+    version.
+  - 27A Sahti gets `FIN` as its country: the guidelines call it a style from
+    Finland (the 2015 source said "Scandinavia", imported as `NULL`).
 
 ### `bjcp_id` is not unique
 
-07C (Pale and Amber Kellerbier), 21B (six Specialty IPAs) and 27A (nine
-Historical Beers) group several sub-styles under one code.
+21B (seven Specialty IPAs) and 27A (nine Historical Beers) group several
+sub-styles under one code.
 
 - **Applied:** `style.bjcp_id` is indexed but not unique; identity is the
-  `slug`, built from the style name (`specialty-ipa-black-ipa`, `gose`).
+  `slug`. Specialty IPAs are named "Specialty IPA - Black IPA", as in the
+  2015 seed; historical beers keep their bare names ("Sahti").
 - **Open:** none, unless a sub-style suffix (e.g. `21B-black`) is wanted.
+
+### Local styles (Appendix B)
+
+X1 Dorada Pampeana, X2 IPA Argenta, X3 Italian Grape Ale, X4 Catharina Sour
+and X5 New Zealand Pilsner belong to no category. X1, X2 and X4 give their
+text in Spanish or Portuguese before the English one.
+
+- **Applied:** `bjcp_id` accepts `X1`-`X9`, `category_id` is `NULL` exactly
+  for them, and `suggested_category_id` holds the "Suggested style placement"
+  (18, 21, 29 and 12; X3 gives none). Only the English text is kept, and the
+  English alternative names that precede it ("Pampas Golden Ale",
+  "Argentine IPA") are dropped. X2 and X3 have no Comments, so
+  `style.comments` is nullable.
+- **Open:** X1 has no commercial examples. Decide whether the alternative
+  names are worth a column.
 
 ### Styles without vital statistics
 
-The 18 styles of categories 28 to 34 have no ranges: every statistic is a
-text such as "Varies with base style", and `ebc` is empty.
+The 19 styles of categories 28 to 34 other than 28D and 29D, and 27A
+Kellerbier, give the statistics as text ("Variable by base style").
 
 - **Applied:** ranges are `NULL` and the text goes to
-  `vital_statistics_notes` (one sentence when all statistics share it,
-  otherwise prefixed with `ABV:`, `OG:`, ...).
+  `vital_statistics_notes`; when the text names each statistic (33A, 33B),
+  they are separated by semicolons.
 
-### IBU of Lambic, Gueuze and Fruit Lambic is "0"
+### Saison ranges per variant
 
-23D, 23E and 23F have `"ibu": {"notes": "0"}`. The *BJCP 2015 Style
-Guidelines* and `../data/2015_styles.sqlite` both give 0-10 IBU.
+The guidelines give 25B Saison ranges per variant: SRM 5-14 (pale) / 15-22
+(dark); ABV 3.5-5.0% (table) / 5.0-7.0% (standard) / 7.0-9.5% (super); OG
+and FG for the standard strength only.
 
-- **Applied:** `bitterness_min` / `bitterness_max` = 0 / 10.
+- **Applied:** the ranges are the envelope (SRM 5-22, ABV 3.5-9.5%) and the
+  variants go to `vital_statistics_notes`.
+- **Open:** decide whether to model variants (e.g. a `style_variant` table).
 
-### Dark Mild text fields swapped
+### Entry instructions and introductions
 
-In 13A Dark Mild, `characteristic_ingredients` holds the text
-"Style Comparison: …" and `style_comparison` holds
-"Characteristic Ingredients: …", each with the other's label.
+The guidelines have Entry Instructions for 30 entries. 21B Specialty IPA
+gives them, and an introduction, once for its seven types; category 27 gives
+them once for the historical beers, but 27A Kellerbier has its own.
 
-- **Applied:** the values were put back in their columns and the labels
-  removed, matching the guidelines.
+- **Applied:** the seven Specialty IPAs take the introduction and entry
+  instructions of the 21B entry; the historical beers other than Kellerbier
+  take the entry instructions of category 27. The paragraph that precedes
+  some styles goes to `style.introduction`.
 
-### Top-level `notes` is an introduction, not entry instructions
+### Parent styles missing
 
-The `notes` field holds the paragraph that opens some styles in the guidelines
-(e.g. 07C Pale Kellerbier: "A very common seasonal summer beer…"). The
-BJCP "Entry Instructions" are a different field, missing from the JSON.
+21B Specialty IPA exists in the guidelines as a parent entry with shared text
+(aroma, appearance, the Session / Standard / Double strength classes). The
+seed only has its types.
 
-- **Applied:** `notes` is imported as `style.introduction`.
+- **Open:** decide whether parent styles get their own rows.
 
-### Entry instructions and tags taken from the guidelines
+### Tags
 
-Neither is in the JSON. The guidelines have Entry Instructions for 23 styles, for
-the parent entries 7C Kellerbier and 21B Specialty IPA, and for category 27
-Historical Beer as a whole. Every style has tags.
+Tags follow the guidelines' "Style Tag Reference" table.
 
-- **Applied:** `style.entry_instructions` filled for 40 styles: the 23 with
-  their own, plus Pale / Amber Kellerbier, the six Specialty IPAs and the
-  nine Historical Beers, which inherit their parent's text. Tags go to
-  `style_tag` (49 names) and `style_tags` (818 links).
-- **Applied:** tags follow the guidelines' "Style Tag Reference" table (page xi),
-  which only defines the `-ed` forms. The `-ing` forms come from the prose of
-  the introduction ("top-fermenting (ale) yeast") and leaked into the
-  `Tags:` line of a few styles. Normalized:
-  - `bottom-fermenting` -> `bottom-fermented` (Amber Kellerbier)
-  - `top-fermenting` -> `top-fermented` (Flanders Red Ale, Roggenbier,
-    Trappist Single)
-  - `wild-fermentation` -> `wild-fermented` (Brett Beer, Mixed-Fermentation
-    Sour Beer, Wild Specialty Beer)
-  - `session-beer` -> `session-strength` (Berliner Weisse)
-
-  `2015_styles.sqlite` still has the original spellings.
-- **Open:** `sour-ale-family` (Flanders Red Ale, Oud Bruin) and
-  `specialty-family` (the six Specialty IPAs) are used but not listed in the
-  reference table. They are kept, since they are not variants of another tag.
+- **Applied:** tags are lower-cased ("Specialty-beer, Fruit" in X3), and
+  `wild-fermentation` (28A, 28B, 28C) is normalized to `wild-fermented`, the
+  form the table defines.
+- **Open:** `specialty-family` (the seven Specialty IPAs) is used but not
+  listed in the reference table. It is kept, since it is not a variant of
+  another tag.
 
 ### Glassware
 
@@ -226,13 +262,15 @@ sua" infographic. It recommends 12 glasses for generic style names
 glasses.
 
 - **Applied:** `glassware` (12 glasses) and a nullable `style.glassware_id`,
-  set for 59 styles; the other 59 are not mentioned in the guide and stay
-  `NULL`. One glass per style, chosen like this:
+  set for 61 of the 127 styles; the others are not mentioned in the guide
+  and stay `NULL`. The glass is the `glassware` column of
+  `style_overrides.csv`. One glass per style, chosen like this:
   - the glass recommended by more sources wins: Stout -> Pint (2 sources)
     over Snifter / Tulip (1 each); Belgian Strong Ale -> Tulip over Chalice;
     Pilsen -> Pilsner over Shaker / Mug; American Lager -> Shaker over Mug;
   - "IPA" -> Tulip (2 sources) over the IPA glass and "lighter IPA" -> Pint
-    (1 each), for American IPA, English IPA and the six Specialty IPAs;
+    (1 each), for American IPA, English IPA, the seven Specialty IPAs and
+    21C Hazy IPA;
   - ties: Porter (Pint / Snifter, 1 source each) -> Pint for English and
     American Porter, Snifter for the stronger Baltic Porter; Double IPA
     (Snifter as "Imperial IPA" / IPA glass, same source) -> IPA glass;
@@ -245,80 +283,34 @@ glasses.
   "Lager", "Lagers", "Cervejas delicadas", "Método champenoise"), and so was
   Weiss under Chalice (one source, against Weizen in the others). Review the
   tie-breaks above, and whether styles such as Helles Bock, Weizenbock or
-  Wheatwine should get a glass.
-
-### Saison ranges per variant
-
-The guidelines give 25B Saison ranges per variant: SRM 5-14 (pale) / 15-22 (dark);
-ABV 3.5-5.0% (table) / 5.0-7.0% (standard) / 7.0-9.5% (super); OG and FG for
-the standard strength only. The JSON has only the envelope.
-
-- **Applied:** SRM 5-22, ABV 3.5-9.5%; the variant labels are lost.
-- **Open:** decide whether to model variants (e.g. a `style_variant` table).
-
-### Parent styles missing
-
-7C Kellerbier and 21B Specialty IPA exist in the guidelines as parent entries with
-shared text (aroma, appearance and, for Specialty IPA, the Session /
-Standard / Double strength classes). The JSON only has the sub-styles, and
-the 7C history was appended to the `history` of both Pale and Amber
-Kellerbier. Their entry instructions are already copied to the sub-styles.
-
-- **Open:** decide whether parent styles get their own rows, and remove the
-  duplicated history.
-
-### Other gaps found against the guidelines
-
-- 29A, 29B, 30A have no `introduction`, and 29C, 31A, 31B lack its last
-  sentence: "See the Introduction to Specialty-Type Beer section for
-  additional comments, particularly on evaluating the balance of added
-  ingredients with the base beer."
-- 34B Mixed-Style Beer has no Vital Statistics in the guidelines, but the JSON says
-  "Vary depending on the declared beer" (copied from 34A / 34C).
-
-- **Open:** fill in from the guidelines.
-
-### `2015_styles.sqlite` category names
-
-Stats and commercial examples in `2015_styles.sqlite` match the generated
-data, but three category names are wrong there: "Pale Bitter European
-Lager" (5), "Amber Bitter European Lager" (7) and "Stron European Beer" (9).
-The guidelines and the generated SQL say "… Beer" and "Strong".
-
-- **Open:** fix the SQLite if it is still used.
+  Wheatwine should get a glass. The styles new in 2021 other than the IPAs
+  have none: 23G Gose (which had none as 27A either), 27A Kellerbier,
+  28D Straight Sour Beer, 29D Grape Ale, 30D Specialty Spice Beer and the
+  five local styles (X1-X5).
 
 ### Origins that are not countries
 
+The 2015 source gave origins as names; they were mapped to ISO 3166-1
+alpha-3 and are now kept in `style_overrides.csv`.
+
 - "England" and "Scotland" -> `GBR`, so the distinction between them is lost.
 - "Australian" -> `AUS`.
-- "Specialty Beer" (18 styles), "International" (3) and "Scandinavia" (2)
+- Specialty-type styles, the international lagers and 09C Baltic Porter
   -> `NULL`.
 
 - **Open:** decide whether a free-text region column is worth keeping.
 
-### Category name casing
-
-"Pale Bitter European beer" (category 5).
-
-- **Applied:** imported as "Pale Bitter European Beer", as in the guidelines.
-
 ### Commercial examples that are prose
 
-Some entries are sentences, not beer names (23D Lambic, 33B Specialty
-Wood-Aged Beer). Others carry sub-style labels such as "Dark Versions –" or
-"American –", join two examples with ";" (09A Doppelbock, 20C Imperial
-Stout), or were split at a comma inside a name (33B: "J.W. Lees Harvest Ale
-in Port", "Sherry", "Lagavulin Whisky or Calvados Casks"). Two entries are
-empty strings (22B American Strong Ale, 30A Spice, Herb, or Vegetable Beer).
+Commercial examples are split at commas and semicolons. Some entries are
+sentences, not beer names (23D Lambic, 27A Sahti, 28D Straight Sour Beer).
+Others carry variant labels such as "Dark Versions –" (09A Doppelbock),
+"Dark –" (10C Weizenbock), "American –" (20C Imperial Stout) or
+"Märzen –" (27A Kellerbier).
 
-- **Applied:** kept as given; empty entries skipped, so `position` has a gap
-  there.
-- **Open:** split or clean these entries.
+- **Applied:** kept as given.
+- **Open:** clean these entries, or model the variant labels.
 
 ### Other notes
 
-- `ebc` is always `srm` x 1.97, so only SRM is stored (`color_min` /
-  `color_max`).
-- `uuid` is missing in 14 records; `_id` and `uuid` are not imported.
-- `style_insert.sql` was also generated by a one-off script outside the
-  repository (see "Generator script not versioned" above).
+- EBC is SRM × 1.97, so only SRM is stored (`color_min` / `color_max`).
