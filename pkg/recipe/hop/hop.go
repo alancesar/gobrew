@@ -89,22 +89,12 @@ func (h Hops) Filter(applicationType ApplicationType) Hops {
 // divide by the final volume, and Garetz (and Daniels with
 // HopConcentration) also by WortVolume. Validate the inputs before calling.
 func (h Hops) ExpectedBitterness(r BitternessRequest) (Bitterness, error) {
-	var additions []float64
-
-	switch r.Method {
-	case DanielsMethod:
-		additions = h.expectedDanielsBitterness(r)
-	case RagerMethod:
-		additions = h.expectedRagerBitterness(r)
-	case TinsethMethod:
-		additions = h.expectedTinsethBitterness(r)
-	case GaretzMethod:
-		additions = h.expectedGaretzBitterness(r)
-	default:
+	formula, ok := formulas[r.Method]
+	if !ok {
 		return Bitterness{}, fmt.Errorf("%w: %q", ErrUnknownMethod, r.Method)
 	}
 
-	return Bitterness{Additions: additions}, nil
+	return Bitterness{Additions: formula(h, r)}, nil
 }
 
 // perBoilAddition returns a slice aligned with h whose element i is ibu(h[i])

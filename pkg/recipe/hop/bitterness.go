@@ -36,12 +36,21 @@ var ErrUnknownMethod = errors.New("unknown bitterness method")
 // "garetz", case-sensitive). Any other value returns an error wrapping
 // [ErrUnknownMethod].
 func ParseMethod(s string) (Method, error) {
-	switch m := Method(s); m {
-	case TinsethMethod, RagerMethod, DanielsMethod, GaretzMethod:
+	if m := Method(s); formulas[m] != nil {
 		return m, nil
-	default:
-		return "", fmt.Errorf("%w: %q", ErrUnknownMethod, s)
 	}
+
+	return "", fmt.Errorf("%w: %q", ErrUnknownMethod, s)
+}
+
+// formulas maps each supported [Method] to its implementation. It is the
+// single source of truth for [ParseMethod] and [Hops.ExpectedBitterness]:
+// supporting a new method means adding a constant and an entry here.
+var formulas = map[Method]func(Hops, BitternessRequest) []float64{
+	TinsethMethod: Hops.expectedTinsethBitterness,
+	RagerMethod:   Hops.expectedRagerBitterness,
+	DanielsMethod: Hops.expectedDanielsBitterness,
+	GaretzMethod:  Hops.expectedGaretzBitterness,
 }
 
 // BitternessRequest holds the inputs of [Hops.ExpectedBitterness].
