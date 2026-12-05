@@ -31,16 +31,6 @@ func RefractometerCorrection(og, fg Density, wortCorrection float64) Density {
 	return NewInSG(correction)
 }
 
-// refractometerBrix returns d in Brix, dividing by the wort correction factor
-// only when d is a refractometer (Brix) reading.
-func refractometerBrix(d Density, wortCorrection float64) float64 {
-	if d.unit == Brix {
-		return d.amount / wortCorrection
-	}
-
-	return d.InBrix()
-}
-
 // FromRefractometer converts a refractometer reading of unfermented wort (a
 // pre-boil or original gravity reading) into the actual wort density. Before
 // fermentation there is no alcohol to skew the reading, so the only
@@ -55,6 +45,16 @@ func refractometerBrix(d Density, wortCorrection float64) float64 {
 // correction), as in [RefractometerCorrection].
 func FromRefractometer(brix, wortCorrection float64) Density {
 	return NewInBrix(brix / sanitizeWortCorrection(wortCorrection))
+}
+
+// refractometerBrix returns d in Brix, dividing by the wort correction factor
+// only when d is a refractometer (Brix) reading.
+func refractometerBrix(d Density, wortCorrection float64) float64 {
+	if d.unit == Brix {
+		return d.amount / wortCorrection
+	}
+
+	return d.InBrix()
 }
 
 // sanitizeWortCorrection returns wortCorrection, or 1 (no correction) when it

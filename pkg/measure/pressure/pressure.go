@@ -6,12 +6,14 @@ import (
 	"gobrew/pkg/numeric"
 )
 
-// Pressure is an immutable gauge pressure measurement expressed in a given
-// [Unit]. The zero value is 0 PSI.
-type Pressure struct {
-	amount float64
-	unit   Unit
-}
+type (
+	// Pressure is an immutable gauge pressure measurement expressed in a given
+	// [Unit]. The zero value is 0 PSI.
+	Pressure struct {
+		amount float64
+		unit   Unit
+	}
+)
 
 // New returns a Pressure of amount expressed in unit.
 func New(amount float64, unit Unit) Pressure {

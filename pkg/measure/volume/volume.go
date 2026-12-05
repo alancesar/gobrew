@@ -9,12 +9,14 @@ import (
 	"gobrew/pkg/numeric"
 )
 
-// Volume is an immutable volume measurement expressed in a given [Unit].
-// The zero value is 0 ml.
-type Volume struct {
-	amount float64
-	unit   Unit
-}
+type (
+	// Volume is an immutable volume measurement expressed in a given [Unit].
+	// The zero value is 0 ml.
+	Volume struct {
+		amount float64
+		unit   Unit
+	}
+)
 
 // New returns a Volume of amount expressed in unit.
 func New(amount float64, unit Unit) Volume {
