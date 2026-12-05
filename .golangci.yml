@@ -24,6 +24,10 @@ linters:
     - dupword
     - predeclared
     - errname
+    # layout (declorder, run by make lint, covers the rest)
+    - decorder
+    - grouper
+    - funcorder
     # complexity
     - gocyclo
     - nestif
@@ -47,6 +51,22 @@ linters:
     - nolintlint
 
   settings:
+    decorder:
+      dec-order: [const, var, type, func]
+      disable-dec-order-check: false
+      # The count check is left to grouper: decorder v0.4.2 crashes with a
+      # concurrent map write when it is on.
+      disable-dec-num-check: true
+    grouper:
+      const-require-single-const: true
+      const-require-grouping: true
+      var-require-single-var: true
+      var-require-grouping: true
+      type-require-single-type: true
+      type-require-grouping: true
+    funcorder:
+      constructor: true
+      struct-method: true
     errcheck:
       check-type-assertions: true
     exhaustive:
