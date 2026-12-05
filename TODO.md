@@ -526,5 +526,10 @@ edition); the changes, and what was applied to the data, are in
   guidelines do not give) and writes `seed/style_insert.sql`, including the
   categories and tags. Slugs of the 2015 seed are kept, so references to
   them survive; renamed styles get new slugs.
+- **Text extraction:** `tools/pdftext.py` (PyMuPDF), run with `uv`. It
+  replaced a PDFKit script, which only ran on macOS and split a few lines
+  that PyMuPDF keeps whole ("“-ator”" in 09A Doppelbock). The parser
+  accepts both layouts: table cells and page numbers on lines of their own,
+  repeated spaces.
 - **Code:** `style.Style` is unchanged; only its doc comments name the
   2021 edition. No formula depends on the guidelines.

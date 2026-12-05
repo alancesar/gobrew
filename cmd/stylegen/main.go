@@ -1,10 +1,18 @@
 // Command stylegen generates seed/style_insert.sql from the text of the
 // BJCP 2021 Style Guidelines and seed/style_overrides.csv.
 //
-// Extract the text of the guidelines first (macOS):
+// Extract the text of the guidelines first, with tools/pdftext.py (PyMuPDF).
+// uv reads the script's inline metadata and runs it in an isolated
+// environment with its dependencies:
 //
 //	curl -LO https://www.bjcp.org/wp-content/uploads/2025/02/2021_Guidelines_Beer_1.25.pdf
-//	swift tools/pdftext.swift 2021_Guidelines_Beer_1.25.pdf guidelines.txt
+//	uv run tools/pdftext.py 2021_Guidelines_Beer_1.25.pdf guidelines.txt
+//
+// Or, in a virtual environment kept in the repository:
+//
+//	uv venv --python 3.14 .venv
+//	uv pip install --python .venv "pymupdf~=2.2"
+//	.venv/bin/python tools/pdftext.py 2021_Guidelines_Beer_1.25.pdf guidelines.txt
 //
 // Then run, from the repository root:
 //
@@ -20,7 +28,7 @@ import (
 )
 
 func main() {
-	text := flag.String("text", "", "text of the guidelines, from tools/pdftext.swift")
+	text := flag.String("text", "", "text of the guidelines, from tools/pdftext.py")
 	overrides := flag.String("overrides", "seed/style_overrides.csv", "slug, country and glass per style")
 	out := flag.String("out", "seed/style_insert.sql", "SQL file to write")
 	flag.Parse()

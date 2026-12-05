@@ -65,6 +65,7 @@ var (
 	sectionBreak    = regexp.MustCompile(`^(INTRODUCTION TO |APPENDIX [A-Z]:)`)
 	placementNumber = regexp.MustCompile(`Category (\d{1,2})`)
 	tagName         = regexp.MustCompile(`^[a-z]+(-[a-z]+)*$`)
+	pageNumber      = regexp.MustCompile(`^(\d+|[ivxlc]+)$`)
 )
 
 // Category is a BJCP category, numbered 1 to 34.
@@ -103,7 +104,7 @@ type block struct {
 	lines    []string
 }
 
-// Parse reads the text of the guidelines, as written by tools/pdftext.swift.
+// Parse reads the text of the guidelines, as written by tools/pdftext.py.
 func Parse(text string) (Guidelines, error) {
 	lines := cleanLines(text)
 
@@ -169,15 +170,31 @@ func inherit(s, parent *Style, categoryEntry map[int]string) {
 	}
 }
 
-// cleanLines splits the text into trimmed lines and drops page markers,
-// running headers and empty lines.
+// cleanLines splits the text into lines with single spaces and drops page
+// markers, running headers and empty lines. Some extractors put the page number on a
+// line of its own next to the running header; that line is dropped too.
 func cleanLines(text string) []string {
-	var out []string
+	var (
+		out        []string
+		afterTitle bool
+	)
 	for line := range strings.SplitSeq(text, "\n") {
-		line = strings.TrimSpace(strings.ReplaceAll(line, "￼", ""))
-		if line == "" || pageMarker.MatchString(line) || strings.Contains(line, runningHeader) {
+		line = strings.Join(strings.Fields(strings.ReplaceAll(line, "\uFFFC", "")), " ")
+		if line == "" || pageMarker.MatchString(line) {
 			continue
 		}
+		if strings.Contains(line, runningHeader) {
+			if n := len(out); line == runningHeader && n > 0 && pageNumber.MatchString(out[n-1]) {
+				out = out[:n-1]
+			}
+			afterTitle = line == runningHeader
+			continue
+		}
+		if afterTitle && pageNumber.MatchString(line) {
+			afterTitle = false
+			continue
+		}
+		afterTitle = false
 		out = append(out, line)
 	}
 	return out
@@ -193,16 +210,27 @@ func indexOf(lines []string, s string) int {
 }
 
 // parseTagReference reads the tag names of the "Style Tag Reference" table.
+// The table comes either one row per line ("pale-color straw to gold") or
+// one cell per line, with the header split into "Category", "Tag" and
+// "Meaning"; then only a line that holds a single name is a tag.
 func parseTagReference(lines []string) ([]string, error) {
 	start := indexOf(lines, tagReferenceStart)
+	cells := false
+	if start < 0 {
+		start = indexOf(lines, "Category")
+		cells = start >= 0 && start+2 < len(lines) && lines[start+1] == "Tag" && lines[start+2] == "Meaning"
+		if !cells {
+			start = -1
+		}
+	}
 	end := indexOf(lines, firstCategoryHeader)
 	if start < 0 || end < start {
 		return nil, errors.New("parse: style tag reference not found")
 	}
 	var tags []string
 	for _, l := range lines[start:end] {
-		name, _, _ := strings.Cut(l, " ")
-		if tagName.MatchString(name) {
+		name, rest, _ := strings.Cut(l, " ")
+		if tagName.MatchString(name) && (!cells || rest == "") {
 			tags = append(tags, name)
 		}
 	}

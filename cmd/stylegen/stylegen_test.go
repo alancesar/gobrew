@@ -337,3 +337,34 @@ func TestJoinLines(t *testing.T) {
 		t.Errorf("joinLines = %q, want %q", got, want)
 	}
 }
+
+// TestParse_CellLayout covers extractors that put each table cell and the
+// page number on lines of their own, with trailing and repeated spaces.
+func TestParse_CellLayout(t *testing.T) {
+	t.Parallel()
+	text := "Category \nTag \nMeaning \nStrength \n \nsession-strength \n<4% ABV \n" +
+		"Color \npale-color \nstraw to gold \nmalty \nmalt-forward  flavor \n" +
+		"<<<PAGE 17>>>\n \n1  \nBJCP Beer Style Guidelines – 2021 Edition \n" +
+		"1. STANDARD AMERICAN BEER \n1A. American Light Lager \n" +
+		"Overall Impression: Very  pale. \nAroma: Low. \nAppearance: Pale. \nFlavor: Neutral. \n" +
+		"Mouthfeel: Light. \nVital Statistics: \nOG: 1.028 – 1.040 \nIBUs: 8 – 12 \n" +
+		"FG: 0.998 – 1.008 \nSRM: 2 – 3 \nABV: 2.8 – 4.2% \nTags: session-strength, \n" +
+		"<<<PAGE 18>>>\nBJCP Beer Style Guidelines – 2021 Edition \n2 \npale-color \n"
+	g, err := Parse(text)
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	if got := strings.Join(g.TagReference, ","); got != "session-strength,pale-color,malty" {
+		t.Errorf("TagReference = %s", got)
+	}
+	s := g.Styles[0]
+	if got := s.Fields[labelTags]; got != "session-strength, pale-color" {
+		t.Errorf("tags = %q, want no page number", got)
+	}
+	if got := s.Fields[labelOverallImpression]; got != "Very pale." {
+		t.Errorf("overall impression = %q", got)
+	}
+	if _, err := ParseStats(s.Fields[labelVitalStatistics]); err != nil {
+		t.Errorf("ParseStats: %v", err)
+	}
+}
