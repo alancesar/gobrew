@@ -12,7 +12,7 @@ yet.
 ```sh
 make build   # go build ./...
 make test    # go test -race ./...
-make lint    # golangci-lint run ./... (v2, .golangci.yml), then cmd/declorder
+make lint    # golangci-lint run ./... (v2, .golangci.yml), then cmd/layout
 make fmt     # golangci-lint fmt ./...
 make db-up   # docker compose up: PostgreSQL loaded with seed/ (empty volume only)
 make test-integration  # repository tests against it, via DATABASE_URL
@@ -37,7 +37,7 @@ database.
   `fermentation` (gravity projection), `hop` (IBU, BU:GU), `style` (BJCP
   range check), `yeast`.
 - `pkg/numeric`: float formatting, rounding and comparison helpers.
-- `internal/declorder`, `cmd/declorder`: the analyzer for the parts of the
+- `internal/layout`, `cmd/layout`: the analyzer for the parts of the
   file layout (see Conventions) that golangci-lint does not check.
 - `pkg/usecase`: `Equipment` and `Recipe` use cases (Create validates and
   stores, Get, List; Update and Delete for recipes), the repository
@@ -133,7 +133,7 @@ Paper MCP tools to read them when a feature depends on a screen.
   package's `entity.go`, which declares no other type (test files are
   exempt); their constructors and methods stay with the code that uses them.
 
-  `decorder`, `grouper` and `funcorder` (golangci-lint) and `declorder`
+  `decorder`, `grouper` and `funcorder` (golangci-lint) and `layout`
   check all of it but the blank lines between constant groups.
 - Code, comments and docs are in English. Commits follow Conventional
   Commits (`feat:`, `fix:`, `docs:`, `chore:`, `test:`).

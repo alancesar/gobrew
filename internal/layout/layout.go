@@ -1,9 +1,9 @@
-// Package declorder checks the parts of the file layout that golangci-lint's
+// Package layout checks the parts of the file layout that golangci-lint's
 // decorder, grouper and funcorder leave out: unexported types before exported
 // ones in the type block, entities in entity.go, constructor names, and
 // constructors, then methods, then functions, each exported before
 // unexported.
-package declorder
+package layout
 
 import (
 	"go/ast"
@@ -20,7 +20,7 @@ import (
 )
 
 const (
-	doc = `check the order of type and function declarations and constructor names
+	doc = `check declaration order, where entities are declared, and constructor names
 
 Inside a type (...) block, unexported types come before exported ones.
 An entity, a struct with a field tagged db or gorm, is declared in a file
@@ -43,10 +43,10 @@ New<Suffix>, never New<Type>; any other type's is New<Type>[<Suffix>].`
 )
 
 var (
-	// Analyzer reports declarations out of the file layout and misnamed
-	// constructors.
+	// Analyzer reports declarations out of order or in the wrong file, and
+	// misnamed constructors.
 	Analyzer = &analysis.Analyzer{
-		Name: "declorder",
+		Name: "layout",
 		Doc:  doc,
 		Run:  run,
 	}
