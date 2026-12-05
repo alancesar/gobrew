@@ -1,8 +1,5 @@
 package mass
 
-// Unit is a mass unit.
-type Unit uint8
-
 // Supported mass units. Pound and Ounce are avoirdupois units.
 const (
 	Milligram Unit = iota
@@ -10,20 +7,25 @@ const (
 	Kilogram
 	Pound
 	Ounce
-)
 
-const (
 	poundInGrams  = 453.592
 	ouncesInPound = 16
 )
 
-var symbols = map[Unit]string{
-	Milligram: "mg",
-	Gram:      "g",
-	Kilogram:  "kg",
-	Pound:     "lb",
-	Ounce:     "oz",
-}
+var (
+	symbols = map[Unit]string{
+		Milligram: "mg",
+		Gram:      "g",
+		Kilogram:  "kg",
+		Pound:     "lb",
+		Ounce:     "oz",
+	}
+)
+
+type (
+	// Unit is a mass unit.
+	Unit uint8
+)
 
 // Symbol returns the display symbol of u, or "" for an unknown unit.
 func (u Unit) Symbol() string {

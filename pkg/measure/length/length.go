@@ -6,12 +6,14 @@ import (
 	"gobrew/pkg/numeric"
 )
 
-// Length is an immutable length measurement expressed in a given [Unit].
-// The zero value is 0 m.
-type Length struct {
-	amount float64
-	unit   Unit
-}
+type (
+	// Length is an immutable length measurement expressed in a given [Unit].
+	// The zero value is 0 m.
+	Length struct {
+		amount float64
+		unit   Unit
+	}
+)
 
 // New returns a Length of amount expressed in unit.
 func New(amount float64, unit Unit) Length {

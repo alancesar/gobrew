@@ -6,12 +6,14 @@ import (
 	"gobrew/pkg/numeric"
 )
 
-// Temperature is an immutable temperature measurement expressed in a given
-// [Unit]. The zero value is 0 °C.
-type Temperature struct {
-	amount float64
-	unit   Unit
-}
+type (
+	// Temperature is an immutable temperature measurement expressed in a given
+	// [Unit]. The zero value is 0 °C.
+	Temperature struct {
+		amount float64
+		unit   Unit
+	}
+)
 
 // New returns a Temperature of value expressed in unit.
 func New(value float64, unit Unit) Temperature {

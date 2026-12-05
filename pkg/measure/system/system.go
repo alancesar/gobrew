@@ -16,67 +16,59 @@ import (
 	"gobrew/pkg/measure/volume"
 )
 
-// System is a unit system.
-type System uint8
-
 // Supported unit systems.
 const (
 	Metric System = iota // liters, kilograms and grams, °C, bar, meters
 	US                   // US gallons, pounds and ounces, °F, PSI, feet
 )
 
-// ErrUnknownSystem is returned, wrapped, for a name that is not one of the
-// supported systems.
-var ErrUnknownSystem = errors.New("unknown unit system")
+var (
+	// ErrUnknownSystem is returned, wrapped, for a name that is not one of the
+	// supported systems.
+	ErrUnknownSystem = errors.New("unknown unit system")
 
-var names = map[System]string{
-	Metric: "metric",
-	US:     "us",
-}
-
-// Units is the display unit of each quantity.
-type Units struct {
-	Volume      volume.Unit      // batch and wort volumes
-	SmallVolume volume.Unit      // small liquid additions
-	Mass        mass.Unit        // grains and fermentables
-	SmallMass   mass.Unit        // hops, salts and priming sugar
-	Temperature temperature.Unit // mash, fermentation and serving
-	Pressure    pressure.Unit    // keg and fermenter head pressure
-	Elevation   length.Unit      // brewery elevation
-}
-
-var presets = map[System]Units{
-	Metric: {
-		Volume:      volume.Liter,
-		SmallVolume: volume.Milliliter,
-		Mass:        mass.Kilogram,
-		SmallMass:   mass.Gram,
-		Temperature: temperature.Celsius,
-		Pressure:    pressure.Bar,
-		Elevation:   length.Meter,
-	},
-	US: {
-		Volume:      volume.USGallon,
-		SmallVolume: volume.USOunce,
-		Mass:        mass.Pound,
-		SmallMass:   mass.Ounce,
-		Temperature: temperature.Fahrenheit,
-		Pressure:    pressure.PSI,
-		Elevation:   length.Foot,
-	},
-}
-
-// Parse returns the [System] named s ("metric" or "us", case-sensitive). Any
-// other value returns an error wrapping [ErrUnknownSystem].
-func Parse(s string) (System, error) {
-	for sys, name := range names {
-		if name == s {
-			return sys, nil
-		}
+	names = map[System]string{
+		Metric: "metric",
+		US:     "us",
 	}
 
-	return 0, fmt.Errorf("%w: %q", ErrUnknownSystem, s)
-}
+	presets = map[System]Units{
+		Metric: {
+			Volume:      volume.Liter,
+			SmallVolume: volume.Milliliter,
+			Mass:        mass.Kilogram,
+			SmallMass:   mass.Gram,
+			Temperature: temperature.Celsius,
+			Pressure:    pressure.Bar,
+			Elevation:   length.Meter,
+		},
+		US: {
+			Volume:      volume.USGallon,
+			SmallVolume: volume.USOunce,
+			Mass:        mass.Pound,
+			SmallMass:   mass.Ounce,
+			Temperature: temperature.Fahrenheit,
+			Pressure:    pressure.PSI,
+			Elevation:   length.Foot,
+		},
+	}
+)
+
+type (
+	// System is a unit system.
+	System uint8
+
+	// Units is the display unit of each quantity.
+	Units struct {
+		Volume      volume.Unit      // batch and wort volumes
+		SmallVolume volume.Unit      // small liquid additions
+		Mass        mass.Unit        // grains and fermentables
+		SmallMass   mass.Unit        // hops, salts and priming sugar
+		Temperature temperature.Unit // mash, fermentation and serving
+		Pressure    pressure.Unit    // keg and fermenter head pressure
+		Elevation   length.Unit      // brewery elevation
+	}
+)
 
 // String returns the name of s, as accepted by [Parse], or "" for an unknown
 // system.
@@ -92,4 +84,16 @@ func (s System) Units() Units {
 	}
 
 	return presets[Metric]
+}
+
+// Parse returns the [System] named s ("metric" or "us", case-sensitive). Any
+// other value returns an error wrapping [ErrUnknownSystem].
+func Parse(s string) (System, error) {
+	for sys, name := range names {
+		if name == s {
+			return sys, nil
+		}
+	}
+
+	return 0, fmt.Errorf("%w: %q", ErrUnknownSystem, s)
 }

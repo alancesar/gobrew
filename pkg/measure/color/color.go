@@ -25,12 +25,14 @@ const (
 	minSRMValue = 1
 )
 
-// Color is an immutable color measurement expressed in a given [Unit].
-// The zero value is 0 EBC.
-type Color struct {
-	amount float64
-	unit   Unit
-}
+type (
+	// Color is an immutable color measurement expressed in a given [Unit].
+	// The zero value is 0 EBC.
+	Color struct {
+		amount float64
+		unit   Unit
+	}
+)
 
 // New returns a Color of value expressed in unit.
 func New(value float64, unit Unit) Color {
@@ -137,6 +139,17 @@ func (c Color) RGB8() (r, g, b uint8) {
 	return to8(rf), to8(gf), to8(bf)
 }
 
+// String formats the color for display, e.g. "10 SRM", "8 EBC" or "9°L".
+func (c Color) String() string {
+	formatted := numeric.FormatWithPrecision(c.amount, 0)
+	if c.unit == Lovibond {
+		// degree-style symbol (°L) is written attached to the value
+		return formatted + c.unit.Symbol()
+	}
+
+	return fmt.Sprintf("%s %s", formatted, c.unit.Symbol())
+}
+
 // shade returns the beer shade for c as 8-bit-scale channel values
 // (0–255, not rounded), interpolated in sRGB between the table entries of the
 // two integer SRM values around c. The table is itself an approximation and
@@ -157,32 +170,6 @@ func (c Color) shade() (r, g, b float64) {
 	r1, g1, b1 := srmToRGB[upper].RGB8()
 
 	return lerp(r0, r1, t), lerp(g0, g1, t), lerp(b0, b1, t)
-}
-
-// lerp returns the value t (0–1) of the way from a to b.
-func lerp(a, b uint8, t float64) float64 {
-	return float64(a) + (float64(b)-float64(a))*t
-}
-
-// to8 rounds an 8-bit-scale channel value (0–255) to uint8.
-func to8(v float64) uint8 {
-	return uint8(math.Round(v))
-}
-
-// to16 scales an 8-bit-scale channel value (0–255) to 16 bits (0–0xffff).
-func to16(v float64) uint32 {
-	return uint32(math.Round(v * 0x101))
-}
-
-// String formats the color for display, e.g. "10 SRM", "8 EBC" or "9°L".
-func (c Color) String() string {
-	formatted := numeric.FormatWithPrecision(c.amount, 0)
-	if c.unit == Lovibond {
-		// degree-style symbol (°L) is written attached to the value
-		return formatted + c.unit.Symbol()
-	}
-
-	return fmt.Sprintf("%s %s", formatted, c.unit.Symbol())
 }
 
 func (c Color) toSRM() float64 {
@@ -216,6 +203,21 @@ func (c Color) toLovibond() float64 {
 	default:
 		return c.amount
 	}
+}
+
+// lerp returns the value t (0–1) of the way from a to b.
+func lerp(a, b uint8, t float64) float64 {
+	return float64(a) + (float64(b)-float64(a))*t
+}
+
+// to8 rounds an 8-bit-scale channel value (0–255) to uint8.
+func to8(v float64) uint8 {
+	return uint8(math.Round(v))
+}
+
+// to16 scales an 8-bit-scale channel value (0–255) to 16 bits (0–0xffff).
+func to16(v float64) uint32 {
+	return uint32(math.Round(v * 0x101))
 }
 
 func srmToLovibond(srm float64) float64 {
