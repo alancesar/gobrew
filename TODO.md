@@ -491,3 +491,19 @@ a dashed projection down to the expected FG.
   growth (sigmoid) phase, and readings below the expected FG (left out of
   the fit; the beer is out-attenuating the estimate).
 
+## 15. Unit systems — **decided**
+
+The wireframes have a metric / imperial toggle. `system.System` maps each
+quantity to a display unit; the library has no user preference storage
+(section 2 of the roadmap).
+
+- **Two systems, metric and US:** no separate imperial system. The book and
+  every formula use US gallons and avoirdupois ounces; imperial volumes are
+  still in `volume` for a caller that needs them.
+- **Quantities in the system:** volume and small volume, mass and small mass
+  (grains in kg / lb, hops in g / oz), temperature, pressure (bar / PSI) and
+  elevation (m / ft, new `length` package).
+- **Left out:** color (SRM / EBC) and density (SG / Brix) follow the malt
+  data or the instrument, not the unit system.
+- **Formulas unchanged:** they keep taking measurement types, and elevation
+  stays a `float64` in meters; `To(unit)` on each type converts for display.

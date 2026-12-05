@@ -71,6 +71,11 @@ func (v Volume) In(unit Unit) float64 {
 	return v.amount * v.unit.inLiters() / unit.inLiters()
 }
 
+// To returns the volume converted to unit.
+func (v Volume) To(unit Unit) Volume {
+	return New(v.In(unit), unit)
+}
+
 // String formats the volume for display, e.g. "20l" or "5gal".
 func (v Volume) String() string {
 	return numeric.Format(v.amount) + v.unit.Symbol()

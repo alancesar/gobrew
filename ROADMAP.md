@@ -38,7 +38,7 @@ screen.
 | "No estilo" check against the BJCP ranges (02) | ✅ | `style.Style.Check`; loading styles from the seed is part of section 2 |
 | Brewhouse efficiency "até aqui", from real volume and gravity (03) | ✅ | `fermentable.List.Efficiency`, `PreBoilEfficiency` |
 | Fermentation projection down to the FG (04) | ✅ | `fermentation.Fit`, `Curve.GravityAt`, `Curve.TimeTo` |
-| Metric / imperial toggle (all) | 🟡 | Units and conversions exist; there is no user preference |
+| Metric / imperial toggle (all) | ✅ | `system.System.Units`, `To(unit)` on each measurement type; per-user storage is part of section 2 |
 
 ## 2. Domain model and persistence (all ❌)
 
@@ -114,8 +114,8 @@ screen.
 
 1. ✅ Library: BU:GU, GU and IBU per item, a Garetz `Method`, priming,
    pre-boil refractometer reading, a `Style` type with range checks, a
-   `yeast` package, the fermentation projection (04). Still open in the
-   library: a units preference.
+   `yeast` package, the fermentation projection (04), unit systems
+   (metric / US). Nothing open in the library.
 2. Domain model and persistence: recipe, equipment, batch, measurements,
    events, incidents, tasting.
 3. API, then the web and mobile app.

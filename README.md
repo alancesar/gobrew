@@ -21,7 +21,7 @@ make lint         # run golangci-lint (configured in .golangci.yml)
 
 | Path              | Contents                                                                                                |
 |-------------------|---------------------------------------------------------------------------------------------------------|
-| `pkg/measure/...` | Immutable measurement types (color, density, mass, pressure, temperature, volume) and unit conversions. |
+| `pkg/measure/...` | Immutable measurement types (color, density, length, mass, pressure, temperature, volume), unit conversions and unit systems (`system`). |
 | `pkg/recipe/...`  | Brewing formulas: alcohol, fermentables (gravity, color), fermentation projection, hops (IBU), priming, styles (BJCP range check), yeast. |
 | `pkg/numeric`     | Float formatting, rounding and comparison helpers.                                                      |
 
@@ -453,6 +453,32 @@ attenuation range, fermentation temperature range and flocculation.
 `ExpectedAttenuation` is the midpoint of the attenuation range, ready to feed
 the fermentable gravity estimate; `InTemperatureRange` checks a fermentation
 temperature.
+
+## Unit systems
+
+`system.System` chooses the display unit of each quantity, so one preference
+switches every measurement between metric and US customary units.
+`System.Units` returns the preset:
+
+| Quantity                  | `Metric` | `US`  |
+|---------------------------|----------|-------|
+| Volume (batch, wort)      | l        | gal (US) |
+| Small volume (additions)  | ml       | fl. oz (US) |
+| Mass (grains)             | kg       | lb    |
+| Small mass (hops, salts)  | g        | oz    |
+| Temperature               | °C       | °F    |
+| Pressure                  | bar      | PSI   |
+| Elevation                 | m        | ft    |
+
+`Parse` reads `"metric"` or `"us"`; an unknown name gives `ErrUnknownSystem`.
+Each measurement type converts for display with `To(unit)`, e.g.
+`v.To(sys.Units().Volume).String()`. Formulas take measurement types and do
+not depend on the system; elevation inputs stay in meters
+(`length.Length.InMeters`).
+
+There is no imperial system: the formulas use US units, and imperial volumes
+remain available in `volume`. Color (SRM, EBC) and density (SG, Brix) depend
+on the source or instrument, not on the system, and are left out.
 
 ## References
 
