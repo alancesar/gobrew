@@ -12,7 +12,7 @@ func sg(a, b float64) *style.Range[density.Density] {
 	return &style.Range[density.Density]{Min: density.NewInSG(a), Max: density.NewInSG(b)}
 }
 
-// americanPaleAle is 18B from the BJCP 2015 Style Guidelines.
+// americanPaleAle is 18B from the BJCP 2021 Style Guidelines.
 func americanPaleAle() style.Style {
 	return style.Style{
 		ID:              "18B",
@@ -122,6 +122,31 @@ func TestStyle_Check_undefinedRanges(t *testing.T) {
 
 	if !got.InStyle() {
 		t.Error("InStyle() = false, want true when no range is defined")
+	}
+}
+
+// TestStyle_Check_doubleIPA uses 22A, whose IBU ceiling went from 120 in the
+// 2015 guidelines to 100 in 2021.
+func TestStyle_Check_doubleIPA(t *testing.T) {
+	t.Parallel()
+
+	dipa := style.Style{
+		ID:              "22A",
+		Name:            "Double IPA",
+		Category:        "Strong American Ale",
+		OG:              sg(1.065, 1.085),
+		FG:              sg(1.008, 1.018),
+		Bitterness:      &style.Range[float64]{Min: 60, Max: 100},
+		Color:           &style.Range[color.Color]{Min: color.NewInSRM(6), Max: color.NewInSRM(14)},
+		AlcoholByVolume: &style.Range[float64]{Min: 0.075, Max: 0.10},
+	}
+	got := dipa.Check(style.Stats{
+		OG: density.NewInSG(1.075), FG: density.NewInSG(1.012),
+		Bitterness: 110, Color: color.NewInSRM(8), AlcoholByVolume: 0.085,
+	})
+
+	if got.Bitterness != style.Above || got.InStyle() {
+		t.Errorf("Check() = %+v, want bitterness above, not in style", got)
 	}
 }
 

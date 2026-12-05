@@ -19,12 +19,12 @@ type Range[T any] struct {
 	Min, Max T
 }
 
-// Style holds the BJCP 2015 vital statistics of a beer style. A nil range
+// Style holds the BJCP 2021 vital statistics of a beer style. A nil range
 // means the guidelines give no figure (the statistics vary with the base
 // beer, as in 28A Brett Beer).
 type Style struct {
-	// ID is the BJCP code (for example "18B"). Sub-styles of 07C, 21B and
-	// 27A share it.
+	// ID is the BJCP code (for example "18B", or "X4" for a local style).
+	// Sub-styles of 21B and 27A share it.
 	ID       string
 	Name     string
 	Category string

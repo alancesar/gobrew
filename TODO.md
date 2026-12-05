@@ -507,3 +507,29 @@ quantity to a display unit; the library has no user preference storage
   data or the instrument, not the unit system.
 - **Formulas unchanged:** they keep taking measurement types, and elevation
   stays a `float64` in meters; `To(unit)` on each type converts for display.
+
+## 16. Style catalog: BJCP 2021 — **decided**
+
+The style seed followed the BJCP 2015 guidelines, through a JSON export and a
+one-off script. It now follows the *BJCP 2021 Style Guidelines* (English
+edition); the changes, and what was applied to the data, are in
+[seed/TODO.md](seed/TODO.md).
+
+- **English text:** descriptions stay in English, as in the 2015 seed. The
+  current edition of the guidelines includes their errata (15B Irish Stout
+  ABV, X2 IPA Argenta ABV, X3 Italian Grape Ale OG and FG).
+- **Local styles included:** the five styles of Appendix B (X1-X5) are in the
+  catalog, with no category and the category the guidelines suggest for
+  entering them.
+- **Versioned generator:** `cmd/stylegen` reads the text of the guidelines
+  and `seed/style_overrides.csv` (slug, country and glass, which the
+  guidelines do not give) and writes `seed/style_insert.sql`, including the
+  categories and tags. Slugs of the 2015 seed are kept, so references to
+  them survive; renamed styles get new slugs.
+- **Text extraction:** `tools/pdftext.py` (PyMuPDF), run with `uv`. It
+  replaced a PDFKit script, which only ran on macOS and split a few lines
+  that PyMuPDF keeps whole ("“-ator”" in 09A Doppelbock). The parser
+  accepts both layouts: table cells and page numbers on lines of their own,
+  repeated spaces.
+- **Code:** `style.Style` is unchanged; only its doc comments name the
+  2021 edition. No formula depends on the guidelines.

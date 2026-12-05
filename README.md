@@ -24,6 +24,8 @@ make lint         # run golangci-lint (configured in .golangci.yml)
 | `pkg/measure/...` | Immutable measurement types (color, density, length, mass, pressure, temperature, volume), unit conversions and unit systems (`system`). |
 | `pkg/recipe/...`  | Brewing formulas: alcohol, fermentables (gravity, color), fermentation projection, hops (IBU), priming, styles (BJCP range check), yeast. |
 | `pkg/numeric`     | Float formatting, rounding and comparison helpers.                                                      |
+| `seed/`           | PostgreSQL schema and data for the style, hop, fermentable and glassware catalogs.                      |
+| `cmd/stylegen`    | Generator of `seed/style_insert.sql` from the BJCP guidelines (see its doc comment).                    |
 
 ## Gravity
 
@@ -406,7 +408,7 @@ $$\text{attenuation} = \frac{OG - FG}{OG - 1}$$
 
 ## Style check
 
-`style.Style` holds the BJCP 2015 vital statistics (OG, FG, IBU, SRM, ABV) as
+`style.Style` holds the BJCP 2021 vital statistics (OG, FG, IBU, SRM, ABV) as
 optional ranges; a nil range means the guidelines give no figure. `Check`
 compares a `style.Stats` with them and returns one verdict per statistic
 (`Below`, `Within`, `Above` or `Unknown`); limits are inclusive.
@@ -499,7 +501,8 @@ on the source or instrument, not on the system, and are left out.
   Tinseth worked example (a test case).
 - *CRC Handbook of Chemistry and Physics*. CRC Press. Density of ethanol at
   20 °C.
-- Beer Judge Certification Program, *2015 Style Guidelines: Beer Style
-  Guidelines*, edited by Gordon Strong and Kristen England. BJCP, Inc., 2015.
-  Available at [bjcp.org](https://www.bjcp.org/). Source of the style
-  catalog in `seed/` (vital statistics, entry instructions and tags).
+- Beer Judge Certification Program, *2021 Style Guidelines: Beer Style
+  Guidelines*, by Gordon Strong with Kristen England. BJCP, Inc., 2021.
+  [PDF](https://www.bjcp.org/wp-content/uploads/2025/02/2021_Guidelines_Beer_1.25.pdf).
+  Source of the style catalog in `seed/` (descriptions, vital statistics,
+  commercial examples, entry instructions and tags).
