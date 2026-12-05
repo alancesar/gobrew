@@ -8,15 +8,7 @@ import (
 
 	"github.com/jmoiron/sqlx"
 
-	"gobrew/pkg/measure/color"
-	"gobrew/pkg/measure/density"
-	"gobrew/pkg/measure/mass"
-	"gobrew/pkg/measure/temperature"
-	"gobrew/pkg/measure/volume"
 	"gobrew/pkg/recipe"
-	"gobrew/pkg/recipe/hop"
-	"gobrew/pkg/recipe/style"
-	"gobrew/pkg/recipe/yeast"
 )
 
 const (
@@ -45,78 +37,6 @@ var (
 )
 
 type (
-	recipeRow struct {
-		ID          int64          `db:"id"`
-		Name        string         `db:"name"`
-		Notes       string         `db:"notes"`
-		StyleID     sql.NullInt64  `db:"style_id"`
-		ProfileID   sql.NullInt64  `db:"equipment_profile_id"`
-		ProfileName sql.NullString `db:"equipment_profile_name"`
-		equipmentRow
-		styleRow
-	}
-
-	styleRow struct {
-		Slug          sql.NullString  `db:"style_slug"`
-		BJCPID        sql.NullString  `db:"style_bjcp_id"`
-		Name          sql.NullString  `db:"style_name"`
-		Category      sql.NullString  `db:"style_category"`
-		OGMin         sql.NullFloat64 `db:"og_min"`
-		OGMax         sql.NullFloat64 `db:"og_max"`
-		FGMin         sql.NullFloat64 `db:"fg_min"`
-		FGMax         sql.NullFloat64 `db:"fg_max"`
-		BitternessMin sql.NullFloat64 `db:"bitterness_min"`
-		BitternessMax sql.NullFloat64 `db:"bitterness_max"`
-		ColorMin      sql.NullFloat64 `db:"color_min"`
-		ColorMax      sql.NullFloat64 `db:"color_max"`
-		ABVMin        sql.NullFloat64 `db:"alcohol_by_volume_min"`
-		ABVMax        sql.NullFloat64 `db:"alcohol_by_volume_max"`
-	}
-
-	fermentableRow struct {
-		RecipeID      int64          `db:"recipe_id"`
-		Position      int            `db:"position"`
-		FermentableID sql.NullInt64  `db:"fermentable_id"`
-		Slug          sql.NullString `db:"slug"`
-		Name          string         `db:"name"`
-		Maltster      sql.NullString `db:"maltster"`
-		Country       sql.NullString `db:"country"`
-		Quantity      float64        `db:"quantity_g"`
-		Color         float64        `db:"color"`
-		PPG           float64        `db:"ppg"`
-		Mashed        bool           `db:"mashed"`
-		LateAddition  bool           `db:"late_addition"`
-	}
-
-	hopRow struct {
-		RecipeID    int64          `db:"recipe_id"`
-		Position    int            `db:"position"`
-		HopID       sql.NullInt64  `db:"hop_id"`
-		Slug        sql.NullString `db:"slug"`
-		Name        string         `db:"name"`
-		Country     sql.NullString `db:"country"`
-		Quantity    float64        `db:"quantity_g"`
-		AlphaAcids  float64        `db:"alpha_acids"`
-		Form        string         `db:"form"`
-		Application string         `db:"application"`
-		Duration    int            `db:"duration"`
-	}
-
-	yeastRow struct {
-		RecipeID       int64           `db:"recipe_id"`
-		Name           string          `db:"name"`
-		Laboratory     string          `db:"laboratory"`
-		Product        string          `db:"product"`
-		Quantity       sql.NullFloat64 `db:"quantity_g"`
-		Starter        sql.NullFloat64 `db:"starter_volume_l"`
-		Form           string          `db:"form"`
-		AttenuationMin float64         `db:"attenuation_min"`
-		AttenuationMax float64         `db:"attenuation_max"`
-		TemperatureMin float64         `db:"temperature_min_c"`
-		TemperatureMax float64         `db:"temperature_max_c"`
-		Flocculation   string          `db:"flocculation"`
-	}
-
 	// RecipeRepository stores recipes in the recipe, recipe_fermentable,
 	// recipe_hop and recipe_yeast tables.
 	RecipeRepository struct {
@@ -127,31 +47,6 @@ type (
 // NewRecipeRepository returns the repository on db.
 func NewRecipeRepository(db *sqlx.DB) *RecipeRepository {
 	return &RecipeRepository{db: db}
-}
-
-// newRecipeRow returns the recipe row of rec, with the ID of its style.
-func newRecipeRow(ctx context.Context, tx *sqlx.Tx, rec recipe.Recipe) (recipeRow, error) {
-	row := recipeRow{
-		Name:         rec.Name,
-		Notes:        rec.Notes,
-		ProfileID:    sql.NullInt64{Int64: rec.Equipment.ID, Valid: rec.Equipment.ID != 0},
-		equipmentRow: newEquipmentRow(rec.Equipment),
-	}
-
-	if rec.Style.Slug == "" {
-		return row, nil
-	}
-
-	err := tx.GetContext(ctx, &row.StyleID, "SELECT id FROM style WHERE slug = $1", rec.Style.Slug)
-	if errors.Is(err, sql.ErrNoRows) {
-		return recipeRow{}, fmt.Errorf("%w: %q", ErrUnknownStyle, rec.Style.Slug)
-	}
-
-	if err != nil {
-		return recipeRow{}, fmt.Errorf("select style: %w", err)
-	}
-
-	return row, nil
 }
 
 // Create stores the recipe and its ingredients in one transaction, ignoring
@@ -172,10 +67,12 @@ func (r *RecipeRepository) Create(ctx context.Context, rec recipe.Recipe) (id in
 		}
 	}()
 
-	row, err := newRecipeRow(ctx, tx, rec)
+	styleID, err := lookupStyleID(ctx, tx, rec.Style.Slug)
 	if err != nil {
 		return 0, err
 	}
+
+	row := newRecipeRow(rec, styleID)
 
 	query, args, err := tx.BindNamed(`
 		INSERT INTO recipe (name, style_id, equipment_profile_id, batch_size_l, pre_boil_volume_l,
@@ -219,10 +116,12 @@ func (r *RecipeRepository) Update(ctx context.Context, rec recipe.Recipe) (err e
 		}
 	}()
 
-	row, err := newRecipeRow(ctx, tx, rec)
+	styleID, err := lookupStyleID(ctx, tx, rec.Style.Slug)
 	if err != nil {
 		return err
 	}
+
+	row := newRecipeRow(rec, styleID)
 
 	row.ID = rec.ID
 
@@ -314,8 +213,8 @@ func (r *RecipeRepository) load(ctx context.Context, rows []recipeRow) ([]recipe
 		recipes[i] = recipe.Recipe{
 			ID:        row.ID,
 			Name:      row.Name,
-			Style:     row.style(),
-			Equipment: row.profile(row.ProfileID.Int64, row.ProfileName.String),
+			Style:     row.styleRow.toDomain(),
+			Equipment: row.equipmentRow.toDomain(row.ProfileID.Int64, row.ProfileName.String),
 			Notes:     row.Notes,
 		}
 		index[row.ID] = &recipes[i]
@@ -334,7 +233,7 @@ func (r *RecipeRepository) load(ctx context.Context, rows []recipeRow) ([]recipe
 
 	for _, f := range fermentables {
 		rec := index[f.RecipeID]
-		rec.Fermentables = append(rec.Fermentables, f.fermentable())
+		rec.Fermentables = append(rec.Fermentables, f.toDomain())
 	}
 
 	var hops []hopRow
@@ -349,7 +248,7 @@ func (r *RecipeRepository) load(ctx context.Context, rows []recipeRow) ([]recipe
 
 	for _, h := range hops {
 		rec := index[h.RecipeID]
-		rec.Hops = append(rec.Hops, h.hop())
+		rec.Hops = append(rec.Hops, h.toDomain())
 	}
 
 	var yeasts []yeastRow
@@ -361,7 +260,7 @@ func (r *RecipeRepository) load(ctx context.Context, rows []recipeRow) ([]recipe
 	}
 
 	for _, y := range yeasts {
-		index[y.RecipeID].Yeast = y.yeast()
+		index[y.RecipeID].Yeast = y.toDomain()
 	}
 
 	return recipes, nil
@@ -375,95 +274,6 @@ func (r *RecipeRepository) selectIn(ctx context.Context, dest any, query string,
 	}
 
 	return r.db.SelectContext(ctx, dest, r.db.Rebind(query), args...)
-}
-
-func (r styleRow) style() style.Style {
-	if !r.Slug.Valid {
-		return style.Style{}
-	}
-
-	s := style.Style{
-		ID:       r.BJCPID.String,
-		Slug:     r.Slug.String,
-		Name:     r.Name.String,
-		Category: r.Category.String,
-	}
-
-	if r.OGMin.Valid && r.OGMax.Valid {
-		s.OG = &style.Range[density.Density]{Min: density.NewInSG(r.OGMin.Float64), Max: density.NewInSG(r.OGMax.Float64)}
-	}
-
-	if r.FGMin.Valid && r.FGMax.Valid {
-		s.FG = &style.Range[density.Density]{Min: density.NewInSG(r.FGMin.Float64), Max: density.NewInSG(r.FGMax.Float64)}
-	}
-
-	if r.BitternessMin.Valid && r.BitternessMax.Valid {
-		s.Bitterness = &style.Range[float64]{Min: r.BitternessMin.Float64, Max: r.BitternessMax.Float64}
-	}
-
-	if r.ColorMin.Valid && r.ColorMax.Valid {
-		s.Color = &style.Range[color.Color]{Min: color.NewInSRM(r.ColorMin.Float64), Max: color.NewInSRM(r.ColorMax.Float64)}
-	}
-
-	if r.ABVMin.Valid && r.ABVMax.Valid {
-		s.AlcoholByVolume = &style.Range[float64]{Min: r.ABVMin.Float64, Max: r.ABVMax.Float64}
-	}
-
-	return s
-}
-
-func (r fermentableRow) fermentable() recipe.Fermentable {
-	return recipe.Fermentable{
-		Slug:         r.Slug.String,
-		Name:         r.Name,
-		Maltster:     r.Maltster.String,
-		Country:      r.Country.String,
-		Quantity:     mass.NewInGram(r.Quantity),
-		Color:        color.NewInLovibond(r.Color),
-		PPG:          r.PPG,
-		Mashed:       r.Mashed,
-		LateAddition: r.LateAddition,
-	}
-}
-
-func (r hopRow) hop() recipe.Hop {
-	return recipe.Hop{
-		Slug:       r.Slug.String,
-		Name:       r.Name,
-		Country:    r.Country.String,
-		Quantity:   mass.NewInGram(r.Quantity),
-		AlphaAcids: r.AlphaAcids,
-		Form:       hop.Form(r.Form),
-		Application: hop.Application{
-			Type:     hop.ApplicationType(r.Application),
-			Duration: r.Duration,
-		},
-	}
-}
-
-func (r yeastRow) yeast() recipe.Yeast {
-	y := recipe.Yeast{
-		Name:        r.Name,
-		Laboratory:  r.Laboratory,
-		Product:     r.Product,
-		Form:        yeast.Form(r.Form),
-		Attenuation: yeast.AttenuationRange{Min: r.AttenuationMin, Max: r.AttenuationMax},
-		Temperature: yeast.TemperatureRange{
-			Min: temperature.NewInCelsius(r.TemperatureMin),
-			Max: temperature.NewInCelsius(r.TemperatureMax),
-		},
-		Flocculation: yeast.Flocculation(r.Flocculation),
-	}
-
-	if r.Quantity.Valid {
-		y.Quantity = mass.NewInGram(r.Quantity.Float64)
-	}
-
-	if r.Starter.Valid {
-		y.Starter = volume.NewInLiter(r.Starter.Float64)
-	}
-
-	return y
 }
 
 // catalogIDs returns the IDs of the slugs in table, or an error wrapping
@@ -615,4 +425,24 @@ func insertIngredients(ctx context.Context, tx *sqlx.Tx, id int64, rec recipe.Re
 	}
 
 	return nil
+}
+
+// lookupStyleID returns the ID of the style with the slug, invalid for an
+// empty slug, or an error wrapping [ErrUnknownStyle] if there is none.
+func lookupStyleID(ctx context.Context, tx *sqlx.Tx, slug string) (sql.NullInt64, error) {
+	var id sql.NullInt64
+	if slug == "" {
+		return id, nil
+	}
+
+	err := tx.GetContext(ctx, &id, "SELECT id FROM style WHERE slug = $1", slug)
+	if errors.Is(err, sql.ErrNoRows) {
+		return sql.NullInt64{}, fmt.Errorf("%w: %q", ErrUnknownStyle, slug)
+	}
+
+	if err != nil {
+		return sql.NullInt64{}, fmt.Errorf("select style: %w", err)
+	}
+
+	return id, nil
 }

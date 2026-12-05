@@ -24,7 +24,7 @@ linters:
     - dupword
     - predeclared
     - errname
-    # layout (declorder, run by make lint, covers the rest)
+    # layout (cmd/layout, run by make lint, covers the rest)
     - decorder
     - grouper
     - funcorder
