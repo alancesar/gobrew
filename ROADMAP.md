@@ -28,13 +28,13 @@ screen.
 | Beer swatch, interpolated shade (02, 09) | ✅ | `color.Color.RGB8` |
 | ABV, ABW, apparent attenuation (02, 04, 05) | ✅ | `alcohol.CalculateStrength` |
 | IBU by Tinseth, Rager and Daniels (02 "Amargor por fórmula") | ✅ | `hop.Hops.ExpectedBitterness` |
-| IBU by Garetz, with altitude (02, "em breve") | 🟡 | `expectedGaretzBitterness` exists but is not a `Method` (TODO.md, item 5) |
+| IBU by Garetz, with altitude (02, "em breve") | ✅ | `hop.GaretzMethod`, with `BitternessRequest.ElevationInMeters` |
 | Refractometer with WCF (04, 08) | 🟡 | `density.RefractometerCorrection` covers fermenting wort. Missing: Brix → SG for unfermented wort divided by the WCF (pre-boil reading in 08). Check that the correction is Terrill's, as the screen says |
 | Forced carbonation: pressure, temperature, altitude → vol CO₂ (05) | ✅ | `pressure.VolumesOfCarbonationAtElevation` |
 | Bottle priming (05 "Garrafa · priming", "em breve") | ❌ | Sugar amount for a target vol CO₂ |
 | BU:GU ratio and the malty ↔ hoppy scale (02) | ❌ | IBU ÷ gravity units |
 | GU and % of grist per fermentable (02) | ❌ | `points` is private and only returns the total |
-| IBU per hop addition (02) | ❌ | Only the total is returned |
+| IBU per hop addition (02) | ✅ | `hop.Bitterness.Additions` |
 | "No estilo" check against the BJCP ranges (02) | ❌ | Ranges exist in `seed/style_*.sql`; there is no Go `Style` type |
 | Brewhouse efficiency "até aqui", from real volume and gravity (03) | ❌ | |
 | Fermentation projection down to the FG (04) | ❌ | |
@@ -115,3 +115,85 @@ screen.
 2. Domain model and persistence: recipe, equipment, batch, measurements,
    events, incidents, tasting.
 3. API, then the web and mobile app.
+
+## Code review: what can be fixed in code
+
+A pass over `pkg/` against this roadmap and TODO.md (2026-12-04). All tests
+pass today (`make test`). Items are grouped by kind; each names the file.
+
+### Checked, no change needed
+
+- **Refractometer (04, 08):** `density.RefractometerCorrection` is Sean
+  Terrill's cubic formula; the six coefficients match his published ones. The
+  "check" in section 1 is done. The WCF is applied only to Brix readings.
+- **Forced carbonation (05):** `pressure.VolumesOfCarbonationAtElevation`
+  uses the usual formula with the temperature in °F above freezing
+  (`°C × 1.8`), and the barometric formula for altitude.
+- **IBU constants:** Daniels' 7489 and table 9.3 (`daniels.go`), Garetz's
+  `0.749 × U% × A%`, which equals `0.7489 × U% × A%` within 0.01%.
+
+### Corrections to existing formulas
+
+1. ✅ **Rager utilization** (`hop/rager.go`): the tanh curve
+   `18.11 + 13.86 tanh((t − 31.32) / 18.27)` is a later fit, not Rager's
+   table. It gives 30.8% at 60 min against the table's 30.0%, and the code uses
+   7462 where Hall uses 7489. Either use the table or document where the fit
+   comes from (TODO.md, item 9).
+   *Done:* the fit and 7462 are kept on purpose and documented.
+2. ✅ **Garetz utilization** (`hop/garetz.go`): same issue. The tanh fit gives
+   21.1% at 60 min; Garetz's table gives 20%. *Done:* fit kept and documented.
+3. ✅ **Garetz hopping rate factor** (`hop/garetz.go`): the factor is computed
+   once from the total IBU of all additions. Hall applies it per addition,
+   with that addition's own IBU, and gives a closed form that removes the
+   iteration (TODO.md, items 7 and 9). Decide, then make Garetz and Daniels
+   agree. *Done:* both use the total IBU (the book's "desired IBU", table
+   9.5); Daniels applies it only with `BitternessRequest.HopConcentration`.
+4. **Gravity and post-boil losses** (`fermentable/fermentable.go`):
+   `ExpectedGravity` divides all the points by `batchSize` (the fermenter
+   volume). If wort is left in the kettle, the gravity in the fermenter is the
+   end-of-boil gravity, not higher. For example, 266 points ending the boil
+   at 5.5 gal give 1.048 in the kettle and in the fermenter, but the library
+   gives 1.053 for a 5 gal batch. That is only right if `efficiency` already
+   counts the kettle losses (efficiency into the fermenter).
+   `ExpectedPreBoilGravity` uses the same efficiency for the wort before the
+   boil. Pick one definition of efficiency, document it, and add the
+   end-of-boil volume as an input if needed. This also feeds the IBU, which
+   takes the end-of-boil gravity.
+5. **Boil sugars before the boil** (`fermentable/fermentable.go`):
+   `ExpectedPreBoilGravity` counts ingredients with `Mashed: false` (sugars,
+   extracts), which are usually added during the boil and are not in the
+   pre-boil reading (03, 08). This needs a "when added" field, or excluding
+   them from the pre-boil gravity.
+
+### Robustness
+
+6. 🟡 **Degenerate inputs give NaN or ±Inf:** `alcohol.CalculateStrength` with
+   OG = 1.000 (attenuation is 0/0) or OG ≥ 1.775; `ExpectedGravity`,
+   `ExpectedColor` and every IBU method with a zero volume; Garetz with a
+   zero end-of-boil volume. These are fine for a library, but should be
+   documented, or turned into errors once inputs come from users (app,
+   section 4).
+7. ✅ **Unknown IBU method returns 0** (`hop.Hops.ExpectedBitterness`): a typo in
+   a stored "default IBU formula" (equipment profile) would show 0 IBU. Return
+   an error, or validate `Method` when parsing. *Done:* `ErrUnknownMethod`
+   and `ParseMethod`.
+
+### API changes the roadmap needs
+
+8. ✅ **IBU per addition (02):** each method sums inside a loop. Return a slice
+   of per-addition values, and the total from it. This is also what
+   per-addition hopping rate factors need (item 3).
+9. ✅ **Garetz as a `Method` (02):** `ExpectedBitterness` takes no elevation.
+   Move its inputs (gravity, volumes, method, elevation, later hop
+   concentration) to a request struct, so adding inputs does not break every
+   caller again. *Done:* `hop.BitternessRequest`.
+10. **GU and % of grist per fermentable (02):** export a per-item breakdown
+    (points, GU, % of the grist by weight and by points) instead of the
+    private `points` total.
+11. **Pre-boil refractometer reading (08):** add
+    `density.FromRefractometer(brix, wcf)`, which returns `Brix ÷ WCF` for
+    unfermented wort. Today a caller has to divide by hand.
+12. **Small additions with known formulas:** BU:GU (`IBU ÷ ((OG − 1) × 1000)`);
+    bottle priming (sugar for a target vol CO₂, from the residual CO₂ at the
+    highest fermentation temperature); brewhouse efficiency from the measured
+    volume and gravity (03), the inverse of `calculateGravity`.

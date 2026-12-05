@@ -1,27 +1,22 @@
 package hop
 
-import (
-	"gobrew/pkg/measure/density"
-	"gobrew/pkg/measure/volume"
-)
-
 // expectedTinsethBitterness implements Glenn Tinseth's formula, in metric
-// units:
+// units, for each addition of h:
 //
 //	U   = bigness factor × boil time factor
 //	IBU = (AA × W_g × 1000 / V_l) × U / 4.15
 //
-// wortGravity is the gravity at the end of the boil. No pellet adjustment is
-// applied: there is no published factor from Tinseth for it.
-func (h Hops) expectedTinsethBitterness(wortGravity density.Density, batchSize volume.Volume) float64 {
-	bignessFactor := calculateBignessFactor(wortGravity.InSG())
-	liters := batchSize.InLiters()
+// The bigness factor uses the end-of-boil gravity and V_l is the final
+// volume (see [BitternessRequest.finalVolume]). The result is aligned with h,
+// 0 for non-boil additions. No pellet adjustment is applied: there is no published factor
+// from Tinseth for it.
+func (h Hops) expectedTinsethBitterness(r BitternessRequest) []float64 {
+	bignessFactor := calculateBignessFactor(r.WortGravity.InSG())
+	liters := r.finalVolume().InLiters()
 
-	var ibu float64
-	for addition := range h.OfApplication(BoilApplication) {
+	return h.perBoilAddition(func(addition Hop) float64 {
 		u := bignessFactor * calculateBoilTimeFactor(float64(addition.Application.Duration))
-		ibu += (addition.AlphaAcids * addition.Quantity.InGrams() * 1000 / liters) * u / 4.15
-	}
 
-	return ibu
+		return (addition.AlphaAcids * addition.Quantity.InGrams() * 1000 / liters) * u / 4.15
+	})
 }

@@ -9,7 +9,7 @@ import (
 	"gobrew/pkg/numeric"
 )
 
-func TestExpectedGaretzBitterness(t *testing.T) {
+func TestHops_ExpectedBitterness_Garetz(t *testing.T) {
 	t.Parallel()
 
 	twoAdditions := Hops{
@@ -41,73 +41,66 @@ func TestExpectedGaretzBitterness(t *testing.T) {
 		}}
 	}
 
-	type args struct {
-		request garetzRequest
-	}
 	tests := []struct {
-		name string
-		args args
-		want float64
+		name    string
+		hops    Hops
+		request BitternessRequest
+		want    float64
 	}{
 		{
 			name: "Should calculate bitterness using Garetz's formula",
-			args: args{
-				request: garetzRequest{
-					Hops:              twoAdditions,
-					WortGravity:       density.NewInSG(1.050),
-					WortVolume:        volume.NewInUSGallon(5),
-					BatchSize:         volume.NewInUSGallon(6.5),
-					ElevationInMeters: 762, // 2500 ft
-				},
+			hops: twoAdditions,
+			request: BitternessRequest{
+				Method:            GaretzMethod,
+				WortGravity:       density.NewInSG(1.050),
+				WortVolume:        volume.NewInUSGallon(5),
+				BatchSize:         volume.NewInUSGallon(6.5),
+				ElevationInMeters: 762, // 2500 ft
 			},
 			want: 18.6,
 		},
 		{
 			name: "Should use no temperature factor at sea level",
-			args: args{
-				request: garetzRequest{
-					Hops:        twoAdditions,
-					WortGravity: density.NewInSG(1.050),
-					WortVolume:  volume.NewInUSGallon(5),
-					BatchSize:   volume.NewInUSGallon(6.5),
-				},
+			hops: twoAdditions,
+			request: BitternessRequest{
+				Method:      GaretzMethod,
+				WortGravity: density.NewInSG(1.050),
+				WortVolume:  volume.NewInUSGallon(5),
+				BatchSize:   volume.NewInUSGallon(6.5),
 			},
 			want: 20.1,
 		},
 		{
 			name: "Should not apply a gravity factor below 1.050",
-			args: args{
-				request: garetzRequest{
-					Hops:              twoAdditions,
-					WortGravity:       density.NewInSG(1.030),
-					WortVolume:        volume.NewInUSGallon(5),
-					BatchSize:         volume.NewInUSGallon(6.5),
-					ElevationInMeters: 762,
-				},
+			hops: twoAdditions,
+			request: BitternessRequest{
+				Method:            GaretzMethod,
+				WortGravity:       density.NewInSG(1.030),
+				WortVolume:        volume.NewInUSGallon(5),
+				BatchSize:         volume.NewInUSGallon(6.5),
+				ElevationInMeters: 762,
 			},
 			want: 18.6,
 		},
 		{
 			name: "Should use the end-of-boil volume when wort is lost after the boil",
-			args: args{
-				request: garetzRequest{
-					Hops:        twoAdditions,
-					WortGravity: density.NewInSG(1.050),
-					WortVolume:  volume.NewInUSGallon(6.5),
-					BatchSize:   volume.NewInUSGallon(5),
-				},
+			hops: twoAdditions,
+			request: BitternessRequest{
+				Method:      GaretzMethod,
+				WortGravity: density.NewInSG(1.050),
+				WortVolume:  volume.NewInUSGallon(6.5),
+				BatchSize:   volume.NewInUSGallon(5),
 			},
 			want: 20.5,
 		},
 		{
 			name: "Should not yield negative bitterness for very short boils",
-			args: args{
-				request: garetzRequest{
-					Hops:        oneOunceAt(0),
-					WortGravity: density.NewInSG(1.050),
-					WortVolume:  volume.NewInUSGallon(5),
-					BatchSize:   volume.NewInUSGallon(5),
-				},
+			hops: oneOunceAt(0),
+			request: BitternessRequest{
+				Method:      GaretzMethod,
+				WortGravity: density.NewInSG(1.050),
+				WortVolume:  volume.NewInUSGallon(5),
+				BatchSize:   volume.NewInUSGallon(5),
 			},
 			want: 0,
 		},
@@ -116,9 +109,9 @@ func TestExpectedGaretzBitterness(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			got := expectedGaretzBitterness(tt.args.request)
+			got := total(t, tt.hops, tt.request)
 			if !numeric.Compare(got, tt.want, 1) {
-				t.Errorf("expectedGaretzBitterness() = %v, want %v", got, tt.want)
+				t.Errorf("ExpectedBitterness().Total = %v, want %v", got, tt.want)
 			}
 		})
 	}

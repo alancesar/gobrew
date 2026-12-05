@@ -1,10 +1,5 @@
 package hop
 
-import (
-	"gobrew/pkg/measure/density"
-	"gobrew/pkg/measure/volume"
-)
-
 // Ray Daniels' utilization tables ("Designing Great Beers", Brewers
 // Publications, 1996, chapter 9, table 9.3 "Basic hop utilization values")
 // map boil time (minutes) to hop utilization, with one column for whole hops
@@ -50,22 +45,36 @@ func danielsUtilizationTable(form Form) rangeTable {
 	return danielsWholeUtilizationTable
 }
 
-// expectedDanielsBitterness implements Ray Daniels' formula:
+// expectedDanielsBitterness implements Ray Daniels' formula ("Designing
+// Great Beers", chapter 9, equation IBU #1) for each addition of h:
 //
-//	IBU = (U × W_oz × AA × 7489) / (V_gal × (1 + GA))
+//	IBU = (U × W_oz × AA × 7489) / (V_gal × C_gravity [× HCF])
 //
-// U comes from the whole or pellet table according to the hop form.
-// wortGravity is the gravity at the end of the boil and is used directly as
-// the boil gravity for GA; batchSize is the final volume V_gal.
-func (h Hops) expectedDanielsBitterness(wortGravity density.Density, batchSize volume.Volume) float64 {
-	ga := calculateGravityAdjustment(wortGravity.InSG())
-	gallons := batchSize.InUSGallons()
+// U comes from table 9.3, whole or pellet column according to the hop form;
+// C_gravity = 1 + GA of the end-of-boil gravity; V_gal is the final volume
+// (see [BitternessRequest.finalVolume]). The result is aligned with h, 0 for
+// non-boil additions.
+//
+// With r.HopConcentration, the denominator of every boil addition is also
+// multiplied by the book's hop concentration factor (table 9.5):
+//
+//	HCF = (final vol. ÷ boil vol.) × IBU / 260 + 1
+//
+// where IBU is the book's "desired IBU", the total of every boil addition,
+// solved by fixed-point iteration (see [hoppingRateFactor]).
+func (h Hops) expectedDanielsBitterness(r BitternessRequest) []float64 {
+	ga := calculateGravityAdjustment(r.WortGravity.InSG())
+	gallons := r.finalVolume().InUSGallons()
 
-	var ibu float64
-	for addition := range h.OfApplication(BoilApplication) {
+	additions := h.perBoilAddition(func(addition Hop) float64 {
 		u := danielsUtilizationTable(addition.Form).get(addition.Application.Duration)
-		ibu += (u * addition.Quantity.InOunces() * addition.AlphaAcids * 7489) / (gallons * (1 + ga))
+
+		return (u * addition.Quantity.InOunces() * addition.AlphaAcids * 7489) / (gallons * (1 + ga))
+	})
+
+	if r.HopConcentration {
+		applyHoppingRateFactor(additions, r.concentrationRatio())
 	}
 
-	return ibu
+	return additions
 }

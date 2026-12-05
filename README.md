@@ -31,6 +31,36 @@ The formulas give an unrounded value; round it when presenting it. The formulas
 follow Ray Daniels, *Designing Great Beers* (chapter 9), wherever the book
 covers them.
 
+### Usage
+
+```go
+method, err := hop.ParseMethod("tinseth") // errors.Is(err, hop.ErrUnknownMethod)
+if err != nil {
+	return err
+}
+
+ibu, err := hops.ExpectedBitterness(hop.BitternessRequest{
+	WortGravity: density.NewInSG(1.057),  // in the kettle, end of boil
+	WortVolume:  volume.NewInUSGallon(6), // end of boil
+	BatchSize:   volume.NewInUSGallon(5), // in the fermenter
+	Method:      method,
+	// ElevationInMeters: 762, // Garetz only
+	// HopConcentration: true, // Daniels only
+})
+if err != nil {
+	return err
+}
+
+fmt.Printf("%.1f IBU\n", ibu.Total())
+for i, value := range ibu.Additions { // aligned with hops, 0 for dry hops
+	fmt.Printf("hop %d: %.1f IBU\n", i, value)
+}
+```
+
+`Additions` has one value per hop, in the order of the slice, and `Total()` returns
+their sum. An unknown method returns an error wrapping `hop.ErrUnknownMethod`.
+A zero volume gives ±Inf or NaN: the formulas divide by it.
+
 ### Gravity boiling
 
 $$GB = sg$$
@@ -63,6 +93,13 @@ $$IBU = \frac{uf \times w \times α \times 7462}{V_b \times (1 + GA)}$$
   volume and the volume in the fermenter (Daniels). Water added after the boil
   dilutes the bitterness; wort lost after the boil does not concentrate it.
 
+The tanh curve is a later fit to the stair-step utilization table Rager
+published (*Zymurgy*, special issue 1990), not the table itself: at 60 minutes
+the fit gives 30.8% where the table gives 30.0%. The constant 7462 comes with
+that fit; Hall (*What's Your IBU*, *Zymurgy*, special issue 1997) uses the
+table with 7489. The fit was kept on purpose: it has no jumps between one
+minute and the next.
+
 ### Daniels
 
 Ray Daniels, *Designing Great Beers*, table 9.3, gives a utilization factor for
@@ -81,6 +118,35 @@ each hop form:
 $$IBU = \frac{uf \times w \times α \times 7489}{V_b \times (1 + GA)}$$
 
 Same variables as Rager.
+
+With `HopConcentration: true` the denominator is also multiplied by the book's
+hop concentration factor (table 9.5), which the book recommends when part of
+the wort is boiled or the target is above 50 IBU:
+
+$$HCF = \frac{V_b}{V_{boil}} \times \frac{IBU}{260} + 1$$
+
+- *V<sub>boil</sub>* = volume at the end of the boil
+- *IBU* = the "desired IBU": the total of every boil addition, solved by
+  iteration because it depends on HCF. The same factor divides every addition.
+
+It is off by default.
+
+### Garetz
+
+$$U = \max\left(0, 7.2994 + 15.0746 \times \tanh\left(\frac{t - 21.86}{24.71}\right)\right)$$
+
+$$IBU = \frac{U \times α\% \times w \times 0.749}{V_b \times GF \times HF \times TF}$$
+
+- *U* = utilization, in percent; *α%* = alpha acids, in percent
+- *GF* = 1 + *GA*
+- *HF* = *HCF* above, solved from the total IBU
+- *TF* = elevation<sub>ft</sub> / 550 × 0.02 + 1, from `ElevationInMeters`
+  (0 = sea level)
+- other variables as Rager
+
+Like Rager's, the tanh curve is a later fit to Garetz's stair-step table: it
+gives 21.1% at 60 minutes where the table gives 20%. It was kept for the same
+reason.
 
 ### Tinseth
 
