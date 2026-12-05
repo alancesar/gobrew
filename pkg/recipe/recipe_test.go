@@ -299,6 +299,23 @@ func TestRecipe_Validate(t *testing.T) {
 			wantErr: recipe.ErrInvalidRecipe,
 		},
 		{
+			name: "temperature range reversed",
+			edit: func(r *recipe.Recipe) {
+				r.Yeast.Temperature = yeast.TemperatureRange{Min: temperature.NewInCelsius(22), Max: temperature.NewInCelsius(18)}
+			},
+			wantErr: recipe.ErrInvalidRecipe,
+		},
+		{
+			name:    "unknown yeast form",
+			edit:    func(r *recipe.Recipe) { r.Yeast.Form = "" },
+			wantErr: recipe.ErrInvalidRecipe,
+		},
+		{
+			name:    "unknown flocculation",
+			edit:    func(r *recipe.Recipe) { r.Yeast.Flocculation = "medium-high" },
+			wantErr: recipe.ErrInvalidRecipe,
+		},
+		{
 			name:    "invalid equipment",
 			edit:    func(r *recipe.Recipe) { r.Equipment.Efficiency = 0 },
 			wantErr: equipment.ErrInvalidProfile,

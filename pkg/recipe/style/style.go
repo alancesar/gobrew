@@ -25,7 +25,10 @@ type Range[T any] struct {
 type Style struct {
 	// ID is the BJCP code (for example "18B", or "X4" for a local style).
 	// Sub-styles of 21B and 27A share it.
-	ID       string
+	ID string
+	// Slug is the unique name of the style in the catalog
+	// ("american-pale-ale"). Recipes refer to their style by it.
+	Slug     string
 	Name     string
 	Category string
 

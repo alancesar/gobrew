@@ -1,0 +1,159 @@
+package usecase_test
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"testing"
+
+	"gobrew/pkg/measure/mass"
+	"gobrew/pkg/measure/temperature"
+	"gobrew/pkg/measure/volume"
+	"gobrew/pkg/recipe"
+	"gobrew/pkg/recipe/equipment"
+	"gobrew/pkg/recipe/hop"
+	"gobrew/pkg/recipe/style"
+	"gobrew/pkg/recipe/yeast"
+	"gobrew/pkg/usecase"
+)
+
+// memory is an in-memory repository.
+type memory[T any] struct {
+	items []T
+}
+
+func (m *memory[T]) Create(_ context.Context, item T) (int64, error) {
+	m.items = append(m.items, item)
+
+	return int64(len(m.items)), nil
+}
+
+func (m *memory[T]) Get(_ context.Context, id int64) (T, error) {
+	if id < 1 || id > int64(len(m.items)) {
+		var zero T
+
+		return zero, fmt.Errorf("id %d: %w", id, usecase.ErrNotFound)
+	}
+
+	return m.items[id-1], nil
+}
+
+func (m *memory[T]) List(context.Context) ([]T, error) {
+	return m.items, nil
+}
+
+func biab() equipment.Profile {
+	return equipment.Profile{
+		Name:             "Panela única 40 L · BIAB",
+		BatchSize:        volume.NewInLiter(23),
+		PreBoilVolume:    volume.NewInLiter(28),
+		Efficiency:       0.72,
+		BoilTime:         60,
+		BitternessMethod: hop.TinsethMethod,
+	}
+}
+
+func smash() recipe.Recipe {
+	return recipe.Recipe{
+		Name:         "SMaSH",
+		Equipment:    biab(),
+		Fermentables: []recipe.Fermentable{{Name: "Pale Ale", Quantity: mass.NewInKilogram(5), PPG: 37, Mashed: true}},
+		Yeast: recipe.Yeast{
+			Name:         "US-05",
+			Form:         yeast.DryForm,
+			Attenuation:  yeast.AttenuationRange{Min: 0.78, Max: 0.82},
+			Temperature:  yeast.TemperatureRange{Min: temperature.NewInCelsius(18), Max: temperature.NewInCelsius(22)},
+			Flocculation: yeast.MediumFlocculation,
+		},
+	}
+}
+
+func TestEquipment(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	repository := &memory[equipment.Profile]{}
+	uc := usecase.NewEquipment(repository)
+
+	created, err := uc.Create(ctx, biab())
+	if err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+
+	if created.ID != 1 {
+		t.Errorf("Create() ID = %d, want 1", created.ID)
+	}
+
+	invalid := biab()
+	invalid.Efficiency = 0
+
+	if _, err := uc.Create(ctx, invalid); !errors.Is(err, equipment.ErrInvalidProfile) {
+		t.Errorf("Create(invalid) error = %v, want %v", err, equipment.ErrInvalidProfile)
+	}
+
+	if len(repository.items) != 1 {
+		t.Errorf("repository has %d profiles, want 1: an invalid one was stored", len(repository.items))
+	}
+
+	if got, err := uc.Get(ctx, 1); err != nil || got.Name != biab().Name {
+		t.Errorf("Get(1) = %q, %v; want %q, nil", got.Name, err, biab().Name)
+	}
+
+	if _, err := uc.Get(ctx, 2); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("Get(2) error = %v, want %v", err, usecase.ErrNotFound)
+	}
+
+	if list, err := uc.List(ctx); err != nil || len(list) != 1 {
+		t.Errorf("List() = %d profiles, %v; want 1, nil", len(list), err)
+	}
+}
+
+func TestRecipe(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	repository := &memory[recipe.Recipe]{}
+	uc := usecase.NewRecipe(repository)
+
+	created, err := uc.Create(ctx, smash())
+	if err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+
+	if created.ID != 1 {
+		t.Errorf("Create() ID = %d, want 1", created.ID)
+	}
+
+	tests := []struct {
+		name string
+		edit func(*recipe.Recipe)
+	}{
+		{name: "invalid recipe", edit: func(r *recipe.Recipe) { r.Name = "" }},
+		{name: "style without a slug", edit: func(r *recipe.Recipe) { r.Style = style.Style{ID: "18B", Name: "American Pale Ale"} }},
+	}
+
+	for _, tt := range tests {
+		r := smash()
+		tt.edit(&r)
+
+		if _, err := uc.Create(ctx, r); !errors.Is(err, recipe.ErrInvalidRecipe) {
+			t.Errorf("Create(%s) error = %v, want %v", tt.name, err, recipe.ErrInvalidRecipe)
+		}
+	}
+
+	if len(repository.items) != 1 {
+		t.Errorf("repository has %d recipes, want 1: an invalid one was stored", len(repository.items))
+	}
+
+	if got, err := uc.Get(ctx, 1); err != nil || got.Name != "SMaSH" {
+		t.Errorf("Get(1) = %q, %v; want SMaSH, nil", got.Name, err)
+	}
+
+	if _, err := uc.Get(ctx, 2); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("Get(2) error = %v, want %v", err, usecase.ErrNotFound)
+	}
+
+	if list, err := uc.List(ctx); err != nil || len(list) != 1 {
+		t.Errorf("List() = %d recipes, %v; want 1, nil", len(list), err)
+	}
+}
