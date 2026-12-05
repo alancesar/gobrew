@@ -13,8 +13,8 @@ const feetPerMeter = 1 / 0.3048
 //	U   = max(0, 7.2994 + 15.0746 × tanh((t − 21.86) / 24.71))
 //	IBU = (U × AA% × W_oz × 0.749) / (V_gal × GF × HF × TF)
 //
-// V_gal is the final volume (see [finalVolume]) and GF, HF and TF are the
-// factors of [garetzFactors]. HF is computed once from the total IBU of
+// V_gal is the final volume (see [BitternessRequest.finalVolume]) and GF, HF
+// and TF are the factors of [garetzFactors]. HF is computed once from the total IBU of
 // every boil addition, the "desired IBU" of Daniels' table 9.5, and solved by
 // fixed-point iteration (see [hoppingRateFactor]); each addition is divided
 // by the same factors, so the additions add up to the total. The result is
@@ -26,7 +26,7 @@ const feetPerMeter = 1 / 0.3048
 // minutes). It was kept on purpose: the curve has no jumps between one
 // minute and the next.
 func (h Hops) expectedGaretzBitterness(r BitternessRequest) []float64 {
-	gallons := finalVolume(r.WortVolume, r.BatchSize).InUSGallons()
+	gallons := r.finalVolume().InUSGallons()
 	gravityFactor, temperatureFactor := garetzFactors(r)
 
 	additions := h.perBoilAddition(func(addition Hop) float64 {
@@ -36,7 +36,7 @@ func (h Hops) expectedGaretzBitterness(r BitternessRequest) []float64 {
 		return unadjusted / (gravityFactor * temperatureFactor)
 	})
 
-	applyHoppingRateFactor(additions, concentrationRatio(r))
+	applyHoppingRateFactor(additions, r.concentrationRatio())
 
 	return additions
 }
@@ -57,8 +57,8 @@ func garetzUtilization(minutes int) float64 {
 //	TF = (elevation_ft / 550 × 0.02) + 1
 //
 // The hopping rate factor HF = (CF × IBU / 260) + 1 uses the concentration
-// ratio CF = V_final / V_boil (see [concentrationRatio]), which is never
-// below 1.
+// ratio CF = V_final / V_boil (see [BitternessRequest.concentrationRatio]),
+// which is never below 1.
 func garetzFactors(r BitternessRequest) (gravityFactor, temperatureFactor float64) {
 	gravityFactor = 1 + calculateGravityAdjustment(r.WortGravity.InSG())
 	temperatureFactor = (r.ElevationInMeters*feetPerMeter/550)*0.02 + 1

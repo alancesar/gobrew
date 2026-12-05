@@ -11,8 +11,8 @@ import (
 //	IBU = (U × W_oz × AA × 7462) / (V_gal × (1 + GA))
 //
 // GA is the gravity adjustment of the end-of-boil gravity and V_gal the final
-// volume (see [finalVolume]). The result is aligned with h, 0 for non-boil
-// additions.
+// volume (see [BitternessRequest.finalVolume]). The result is aligned with h,
+// 0 for non-boil additions.
 //
 // The tanh curve is a later fit to the stair-step utilization table Rager
 // published (Zymurgy, special issue 1990), not the table itself. The two
@@ -23,7 +23,7 @@ import (
 // the curve has no jumps between one minute and the next.
 func (h Hops) expectedRagerBitterness(r BitternessRequest) []float64 {
 	ga := calculateGravityAdjustment(r.WortGravity.InSG())
-	gallons := finalVolume(r.WortVolume, r.BatchSize).InUSGallons()
+	gallons := r.finalVolume().InUSGallons()
 
 	return h.perBoilAddition(func(addition Hop) float64 {
 		t := float64(addition.Application.Duration)

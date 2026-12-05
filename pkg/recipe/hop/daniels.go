@@ -52,8 +52,8 @@ func danielsUtilizationTable(form Form) rangeTable {
 //
 // U comes from table 9.3, whole or pellet column according to the hop form;
 // C_gravity = 1 + GA of the end-of-boil gravity; V_gal is the final volume
-// (see [finalVolume]). The result is aligned with h, 0 for non-boil
-// additions.
+// (see [BitternessRequest.finalVolume]). The result is aligned with h, 0 for
+// non-boil additions.
 //
 // With r.HopConcentration, the denominator of every boil addition is also
 // multiplied by the book's hop concentration factor (table 9.5):
@@ -64,7 +64,7 @@ func danielsUtilizationTable(form Form) rangeTable {
 // solved by fixed-point iteration (see [hoppingRateFactor]).
 func (h Hops) expectedDanielsBitterness(r BitternessRequest) []float64 {
 	ga := calculateGravityAdjustment(r.WortGravity.InSG())
-	gallons := finalVolume(r.WortVolume, r.BatchSize).InUSGallons()
+	gallons := r.finalVolume().InUSGallons()
 
 	additions := h.perBoilAddition(func(addition Hop) float64 {
 		u := danielsUtilizationTable(addition.Form).get(addition.Application.Duration)
@@ -73,7 +73,7 @@ func (h Hops) expectedDanielsBitterness(r BitternessRequest) []float64 {
 	})
 
 	if r.HopConcentration {
-		applyHoppingRateFactor(additions, concentrationRatio(r))
+		applyHoppingRateFactor(additions, r.concentrationRatio())
 	}
 
 	return additions

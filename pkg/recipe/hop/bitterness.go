@@ -65,7 +65,7 @@ type BitternessRequest struct {
 	WortVolume volume.Volume
 	// BatchSize is the volume in the fermenter, after any water is added.
 	// The formulas use the larger of it and WortVolume as the final volume
-	// (see [finalVolume]).
+	// (see [BitternessRequest.finalVolume]).
 	BatchSize volume.Volume
 	// Method is the estimation formula.
 	Method Method
@@ -155,12 +155,12 @@ func calculateGravityAdjustment(gb float64) float64 {
 // larger of the final kettle volume and the volume in the fermenter: water
 // added after the boil dilutes the iso-alpha acids, but wort lost after the
 // boil (trub, hops, kettle dead space) does not concentrate them.
-func finalVolume(wortVolume, batchSize volume.Volume) volume.Volume {
-	if wortVolume.InLiters() > batchSize.InLiters() {
-		return wortVolume
+func (r BitternessRequest) finalVolume() volume.Volume {
+	if r.WortVolume.InLiters() > r.BatchSize.InLiters() {
+		return r.WortVolume
 	}
 
-	return batchSize
+	return r.BatchSize
 }
 
 // calculateBignessFactor returns Tinseth's bigness factor, which accounts for
@@ -184,10 +184,10 @@ const (
 )
 
 // concentrationRatio returns the ratio of the final volume (see
-// [finalVolume]) to the end-of-boil volume, which is never below 1. It is
-// +Inf or NaN for a zero end-of-boil volume.
-func concentrationRatio(r BitternessRequest) float64 {
-	return finalVolume(r.WortVolume, r.BatchSize).InUSGallons() / r.WortVolume.InUSGallons()
+// [BitternessRequest.finalVolume]) to the end-of-boil volume, which is never
+// below 1. It is +Inf or NaN for a zero end-of-boil volume.
+func (r BitternessRequest) concentrationRatio() float64 {
+	return r.finalVolume().InUSGallons() / r.WortVolume.InUSGallons()
 }
 
 // hoppingRateFactor solves Garetz's hopping rate factor, which Daniels calls
@@ -200,7 +200,7 @@ func concentrationRatio(r BitternessRequest) float64 {
 // base is that total without HF, so IBU = base / HF; since HF depends on the
 // IBU, it is solved by fixed-point iteration, starting from base.
 // concentration is the final to boil volume ratio (see
-// [concentrationRatio]).
+// [BitternessRequest.concentrationRatio]).
 func hoppingRateFactor(base, concentration float64) float64 {
 	hf := 1.0
 	ibu := base

@@ -7,12 +7,12 @@ package hop
 //	IBU = (AA × W_g × 1000 / V_l) × U / 4.15
 //
 // The bigness factor uses the end-of-boil gravity and V_l is the final
-// volume (see [finalVolume]). The result is aligned with h, 0 for non-boil
-// additions. No pellet adjustment is applied: there is no published factor
+// volume (see [BitternessRequest.finalVolume]). The result is aligned with h,
+// 0 for non-boil additions. No pellet adjustment is applied: there is no published factor
 // from Tinseth for it.
 func (h Hops) expectedTinsethBitterness(r BitternessRequest) []float64 {
 	bignessFactor := calculateBignessFactor(r.WortGravity.InSG())
-	liters := finalVolume(r.WortVolume, r.BatchSize).InLiters()
+	liters := r.finalVolume().InLiters()
 
 	return h.perBoilAddition(func(addition Hop) float64 {
 		u := bignessFactor * calculateBoilTimeFactor(float64(addition.Application.Duration))
