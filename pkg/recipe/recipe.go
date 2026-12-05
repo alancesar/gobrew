@@ -16,81 +16,87 @@ import (
 	"gobrew/pkg/recipe/yeast"
 )
 
-// ErrInvalidRecipe is returned, wrapped, by [Recipe.Validate] for each
-// invalid field.
-var ErrInvalidRecipe = errors.New("invalid recipe")
+var (
+	// ErrInvalidRecipe is returned, wrapped, by [Recipe.Validate] for each
+	// invalid field.
+	ErrInvalidRecipe = errors.New("invalid recipe")
+)
 
-// Fermentable is a named fermentable of a recipe.
-type Fermentable struct {
-	// Slug is the catalog entry the fermentable came from; empty for a
-	// custom one. Name and values are the recipe's own copy.
-	Slug string
-	Name string
-	// Maltster is the manufacturer; color and PPG come from its spec.
-	Maltster string
-	// Country is the country of origin, ISO 3166-1 alpha-3 ("DEU"); empty
-	// when unknown.
-	Country string
-	fermentable.Fermentable
-}
+type (
+	reporter func(format string, args ...any)
 
-// Hop is a named hop addition of a recipe.
-type Hop struct {
-	// Slug is the catalog entry the hop came from; empty for a custom one.
-	// Name and values are the recipe's own copy.
-	Slug string
-	// Name is the variety.
-	Name string
-	// Country is the country where the hop is grown, ISO 3166-1 alpha-3
-	// ("USA"); empty when unknown.
-	Country string
-	hop.Hop
-}
+	// Fermentable is a named fermentable of a recipe.
+	Fermentable struct {
+		// Slug is the catalog entry the fermentable came from; empty for a
+		// custom one. Name and values are the recipe's own copy.
+		Slug string
+		Name string
+		// Maltster is the manufacturer; color and PPG come from its spec.
+		Maltster string
+		// Country is the country of origin, ISO 3166-1 alpha-3 ("DEU"); empty
+		// when unknown.
+		Country string
+		fermentable.Fermentable
+	}
 
-// Yeast is the named yeast of a recipe, with the product it is sold as.
-type Yeast struct {
-	Name       string
-	Laboratory string
-	Product    string
-	yeast.Yeast
-}
+	// Hop is a named hop addition of a recipe.
+	Hop struct {
+		// Slug is the catalog entry the hop came from; empty for a custom one.
+		// Name and values are the recipe's own copy.
+		Slug string
+		// Name is the variety.
+		Name string
+		// Country is the country where the hop is grown, ISO 3166-1 alpha-3
+		// ("USA"); empty when unknown.
+		Country string
+		hop.Hop
+	}
 
-// Recipe is a beer recipe.
-type Recipe struct {
-	// ID identifies a stored recipe; zero means not stored yet.
-	ID   int64
-	Name string
-	// Style is the target style. The zero value means no style: every
-	// verdict of [Stats.Style] is [style.Unknown].
-	Style style.Style
-	// Equipment holds the batch values of the recipe. It is a copy, so
-	// changing it does not change the profile it came from; its ID is that
-	// profile's, or zero.
-	Equipment    equipment.Profile
-	Fermentables []Fermentable
-	Hops         []Hop
-	Yeast        Yeast
-	Notes        string
-}
+	// Yeast is the named yeast of a recipe, with the product it is sold as.
+	Yeast struct {
+		Name       string
+		Laboratory string
+		Product    string
+		yeast.Yeast
+	}
 
-// Stats are the estimated vital statistics of a recipe. Values are not
-// rounded.
-type Stats struct {
-	// Gravity holds the end-of-boil, original and final gravities.
-	Gravity fermentable.Gravity
-	// PreBoilGravity is the gravity of the wort collected before the boil.
-	PreBoilGravity density.Density
-	Strength       alcohol.Strength
-	// Bitterness is aligned with [Recipe.Hops].
-	Bitterness hop.Bitterness
-	Color      color.Color
-	// BUGU is the bitterness-to-gravity ratio.
-	BUGU float64
-	// Contributions is aligned with [Recipe.Fermentables].
-	Contributions []fermentable.Contribution
-	// Style holds the verdict of each statistic against the style's ranges.
-	Style style.Result
-}
+	// Recipe is a beer recipe.
+	Recipe struct {
+		// ID identifies a stored recipe; zero means not stored yet.
+		ID   int64
+		Name string
+		// Style is the target style. The zero value means no style: every
+		// verdict of [Stats.Style] is [style.Unknown].
+		Style style.Style
+		// Equipment holds the batch values of the recipe. It is a copy, so
+		// changing it does not change the profile it came from; its ID is that
+		// profile's, or zero.
+		Equipment    equipment.Profile
+		Fermentables []Fermentable
+		Hops         []Hop
+		Yeast        Yeast
+		Notes        string
+	}
+
+	// Stats are the estimated vital statistics of a recipe. Values are not
+	// rounded.
+	Stats struct {
+		// Gravity holds the end-of-boil, original and final gravities.
+		Gravity fermentable.Gravity
+		// PreBoilGravity is the gravity of the wort collected before the boil.
+		PreBoilGravity density.Density
+		Strength       alcohol.Strength
+		// Bitterness is aligned with [Recipe.Hops].
+		Bitterness hop.Bitterness
+		Color      color.Color
+		// BUGU is the bitterness-to-gravity ratio.
+		BUGU float64
+		// Contributions is aligned with [Recipe.Fermentables].
+		Contributions []fermentable.Contribution
+		// Style holds the verdict of each statistic against the style's ranges.
+		Style style.Result
+	}
+)
 
 // Stats validates the recipe and estimates its vital statistics:
 //
@@ -184,7 +190,25 @@ func (r Recipe) Validate() error {
 	return errors.Join(errs...)
 }
 
-type reporter func(format string, args ...any)
+// fermentables returns the fermentables without their names.
+func (r Recipe) fermentables() fermentable.List {
+	list := make(fermentable.List, len(r.Fermentables))
+	for i, f := range r.Fermentables {
+		list[i] = f.Fermentable
+	}
+
+	return list
+}
+
+// hops returns the hop additions without their names.
+func (r Recipe) hops() hop.Hops {
+	list := make(hop.Hops, len(r.Hops))
+	for i, h := range r.Hops {
+		list[i] = h.Hop
+	}
+
+	return list
+}
 
 func validateFermentable(i int, f Fermentable, invalid reporter) {
 	if f.Quantity.Amount() <= 0 {
@@ -280,24 +304,4 @@ func validCountry(country string) bool {
 	}
 
 	return true
-}
-
-// fermentables returns the fermentables without their names.
-func (r Recipe) fermentables() fermentable.List {
-	list := make(fermentable.List, len(r.Fermentables))
-	for i, f := range r.Fermentables {
-		list[i] = f.Fermentable
-	}
-
-	return list
-}
-
-// hops returns the hop additions without their names.
-func (r Recipe) hops() hop.Hops {
-	list := make(hop.Hops, len(r.Hops))
-	for i, h := range r.Hops {
-		list[i] = h.Hop
-	}
-
-	return list
 }
