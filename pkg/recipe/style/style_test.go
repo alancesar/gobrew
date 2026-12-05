@@ -8,24 +8,6 @@ import (
 	"gobrew/pkg/recipe/style"
 )
 
-func sg(a, b float64) *style.Range[density.Density] {
-	return &style.Range[density.Density]{Min: density.NewInSG(a), Max: density.NewInSG(b)}
-}
-
-// americanPaleAle is 18B from the BJCP 2021 Style Guidelines.
-func americanPaleAle() style.Style {
-	return style.Style{
-		ID:              "18B",
-		Name:            "American Pale Ale",
-		Category:        "Pale American Ale",
-		OG:              sg(1.045, 1.060),
-		FG:              sg(1.010, 1.015),
-		Bitterness:      &style.Range[float64]{Min: 30, Max: 50},
-		Color:           &style.Range[color.Color]{Min: color.NewInSRM(5), Max: color.NewInSRM(10)},
-		AlcoholByVolume: &style.Range[float64]{Min: 0.045, Max: 0.062},
-	}
-}
-
 func TestStyle_Check(t *testing.T) {
 	t.Parallel()
 
@@ -171,5 +153,23 @@ func TestVerdict_String(t *testing.T) {
 		if v.String() != want {
 			t.Errorf("Verdict(%d).String() = %q, want %q", v, v.String(), want)
 		}
+	}
+}
+
+func sg(a, b float64) *style.Range[density.Density] {
+	return &style.Range[density.Density]{Min: density.NewInSG(a), Max: density.NewInSG(b)}
+}
+
+// americanPaleAle is 18B from the BJCP 2021 Style Guidelines.
+func americanPaleAle() style.Style {
+	return style.Style{
+		ID:              "18B",
+		Name:            "American Pale Ale",
+		Category:        "Pale American Ale",
+		OG:              sg(1.045, 1.060),
+		FG:              sg(1.010, 1.015),
+		Bitterness:      &style.Range[float64]{Min: 30, Max: 50},
+		Color:           &style.Range[color.Color]{Min: color.NewInSRM(5), Max: color.NewInSRM(10)},
+		AlcoholByVolume: &style.Range[float64]{Min: 0.045, Max: 0.062},
 	}
 }

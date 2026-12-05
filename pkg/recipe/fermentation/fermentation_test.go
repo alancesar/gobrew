@@ -10,11 +10,9 @@ import (
 	"gobrew/pkg/recipe/fermentation"
 )
 
-const day = 24 * time.Hour
-
-func at(d time.Duration, sg float64) fermentation.Reading {
-	return fermentation.Reading{Elapsed: d, Gravity: density.NewInSG(sg)}
-}
+const (
+	day = 24 * time.Hour
+)
 
 func TestFit_ExactCurve(t *testing.T) {
 	t.Parallel()
@@ -179,4 +177,8 @@ func TestFit_Errors(t *testing.T) {
 			}
 		})
 	}
+}
+
+func at(d time.Duration, sg float64) fermentation.Reading {
+	return fermentation.Reading{Elapsed: d, Gravity: density.NewInSG(sg)}
 }

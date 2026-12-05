@@ -8,52 +8,6 @@ import (
 	"gobrew/pkg/numeric"
 )
 
-// comparePrecision is the number of decimal places kept when comparing a
-// statistic with a range limit, so floating-point noise (1.0600000000000001
-// against 1.06) does not push a value out of range.
-const comparePrecision = 6
-
-// Range is an inclusive interval. A Style leaves a range nil when the style
-// does not define it.
-type Range[T any] struct {
-	Min, Max T
-}
-
-// Style holds the BJCP 2021 vital statistics of a beer style. A nil range
-// means the guidelines give no figure (the statistics vary with the base
-// beer, as in 28A Brett Beer).
-type Style struct {
-	// ID is the BJCP code (for example "18B", or "X4" for a local style).
-	// Sub-styles of 21B and 27A share it.
-	ID string
-	// Slug is the unique name of the style in the catalog
-	// ("american-pale-ale"). Recipes refer to their style by it.
-	Slug     string
-	Name     string
-	Category string
-
-	OG, FG *Range[density.Density]
-	// Bitterness is in IBU.
-	Bitterness *Range[float64]
-	Color      *Range[color.Color]
-	// AlcoholByVolume uses decimal fractions (0.045 means 4.5%), like
-	// alcohol.Strength.AlcoholByVolume.
-	AlcoholByVolume *Range[float64]
-}
-
-// Stats are the vital statistics of a recipe or a finished beer.
-type Stats struct {
-	OG, FG density.Density
-	// Bitterness is in IBU.
-	Bitterness float64
-	Color      color.Color
-	// AlcoholByVolume is a decimal fraction (0.05 means 5%).
-	AlcoholByVolume float64
-}
-
-// Verdict tells where a statistic lies relative to its style range.
-type Verdict int
-
 // Verdict values.
 const (
 	// Unknown means the style defines no range for the statistic.
@@ -61,6 +15,59 @@ const (
 	Below
 	Within
 	Above
+
+	// comparePrecision is the number of decimal places kept when comparing a
+	// statistic with a range limit, so floating-point noise (1.0600000000000001
+	// against 1.06) does not push a value out of range.
+	comparePrecision = 6
+)
+
+type (
+	// Range is an inclusive interval. A Style leaves a range nil when the style
+	// does not define it.
+	Range[T any] struct {
+		Min, Max T
+	}
+
+	// Style holds the BJCP 2021 vital statistics of a beer style. A nil range
+	// means the guidelines give no figure (the statistics vary with the base
+	// beer, as in 28A Brett Beer).
+	Style struct {
+		// ID is the BJCP code (for example "18B", or "X4" for a local style).
+		// Sub-styles of 21B and 27A share it.
+		ID string
+		// Slug is the unique name of the style in the catalog
+		// ("american-pale-ale"). Recipes refer to their style by it.
+		Slug     string
+		Name     string
+		Category string
+
+		OG, FG *Range[density.Density]
+		// Bitterness is in IBU.
+		Bitterness *Range[float64]
+		Color      *Range[color.Color]
+		// AlcoholByVolume uses decimal fractions (0.045 means 4.5%), like
+		// alcohol.Strength.AlcoholByVolume.
+		AlcoholByVolume *Range[float64]
+	}
+
+	// Stats are the vital statistics of a recipe or a finished beer.
+	Stats struct {
+		OG, FG density.Density
+		// Bitterness is in IBU.
+		Bitterness float64
+		Color      color.Color
+		// AlcoholByVolume is a decimal fraction (0.05 means 5%).
+		AlcoholByVolume float64
+	}
+
+	// Verdict tells where a statistic lies relative to its style range.
+	Verdict int
+
+	// Result holds one verdict per vital statistic.
+	Result struct {
+		OG, FG, Bitterness, Color, AlcoholByVolume Verdict
+	}
 )
 
 // String returns the verdict in lower case.
@@ -75,11 +82,6 @@ func (v Verdict) String() string {
 	default:
 		return "unknown"
 	}
-}
-
-// Result holds one verdict per vital statistic.
-type Result struct {
-	OG, FG, Bitterness, Color, AlcoholByVolume Verdict
 }
 
 // InStyle reports whether every statistic the style defines is within its
