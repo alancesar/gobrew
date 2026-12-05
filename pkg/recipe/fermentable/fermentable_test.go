@@ -113,14 +113,6 @@ func TestList_ExpectedGravity(t *testing.T) {
 	}
 }
 
-func assertDensity(t *testing.T, field string, got, want density.Density) {
-	t.Helper()
-
-	if !numeric.Compare(got.InSG(), want.InSG(), 6) {
-		t.Errorf("ExpectedGravity() %s = %v, want %v", field, got.InSG(), want.InSG())
-	}
-}
-
 func TestList_ExpectedPreBoilGravity(t *testing.T) {
 	t.Parallel()
 
@@ -368,4 +360,12 @@ func TestList_Efficiency(t *testing.T) {
 			t.Errorf("Efficiency() = %v, want NaN", got)
 		}
 	})
+}
+
+func assertDensity(t *testing.T, field string, got, want density.Density) {
+	t.Helper()
+
+	if !numeric.Compare(got.InSG(), want.InSG(), 6) {
+		t.Errorf("ExpectedGravity() %s = %v, want %v", field, got.InSG(), want.InSG())
+	}
 }

@@ -31,52 +31,65 @@ import (
 	"gobrew/pkg/measure/volume"
 )
 
-// Fermentable is a single fermentable ingredient in a recipe.
-type Fermentable struct {
-	Quantity mass.Mass
-	Color    color.Color
-	// PPG is the gravity points per pound per US gallon, usually given by the
-	// maltster (e.g. 37 for a typical pale malt).
-	PPG float64
-	// Mashed reports whether the ingredient goes through the mash. Only
-	// mashed ingredients are affected by the brewhouse efficiency; sugars
-	// and extracts added to the boil are not.
-	Mashed bool
-	// LateAddition reports whether the ingredient is added during the boil,
-	// after the pre-boil reading (e.g. sugar or extract). It is left out of
-	// the pre-boil gravity and counted in the end-of-boil and original
-	// gravities. The zero value counts the ingredient everywhere.
-	LateAddition bool
-}
+type (
+	// Fermentable is a single fermentable ingredient in a recipe.
+	Fermentable struct {
+		Quantity mass.Mass
+		Color    color.Color
+		// PPG is the gravity points per pound per US gallon, usually given by the
+		// maltster (e.g. 37 for a typical pale malt).
+		PPG float64
+		// Mashed reports whether the ingredient goes through the mash. Only
+		// mashed ingredients are affected by the brewhouse efficiency; sugars
+		// and extracts added to the boil are not.
+		Mashed bool
+		// LateAddition reports whether the ingredient is added during the boil,
+		// after the pre-boil reading (e.g. sugar or extract). It is left out of
+		// the pre-boil gravity and counted in the end-of-boil and original
+		// gravities. The zero value counts the ingredient everywhere.
+		LateAddition bool
+	}
 
-// List is the list of fermentables of a recipe.
-type List []Fermentable
+	// List is the list of fermentables of a recipe.
+	List []Fermentable
 
-// GravityRequest holds the inputs of [List.ExpectedGravity].
-type GravityRequest struct {
-	// Efficiency is the brewhouse efficiency into the boil kettle, as a
-	// decimal fraction (0.75 = 75%). See the package documentation.
-	Efficiency float64
-	// Attenuation is the expected apparent attenuation of the yeast, as a
-	// decimal fraction.
-	Attenuation float64
-	// PostBoilVolume is the volume of wort in the kettle at the end of the
-	// boil. A zero value means the same as BatchSize.
-	PostBoilVolume volume.Volume
-	// BatchSize is the volume in the fermenter.
-	BatchSize volume.Volume
-}
+	// GravityRequest holds the inputs of [List.ExpectedGravity].
+	GravityRequest struct {
+		// Efficiency is the brewhouse efficiency into the boil kettle, as a
+		// decimal fraction (0.75 = 75%). See the package documentation.
+		Efficiency float64
+		// Attenuation is the expected apparent attenuation of the yeast, as a
+		// decimal fraction.
+		Attenuation float64
+		// PostBoilVolume is the volume of wort in the kettle at the end of the
+		// boil. A zero value means the same as BatchSize.
+		PostBoilVolume volume.Volume
+		// BatchSize is the volume in the fermenter.
+		BatchSize volume.Volume
+	}
 
-// Gravity holds the gravities estimated by [List.ExpectedGravity].
-type Gravity struct {
-	// PostBoil is the gravity in the kettle at the end of the boil, before
-	// any water is added: the boil gravity the IBU formulas take.
-	PostBoil density.Density
-	// Original is the gravity in the fermenter (OG).
-	Original density.Density
-	// Final is the expected final gravity (FG).
-	Final density.Density
-}
+	// Gravity holds the gravities estimated by [List.ExpectedGravity].
+	Gravity struct {
+		// PostBoil is the gravity in the kettle at the end of the boil, before
+		// any water is added: the boil gravity the IBU formulas take.
+		PostBoil density.Density
+		// Original is the gravity in the fermenter (OG).
+		Original density.Density
+		// Final is the expected final gravity (FG).
+		Final density.Density
+	}
+
+	// Contribution is the share of one fermentable in a recipe.
+	Contribution struct {
+		// Points are the gravity points the ingredient yields: PPG × lb, times
+		// the efficiency if it is mashed.
+		Points float64
+		// WeightShare is the ingredient's fraction of the grist by weight.
+		WeightShare float64
+		// PointsShare is the ingredient's fraction of the total points.
+		PointsShare float64
+	}
+)
 
 // ExpectedGravity estimates the end-of-boil, original and final gravities of
 // a batch.
@@ -151,17 +164,6 @@ func (fl List) ExpectedColor(batchSize volume.Volume) color.Color {
 	}
 
 	return color.NewInSRM(1.4922 * math.Pow(mcu, 0.6859))
-}
-
-// Contribution is the share of one fermentable in a recipe.
-type Contribution struct {
-	// Points are the gravity points the ingredient yields: PPG × lb, times
-	// the efficiency if it is mashed.
-	Points float64
-	// WeightShare is the ingredient's fraction of the grist by weight.
-	WeightShare float64
-	// PointsShare is the ingredient's fraction of the total points.
-	PointsShare float64
 }
 
 // GravityUnits returns the gravity units (GU, (SG − 1) × 1000) the
