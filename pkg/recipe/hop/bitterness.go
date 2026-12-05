@@ -53,21 +53,6 @@ var (
 )
 
 type (
-	// rangeValue maps the half-open interval [lower, upper) to value.
-	rangeValue struct {
-		lower int
-		upper int
-		value float64
-	}
-
-	// rangeTable is a lookup table of contiguous, ascending ranges. Targets below
-	// the first range return below; targets past the last range return above.
-	rangeTable struct {
-		ranges []rangeValue
-		below  float64
-		above  float64
-	}
-
 	// Method is a bitterness estimation formula.
 	Method string
 
@@ -99,6 +84,21 @@ type (
 		// [Hops.ExpectedBitterness]: element i is the bitterness of hop i, and
 		// 0 for additions that are not boiled (dry hops).
 		Additions []float64
+	}
+
+	// rangeValue maps the half-open interval [lower, upper) to value.
+	rangeValue struct {
+		lower int
+		upper int
+		value float64
+	}
+
+	// rangeTable is a lookup table of contiguous, ascending ranges. Targets below
+	// the first range return below; targets past the last range return above.
+	rangeTable struct {
+		ranges []rangeValue
+		below  float64
+		above  float64
 	}
 )
 

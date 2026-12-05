@@ -3,9 +3,9 @@ package a
 type (
 	Exported struct{}
 
-	unexported struct{} // want `unexported type unexported should be declared before exported type Exported`
+	unexported struct{}
 
-	Repository struct{}
+	Repository struct{} // want `exported type Repository should be declared before unexported type unexported`
 )
 
 func NewRepository() *Repository { return nil }

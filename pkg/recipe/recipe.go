@@ -23,8 +23,6 @@ var (
 )
 
 type (
-	reporter func(format string, args ...any)
-
 	// Fermentable is a named fermentable of a recipe.
 	Fermentable struct {
 		// Slug is the catalog entry the fermentable came from; empty for a
@@ -96,6 +94,8 @@ type (
 		// Style holds the verdict of each statistic against the style's ranges.
 		Style style.Result
 	}
+
+	reporter func(format string, args ...any)
 )
 
 // Stats validates the recipe and estimates its vital statistics:

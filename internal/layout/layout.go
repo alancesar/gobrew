@@ -1,7 +1,7 @@
 // Package layout checks the parts of the file layout that golangci-lint's
-// decorder, grouper and funcorder leave out: unexported types before exported
-// ones in the type block, entities in entity.go, constructor names, and
-// constructors, then methods, then functions, each exported before
+// decorder, grouper and funcorder leave out: exported types before
+// unexported ones in the type block, entities in entity.go, constructor
+// names, and constructors, then methods, then functions, each exported before
 // unexported.
 package layout
 
@@ -22,7 +22,7 @@ import (
 const (
 	doc = `check declaration order, where entities are declared, and constructor names
 
-Inside a type (...) block, unexported types come before exported ones.
+Inside a type (...) block, exported types come before unexported ones.
 An entity, a struct with a field tagged db or gorm, is declared in a file
 named entity.go together with its constructors and methods, and entity.go
 declares nothing else; test files are exempt.
@@ -117,7 +117,7 @@ func (c checker) checkFile(file *ast.File) {
 }
 
 func (c checker) checkTypeBlock(decl *ast.GenDecl) {
-	var exported string
+	var unexported string
 
 	for _, spec := range decl.Specs {
 		typeSpec, ok := spec.(*ast.TypeSpec)
@@ -127,11 +127,11 @@ func (c checker) checkTypeBlock(decl *ast.GenDecl) {
 
 		name := typeSpec.Name
 		switch {
-		case name.IsExported() && exported == "":
-			exported = name.Name
-		case !name.IsExported() && exported != "":
-			c.pass.Reportf(name.Pos(), "unexported type %s should be declared before exported type %s",
-				name.Name, exported)
+		case !name.IsExported() && unexported == "":
+			unexported = name.Name
+		case name.IsExported() && unexported != "":
+			c.pass.Reportf(name.Pos(), "exported type %s should be declared before unexported type %s",
+				name.Name, unexported)
 		}
 	}
 }

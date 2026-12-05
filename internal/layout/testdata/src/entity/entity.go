@@ -1,11 +1,6 @@
 package entity
 
 type (
-	userRow struct {
-		ID   int64  `db:"id"`
-		Name string `json:"name" db:"name"`
-	}
-
 	Order struct {
 		ID int64 `gorm:"primaryKey"`
 	}
@@ -15,6 +10,11 @@ type (
 	}
 
 	Status int // want `type Status is not an entity and should not be declared in entity.go`
+
+	userRow struct {
+		ID   int64  `db:"id"`
+		Name string `json:"name" db:"name"`
+	}
 )
 
 func NewOrder() *Order { return &Order{} }

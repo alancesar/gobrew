@@ -69,23 +69,6 @@ var (
 )
 
 type (
-	// block is the raw text of a style or a category: its header and lines.
-	block struct {
-		style    *Style
-		category int
-		lines    []string
-	}
-
-	// splitter cuts the lines into one block per category introduction and per
-	// style.
-	splitter struct {
-		blocks     []block
-		categories []Category
-		cur        *block
-		category   int // -1 outside the categories
-		appendixB  bool
-	}
-
 	// Category is a BJCP category, numbered 1 to 34.
 	Category struct {
 		ID   int
@@ -113,6 +96,23 @@ type (
 		Styles     []Style
 		// TagReference lists the tags of the "Style Tag Reference" table.
 		TagReference []string
+	}
+
+	// block is the raw text of a style or a category: its header and lines.
+	block struct {
+		style    *Style
+		category int
+		lines    []string
+	}
+
+	// splitter cuts the lines into one block per category introduction and per
+	// style.
+	splitter struct {
+		blocks     []block
+		categories []Category
+		cur        *block
+		category   int // -1 outside the categories
+		appendixB  bool
 	}
 )
 
