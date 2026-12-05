@@ -89,7 +89,8 @@ What was done instead (following the book):
       (1.040 × 5/3 → 1.0667) instead of the diluted OG. Daniels with pellets
       gives 36.4 IBU, as in the book; whole hops 29.7; Rager 36.1;
       Tinseth 26.6.
-- [ ] Not done: no pre-boil volume input.
+- [x] **Decided: no pre-boil volume input.** The pre-boil volume plays no
+      part in any formula.
 
 ## 2. Gravity diluted twice when water is added after the boil — **accepted**
 
@@ -324,7 +325,9 @@ What it adds (not applied):
       per-addition factor. The library keeps the book's total-IBU factor
       (item 7) and its fixed-point iteration, which converges to the root
       of the same quadratic for the total.
-- [ ] Garetz's other factors, not applied by `GaretzMethod` (item 5): hop form
+- [x] **Decided: not implemented.** Garetz's other factors, not applied by
+      `GaretzMethod` (item 5), which keeps gravity, hopping rate and
+      elevation only: hop form
       1.1 for pellets boiled 10–30 min; storage `e^(−k M_t M_st t)`; hop bag
       0.9 / 0.8; yeast flocculation 0.95 / 1.0 / 1.05; filtration 1.0–0.975.
       Few tools apply them (item 13): Alchemy Overlord's Garetz calculator
