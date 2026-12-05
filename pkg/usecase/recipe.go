@@ -8,29 +8,31 @@ import (
 	"gobrew/pkg/recipe/style"
 )
 
-// RecipeRepository stores recipes.
-type RecipeRepository interface {
-	// Create stores the recipe, ignoring its ID, and returns the new ID. The
-	// style and the ingredients refer to the catalog by slug; an empty slug
-	// means none.
-	Create(ctx context.Context, r recipe.Recipe) (int64, error)
-	// Get returns the recipe with the ID, with its style's ranges, or an
-	// error wrapping [ErrNotFound].
-	Get(ctx context.Context, id int64) (recipe.Recipe, error)
-	// List returns every recipe, ordered by ID.
-	List(ctx context.Context) ([]recipe.Recipe, error)
-	// Update replaces the recipe with the ID of r, ingredients included, or
-	// returns an error wrapping [ErrNotFound].
-	Update(ctx context.Context, r recipe.Recipe) error
-	// Delete removes the recipe with the ID and its ingredients, or returns
-	// an error wrapping [ErrNotFound].
-	Delete(ctx context.Context, id int64) error
-}
+type (
+	// RecipeRepository stores recipes.
+	RecipeRepository interface {
+		// Create stores the recipe, ignoring its ID, and returns the new ID. The
+		// style and the ingredients refer to the catalog by slug; an empty slug
+		// means none.
+		Create(ctx context.Context, r recipe.Recipe) (int64, error)
+		// Get returns the recipe with the ID, with its style's ranges, or an
+		// error wrapping [ErrNotFound].
+		Get(ctx context.Context, id int64) (recipe.Recipe, error)
+		// List returns every recipe, ordered by ID.
+		List(ctx context.Context) ([]recipe.Recipe, error)
+		// Update replaces the recipe with the ID of r, ingredients included, or
+		// returns an error wrapping [ErrNotFound].
+		Update(ctx context.Context, r recipe.Recipe) error
+		// Delete removes the recipe with the ID and its ingredients, or returns
+		// an error wrapping [ErrNotFound].
+		Delete(ctx context.Context, id int64) error
+	}
 
-// Recipe creates, reads, updates and deletes recipes.
-type Recipe struct {
-	repository RecipeRepository
-}
+	// Recipe creates, reads, updates and deletes recipes.
+	Recipe struct {
+		repository RecipeRepository
+	}
+)
 
 // NewRecipe returns the recipe use case on the repository.
 func NewRecipe(repository RecipeRepository) *Recipe {

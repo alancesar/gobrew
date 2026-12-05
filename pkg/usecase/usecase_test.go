@@ -19,12 +19,14 @@ import (
 	"gobrew/pkg/usecase"
 )
 
-// memory is an in-memory repository; id reads the ID of a value.
-type memory[T any] struct {
-	items map[int64]T
-	next  int64
-	id    func(T) int64
-}
+type (
+	// memory is an in-memory repository; id reads the ID of a value.
+	memory[T any] struct {
+		items map[int64]T
+		next  int64
+		id    func(T) int64
+	}
+)
 
 func newMemory[T any](id func(T) int64) *memory[T] {
 	return &memory[T]{items: map[int64]T{}, id: id}
@@ -74,32 +76,6 @@ func (m *memory[T]) Delete(_ context.Context, id int64) error {
 	delete(m.items, id)
 
 	return nil
-}
-
-func biab() equipment.Profile {
-	return equipment.Profile{
-		Name:             "Panela única 40 L · BIAB",
-		BatchSize:        volume.NewInLiter(23),
-		PreBoilVolume:    volume.NewInLiter(28),
-		Efficiency:       0.72,
-		BoilTime:         60,
-		BitternessMethod: hop.TinsethMethod,
-	}
-}
-
-func smash() recipe.Recipe {
-	return recipe.Recipe{
-		Name:         "SMaSH",
-		Equipment:    biab(),
-		Fermentables: []recipe.Fermentable{{Name: "Pale Ale", Quantity: mass.NewInKilogram(5), PPG: 37, Mashed: true}},
-		Yeast: recipe.Yeast{
-			Name:         "US-05",
-			Form:         yeast.DryForm,
-			Attenuation:  yeast.AttenuationRange{Min: 0.78, Max: 0.82},
-			Temperature:  yeast.TemperatureRange{Min: temperature.NewInCelsius(18), Max: temperature.NewInCelsius(22)},
-			Flocculation: yeast.MediumFlocculation,
-		},
-	}
 }
 
 func TestEquipment(t *testing.T) {
@@ -245,5 +221,31 @@ func TestRecipe_UpdateDelete(t *testing.T) {
 
 	if err := uc.Delete(ctx, created.ID); !errors.Is(err, usecase.ErrNotFound) {
 		t.Errorf("Delete() twice error = %v, want %v", err, usecase.ErrNotFound)
+	}
+}
+
+func biab() equipment.Profile {
+	return equipment.Profile{
+		Name:             "Panela única 40 L · BIAB",
+		BatchSize:        volume.NewInLiter(23),
+		PreBoilVolume:    volume.NewInLiter(28),
+		Efficiency:       0.72,
+		BoilTime:         60,
+		BitternessMethod: hop.TinsethMethod,
+	}
+}
+
+func smash() recipe.Recipe {
+	return recipe.Recipe{
+		Name:         "SMaSH",
+		Equipment:    biab(),
+		Fermentables: []recipe.Fermentable{{Name: "Pale Ale", Quantity: mass.NewInKilogram(5), PPG: 37, Mashed: true}},
+		Yeast: recipe.Yeast{
+			Name:         "US-05",
+			Form:         yeast.DryForm,
+			Attenuation:  yeast.AttenuationRange{Min: 0.78, Max: 0.82},
+			Temperature:  yeast.TemperatureRange{Min: temperature.NewInCelsius(18), Max: temperature.NewInCelsius(22)},
+			Flocculation: yeast.MediumFlocculation,
+		},
 	}
 }
