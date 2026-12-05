@@ -32,16 +32,6 @@ var (
 	}
 )
 
-// danielsUtilizationTable returns the utilization table for form: the pellet
-// table for [PelletHopForm] and the whole hop table otherwise.
-func danielsUtilizationTable(form Form) rangeTable {
-	if form == PelletHopForm {
-		return danielsPelletUtilizationTable
-	}
-
-	return danielsWholeUtilizationTable
-}
-
 // expectedDanielsBitterness implements Ray Daniels' formula for each
 // addition of h:
 //
@@ -66,4 +56,14 @@ func (h Hops) expectedDanielsBitterness(r BitternessRequest) []float64 {
 	}
 
 	return additions
+}
+
+// danielsUtilizationTable returns the utilization table for form: the pellet
+// table for [PelletHopForm] and the whole hop table otherwise.
+func danielsUtilizationTable(form Form) rangeTable {
+	if form == PelletHopForm {
+		return danielsPelletUtilizationTable
+	}
+
+	return danielsWholeUtilizationTable
 }
