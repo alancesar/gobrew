@@ -1,0 +1,110 @@
+-- Recipe schema (PostgreSQL).
+--
+-- Depends on style_schema.sql, fermentable_schema.sql, hop_schema.sql and
+-- equipment_schema.sql.
+--
+-- Column names follow gobrew/pkg/recipe.Recipe and its ingredient types:
+--   recipe                  -> Recipe; the equipment columns are the recipe's own copy of
+--                              equipment.Profile (see equipment_schema.sql), and
+--                              equipment_profile_id is the profile it came from
+--   recipe_fermentable      -> Recipe.Fermentables (recipe.Fermentable)
+--   recipe_hop              -> Recipe.Hops (recipe.Hop)
+--   recipe_yeast            -> Recipe.Yeast (recipe.Yeast); the strain is copied, since
+--                              there is no yeast catalog
+--
+-- Ingredients keep their own name and values, so editing the recipe or the
+-- catalog does not change the other; fermentable_id and hop_id point to the
+-- catalog entry they came from, if any. position keeps the order of the list.
+-- Volumes are in liters, masses in grams, temperatures in °C, fractions are
+-- decimal (0.055 means 5.5%).
+
+BEGIN;
+
+CREATE TABLE recipe (
+    id                   BIGINT       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    name                 TEXT         NOT NULL CHECK (name <> ''),
+    style_id             BIGINT       REFERENCES style (id),
+    equipment_profile_id BIGINT       REFERENCES equipment_profile (id) ON DELETE SET NULL,
+    batch_size_l         NUMERIC(7,3) NOT NULL CHECK (batch_size_l > 0),
+    pre_boil_volume_l    NUMERIC(7,3) NOT NULL CHECK (pre_boil_volume_l > 0),
+    post_boil_volume_l   NUMERIC(7,3)          CHECK (post_boil_volume_l > 0),
+    efficiency           NUMERIC(4,3) NOT NULL CHECK (efficiency > 0 AND efficiency <= 1),
+    boil_time_min        SMALLINT     NOT NULL CHECK (boil_time_min > 0),
+    bitterness_method    TEXT         NOT NULL
+                         CHECK (bitterness_method IN ('tinseth', 'rager', 'daniels', 'garetz')),
+    elevation_m          NUMERIC(6,1) NOT NULL DEFAULT 0,
+    notes                TEXT         NOT NULL DEFAULT '',
+    created_at           TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    updated_at           TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+
+CREATE TABLE recipe_fermentable (
+    recipe_id      BIGINT       NOT NULL REFERENCES recipe (id) ON DELETE CASCADE,
+    position       SMALLINT     NOT NULL CHECK (position > 0),
+    fermentable_id BIGINT       REFERENCES fermentable (id) ON DELETE SET NULL,
+    name           TEXT         NOT NULL,
+    quantity_g     NUMERIC(9,2) NOT NULL CHECK (quantity_g > 0),
+    color          NUMERIC(5,1) NOT NULL CHECK (color >= 0),
+    ppg            NUMERIC(5,2) NOT NULL CHECK (ppg >= 0),
+    mashed         BOOLEAN      NOT NULL,
+    late_addition  BOOLEAN      NOT NULL DEFAULT FALSE,
+    PRIMARY KEY (recipe_id, position)
+);
+
+CREATE TABLE recipe_hop (
+    recipe_id   BIGINT       NOT NULL REFERENCES recipe (id) ON DELETE CASCADE,
+    position    SMALLINT     NOT NULL CHECK (position > 0),
+    hop_id      BIGINT       REFERENCES hop (id) ON DELETE SET NULL,
+    name        TEXT         NOT NULL,
+    quantity_g  NUMERIC(8,2) NOT NULL CHECK (quantity_g > 0),
+    alpha_acids NUMERIC(5,4) NOT NULL CHECK (alpha_acids BETWEEN 0 AND 1),
+    form        TEXT         NOT NULL CHECK (form IN ('pellet', 'whole')),
+    application TEXT         NOT NULL CHECK (application IN ('boil', 'dry_hopping')),
+    duration    SMALLINT     NOT NULL CHECK (duration >= 0),
+    PRIMARY KEY (recipe_id, position)
+);
+
+CREATE TABLE recipe_yeast (
+    recipe_id         BIGINT       PRIMARY KEY REFERENCES recipe (id) ON DELETE CASCADE,
+    name              TEXT         NOT NULL,
+    laboratory        TEXT         NOT NULL,
+    product           TEXT         NOT NULL,
+    quantity_g        NUMERIC(7,2) CHECK (quantity_g >= 0),
+    starter_volume_l  NUMERIC(6,3) CHECK (starter_volume_l > 0),
+    form              TEXT         NOT NULL CHECK (form IN ('dry', 'liquid')),
+    attenuation_min   NUMERIC(4,3) NOT NULL CHECK (attenuation_min >= 0 AND attenuation_min < 1),
+    attenuation_max   NUMERIC(4,3) NOT NULL CHECK (attenuation_max >= 0 AND attenuation_max < 1),
+    temperature_min_c NUMERIC(4,1) NOT NULL,
+    temperature_max_c NUMERIC(4,1) NOT NULL,
+    flocculation      TEXT         NOT NULL
+                      CHECK (flocculation IN ('low', 'medium', 'high', 'very high')),
+    CHECK (attenuation_min <= attenuation_max),
+    CHECK (temperature_min_c <= temperature_max_c)
+);
+
+CREATE INDEX recipe_style_id_idx                   ON recipe (style_id);
+CREATE INDEX recipe_equipment_profile_id_idx       ON recipe (equipment_profile_id);
+CREATE INDEX recipe_fermentable_fermentable_id_idx ON recipe_fermentable (fermentable_id);
+CREATE INDEX recipe_hop_hop_id_idx                 ON recipe_hop (hop_id);
+
+COMMENT ON COLUMN recipe.style_id             IS 'Target style; NULL for a recipe without one';
+COMMENT ON COLUMN recipe.equipment_profile_id IS 'Profile the batch values were copied from; changing them does not change the profile';
+COMMENT ON COLUMN recipe.post_boil_volume_l   IS 'Volume in the kettle at the end of the boil, in liters; NULL means the batch size';
+COMMENT ON COLUMN recipe.efficiency           IS 'Brewhouse efficiency into the kettle, as a decimal fraction (0.72 = 72%)';
+
+COMMENT ON COLUMN recipe_fermentable.fermentable_id IS 'Catalog entry the ingredient came from; NULL for a custom one';
+COMMENT ON COLUMN recipe_fermentable.color          IS 'Malt color rating in degrees Lovibond';
+COMMENT ON COLUMN recipe_fermentable.ppg            IS 'Gravity points per pound per US gallon';
+COMMENT ON COLUMN recipe_fermentable.mashed         IS 'Whether the ingredient goes through the mash (affected by brewhouse efficiency)';
+COMMENT ON COLUMN recipe_fermentable.late_addition  IS 'Whether the ingredient is added during the boil, after the pre-boil reading';
+
+COMMENT ON COLUMN recipe_hop.hop_id      IS 'Catalog entry the hop came from; NULL for a custom one';
+COMMENT ON COLUMN recipe_hop.alpha_acids IS 'Alpha acid content, as a decimal fraction (0.125 = 12.5%)';
+COMMENT ON COLUMN recipe_hop.duration    IS 'Boil time in minutes for boil, contact time in days for dry_hopping';
+
+COMMENT ON COLUMN recipe_yeast.quantity_g       IS 'Total amount pitched, in grams; NULL when not given';
+COMMENT ON COLUMN recipe_yeast.starter_volume_l IS 'Starter volume, in liters; NULL means no starter';
+COMMENT ON COLUMN recipe_yeast.attenuation_min  IS 'Lowest apparent attenuation, as a decimal fraction';
+COMMENT ON COLUMN recipe_yeast.attenuation_max  IS 'Highest apparent attenuation, as a decimal fraction';
+
+COMMIT;
