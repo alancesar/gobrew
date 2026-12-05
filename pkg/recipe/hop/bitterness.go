@@ -19,9 +19,9 @@ const (
 	// RagerMethod uses Jackie Rager's formula, which tends to give higher
 	// values than Tinseth for long boils.
 	RagerMethod Method = "rager"
-	// DanielsMethod uses Ray Daniels' table-based utilization ("Designing
-	// Great Beers", chapter 9). With [BitternessRequest.HopConcentration]
-	// it also applies the book's hop concentration factor.
+	// DanielsMethod uses Ray Daniels' table-based utilization, optionally
+	// with the hop concentration factor (see
+	// [BitternessRequest.HopConcentration]).
 	DanielsMethod Method = "daniels"
 	// GaretzMethod uses Mark Garetz's formula, with gravity, elevation
 	// (see [BitternessRequest.ElevationInMeters]) and hopping rate factors.
@@ -55,11 +55,9 @@ var formulas = map[Method]func(Hops, BitternessRequest) []float64{
 
 // BitternessRequest holds the inputs of [Hops.ExpectedBitterness].
 type BitternessRequest struct {
-	// WortGravity is the gravity in the boil kettle at the end of the boil,
-	// before any water is added. It is used as is as the boil gravity
-	// (Daniels, "Designing Great Beers", chapter 9, C_gravity of equation
-	// IBU #1); it is not a diluted original gravity. For a full boil it
-	// equals the original gravity.
+	// WortGravity is the boil gravity: the gravity in the kettle at the end
+	// of the boil, before any water is added. For a full boil it equals the
+	// original gravity; for a concentrated boil topped up it is higher.
 	WortGravity density.Density
 	// WortVolume is the volume at the end of the boil.
 	WortVolume volume.Volume
@@ -72,10 +70,8 @@ type BitternessRequest struct {
 	// ElevationInMeters is the brewery elevation above sea level, in
 	// meters; zero means sea level. Only [GaretzMethod] uses it.
 	ElevationInMeters float64
-	// HopConcentration applies Daniels' hop concentration factor (chapter
-	// 9, table 9.5) to every boil addition. Only [DanielsMethod] uses it;
-	// the default, false, leaves it out, as the book presents it as an
-	// optional refinement.
+	// HopConcentration applies the hop concentration factor to every boil
+	// addition. Only [DanielsMethod] uses it; it is off by default.
 	HopConcentration bool
 }
 
@@ -134,27 +130,22 @@ func (t rangeTable) get(target int) float64 {
 	return t.above
 }
 
-// calculateGravityAdjustment returns the Rager/Daniels/Garetz gravity
-// adjustment for boil gravity gb. Worts at or below cutoffGravity need no
-// adjustment, so it is never negative.
+// calculateGravityAdjustment returns the gravity adjustment used by Rager,
+// Daniels and Garetz for the boil gravity gb:
 //
-// gb is the gravity of the wort in the boil kettle. Daniels ("Designing Great
-// Beers", chapter 9, the C_gravity correction of equation IBU #1) defines it
-// as the specific gravity of the wort in the kettle and states that the
-// correction is never below 1. For a full boil it is the original gravity;
-// for a concentrated boil topped up in the fermenter it is the higher kettle
-// gravity. The callers pass the gravity at the end of the boil, before any
-// water is added, which already is that kettle gravity, so it must not be
-// scaled by the final/boil volume ratio.
+//	GA = max(0, (gb − 1.050) / 0.2)
+//
+// gb is the end-of-boil kettle gravity, used as is.
 func calculateGravityAdjustment(gb float64) float64 {
 	return max(0, (gb-cutoffGravity)/0.2)
 }
 
-// finalVolume returns the volume V used by the IBU formulas. Daniels
-// ("Designing Great Beers", chapter 9, equation IBU #1) defines it as the
-// larger of the final kettle volume and the volume in the fermenter: water
-// added after the boil dilutes the iso-alpha acids, but wort lost after the
-// boil (trub, hops, kettle dead space) does not concentrate them.
+// finalVolume returns the volume V used by the IBU formulas:
+//
+//	V = max(WortVolume, BatchSize)
+//
+// Water added after the boil dilutes the bitterness; wort lost after the boil
+// does not concentrate it.
 func (r BitternessRequest) finalVolume() volume.Volume {
 	if r.WortVolume.InLiters() > r.BatchSize.InLiters() {
 		return r.WortVolume
@@ -163,14 +154,14 @@ func (r BitternessRequest) finalVolume() volume.Volume {
 	return r.BatchSize
 }
 
-// calculateBignessFactor returns Tinseth's bigness factor, which accounts for
-// lower utilization in higher-gravity worts.
+// calculateBignessFactor returns Tinseth's bigness factor,
+// 1.65 × 0.000125^(sg − 1), which lowers utilization as gravity rises.
 func calculateBignessFactor(sg float64) float64 {
 	return 1.65 * math.Pow(0.000125, sg-1)
 }
 
-// calculateBoilTimeFactor returns Tinseth's boil time factor for a boil of
-// minutes.
+// calculateBoilTimeFactor returns Tinseth's boil time factor,
+// 1 − e^(−0.04 × minutes).
 func calculateBoilTimeFactor(minutes float64) float64 {
 	return 1 - math.Exp(-0.04*minutes)
 }
@@ -190,17 +181,15 @@ func (r BitternessRequest) concentrationRatio() float64 {
 	return r.finalVolume().InUSGallons() / r.WortVolume.InUSGallons()
 }
 
-// hoppingRateFactor solves Garetz's hopping rate factor, which Daniels calls
-// the hop concentration factor ("Designing Great Beers", chapter 9, table
-// 9.5):
+// hoppingRateFactor solves the hopping rate factor (Garetz), also called the
+// hop concentration factor (Daniels):
 //
-//	HF = (final vol. ÷ boil vol.) × IBU / 260 + 1
+//	HF = concentration × IBU / 260 + 1
 //
-// where IBU is the book's "desired IBU", the total of every boil addition.
-// base is that total without HF, so IBU = base / HF; since HF depends on the
-// IBU, it is solved by fixed-point iteration, starting from base.
-// concentration is the final to boil volume ratio (see
-// [BitternessRequest.concentrationRatio]).
+// IBU is the total of every boil addition, base / HF, where base is that total
+// without HF. Since HF depends on the IBU, it is solved by fixed-point
+// iteration starting from base. concentration is
+// [BitternessRequest.concentrationRatio].
 func hoppingRateFactor(base, concentration float64) float64 {
 	hf := 1.0
 	ibu := base

@@ -70,7 +70,7 @@ type GravityRequest struct {
 // Gravity holds the gravities estimated by [List.ExpectedGravity].
 type Gravity struct {
 	// PostBoil is the gravity in the kettle at the end of the boil, before
-	// any water is added: the wortGravity the IBU formulas take.
+	// any water is added: the boil gravity the IBU formulas take.
 	PostBoil density.Density
 	// Original is the gravity in the fermenter (OG).
 	Original density.Density
@@ -81,18 +81,13 @@ type Gravity struct {
 // ExpectedGravity estimates the end-of-boil, original and final gravities of
 // a batch.
 //
-// The points (PPG × lb, times the efficiency for mashed ingredients) are
-// spread over the post-boil volume to give the kettle gravity. The original
-// gravity is that kettle gravity, diluted only if water is added after the
-// boil: the points are divided by the larger of the post-boil volume and the
-// batch size, the same rule Daniels uses for the final volume of the IBU
-// equation ("Designing Great Beers", chapter 9). For example, 266 points
-// ending the boil at 5.5 gal give 1.048 in the kettle and in a 5 gal
-// fermenter; boiled down to 3 gal and topped up to 5 gal they give 1.089 in
-// the kettle and 1.053 in the fermenter.
+//	points   = Σ PPG × lb (× efficiency if mashed)
+//	PostBoil = 1 + points ÷ PostBoilVolume_gal ÷ 1000
+//	Original = 1 + points ÷ max(PostBoilVolume, BatchSize)_gal ÷ 1000
+//	Final    = OG − (OG − 1) × attenuation
 //
-// The final gravity is OG − (OG − 1) × attenuation. Zero volumes give ±Inf or
-// NaN.
+// Water added after the boil dilutes the original gravity; wort lost after
+// the boil does not concentrate it. Zero volumes give ±Inf or NaN.
 func (fl List) ExpectedGravity(r GravityRequest) Gravity {
 	postBoilVolume := r.PostBoilVolume
 	if postBoilVolume.Amount() == 0 {
@@ -141,13 +136,14 @@ func (fl List) PreBoilEfficiency(measured density.Density, wortCollected volume.
 	return fl.efficiency(measured, wortCollected, true)
 }
 
-// ExpectedColor estimates the beer color for the given batch size using the
-// Morey equation: SRM = 1.4922 × MCU^0.6859.
+// ExpectedColor estimates the beer color for the given batch size with
+// Morey's equation:
 //
-// MCU = Σ (malt rating in °L × lb) ÷ US gal in the fermenter, as defined by
-// Daniels ("Designing Great Beers", chapter 7). The malt rating comes from
-// [color.Color.MaltRating]: SRM and °L ratings are the same for malts. A zero
-// batchSize gives +Inf or NaN.
+//	MCU = Σ (malt rating in °L × lb) ÷ batch size in US gal
+//	SRM = 1.4922 × MCU^0.6859
+//
+// The malt rating comes from [color.Color.MaltRating]. A zero batchSize gives
+// +Inf or NaN.
 func (fl List) ExpectedColor(batchSize volume.Volume) color.Color {
 	var mcu float64
 	for _, f := range fl {

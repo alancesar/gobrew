@@ -78,8 +78,11 @@ Paper MCP tools to read them when a feature depends on a screen.
 ## Conventions
 
 - **The book is the source of truth** for formulas: Daniels, *Designing
-  Great Beers*. Where it is silent, follow the rules above. Cite the
-  chapter, equation or table in doc comments.
+  Great Beers*. Where it is silent, follow the rules above.
+- **Doc comments are concise:** state the formula and its inputs, naming the
+  author when it identifies the method (Tinseth, Rager, Garetz, Morey,
+  Hall). No source citations (books, chapters, tables, articles, TODO.md):
+  those belong in the README.
 - Formulas return unrounded values; rounding happens on presentation.
 - Units follow the book: avoirdupois ounces and US gallons.
 - Tests cover the book's worked examples and the reference cases in the

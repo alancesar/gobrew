@@ -367,6 +367,25 @@ software. The book's own guidance is table 7.10, an approximate correlation;
 Morey falls inside it up to about MCU 25 and runs slightly darker above.
 Treat the result as an estimate: the process drives much of the color.
 
+## Alcohol
+
+`alcohol.CalculateStrength(og, fg)` returns the alcohol by volume and by
+weight and the apparent attenuation, as decimal fractions:
+
+$$ABV = \frac{76.08 \times (OG - FG)}{1.775 - OG} \times \frac{FG}{0.794} \div 100$$
+
+$$ABW = \frac{ABV \times 0.789}{FG}$$
+
+$$\text{attenuation} = \frac{OG - FG}{OG - 1}$$
+
+- The ABV formula is more accurate than `(OG − FG) × 131.25` for strong
+  beers.
+- 0.789 g/mL is the density of ethanol at 20 °C (0.78924 in the *CRC
+  Handbook of Chemistry and Physics*); the beer density is approximated by
+  its final gravity.
+- An OG of 1.000 makes the attenuation NaN; an OG of 1.775 or above makes the
+  ABV infinite or invalid.
+
 ## Refractometer, BU:GU and priming
 
 - **Pre-boil / OG refractometer reading:** `density.FromRefractometer(brix, wcf)`
@@ -423,6 +442,8 @@ temperature.
   *Zymurgy* vol. 18 no. 2, Summer 1995. Residual CO₂ fit.
 - John Palmer, *How to Brew*, section 5.5 "Hop Bittering Calculations".
   Tinseth worked example (a test case).
+- *CRC Handbook of Chemistry and Physics*. CRC Press. Density of ethanol at
+  20 °C.
 - Beer Judge Certification Program, *2015 Style Guidelines: Beer Style
   Guidelines*, edited by Gordon Strong and Kristen England. BJCP, Inc., 2015.
   Available at [bjcp.org](https://www.bjcp.org/). Source of the style
