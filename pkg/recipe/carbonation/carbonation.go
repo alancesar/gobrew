@@ -82,8 +82,9 @@ func (s Sugar) GramsPerLiterPerVolume() float64 {
 //	3.0378 − 0.050062·T + 0.00026555·T²
 //
 // This is not from Daniels' book. It is the fit widely published in homebrew
-// carbonation calculators and brewing references; the original author is not
-// known to this library, so no citation is given.
+// carbonation calculators, which attribute it to Michael L. Hall, "Brew by
+// the Numbers: Add Up What's in Your Beer", Zymurgy vol. 18 no. 2, Summer
+// 1995. The article itself was not checked (see TODO.md section 12).
 func ResidualCO2(highestFermentationTemperature temperature.Temperature) float64 {
 	f := highestFermentationTemperature.InFahrenheit()
 
