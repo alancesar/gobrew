@@ -51,13 +51,13 @@ if err != nil {
 	return err
 }
 
-fmt.Printf("%.1f IBU\n", ibu.Total)
+fmt.Printf("%.1f IBU\n", ibu.Total())
 for i, value := range ibu.Additions { // aligned with hops, 0 for dry hops
 	fmt.Printf("hop %d: %.1f IBU\n", i, value)
 }
 ```
 
-`Additions` has one value per hop, in the order of the slice, and `Total` is
+`Additions` has one value per hop, in the order of the slice, and `Total()` returns
 their sum. An unknown method returns an error wrapping `hop.ErrUnknownMethod`.
 A zero volume gives ±Inf or NaN: the formulas divide by it.
 

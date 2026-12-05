@@ -126,8 +126,8 @@ func TestHops_ExpectedBitterness_PalmerExample(t *testing.T) {
 		t.Fatalf("ExpectedBitterness() error = %v", err)
 	}
 
-	if !numeric.Compare(got.Total, 31.35, 2) {
-		t.Errorf("Total = %v, want 31.35", got.Total)
+	if !numeric.Compare(got.Total(), 31.35, 2) {
+		t.Errorf("Total = %v, want 31.35", got.Total())
 	}
 
 	if !numeric.Compare(got.Additions[0], 25, 0) || !numeric.Compare(got.Additions[1], 6, 0) {
@@ -135,11 +135,10 @@ func TestHops_ExpectedBitterness_PalmerExample(t *testing.T) {
 	}
 }
 
-// TestHops_ExpectedBitterness_AdditionsAddUpToTotal checks, for every method,
-// that Additions is aligned with the hops (0 for dry hops) and adds up to
-// Total, including the methods whose hopping rate factor comes from the
-// total.
-func TestHops_ExpectedBitterness_AdditionsAddUpToTotal(t *testing.T) {
+// TestHops_ExpectedBitterness_AdditionsAlignedWithHops checks, for every method,
+// that Additions is aligned with the hops (0 for dry hops), including the
+// methods whose hopping rate factor comes from the total.
+func TestHops_ExpectedBitterness_AdditionsAlignedWithHops(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
@@ -178,10 +177,6 @@ func TestHops_ExpectedBitterness_AdditionsAddUpToTotal(t *testing.T) {
 
 			if got.Additions[3] != 0 {
 				t.Errorf("dry hop addition = %v, want 0", got.Additions[3])
-			}
-
-			if !numeric.Compare(sum(got.Additions), got.Total, 9) {
-				t.Errorf("sum(Additions) = %v, want Total %v", sum(got.Additions), got.Total)
 			}
 		})
 	}
@@ -229,7 +224,7 @@ func TestHops_ExpectedBitterness_UnknownMethod(t *testing.T) {
 		t.Errorf("ExpectedBitterness() error = %v, want %v", err, ErrUnknownMethod)
 	}
 
-	if got.Additions != nil || got.Total != 0 {
+	if got.Additions != nil || got.Total() != 0 {
 		t.Errorf("ExpectedBitterness() = %+v, want zero value", got)
 	}
 }
@@ -282,7 +277,7 @@ func assertBitterness(t *testing.T, got Bitterness, wantAdditions []float64, wan
 		}
 	}
 
-	if !numeric.Compare(got.Total, wantTotal, 2) {
-		t.Errorf("Total = %v, want %v", got.Total, wantTotal)
+	if !numeric.Compare(got.Total(), wantTotal, 2) {
+		t.Errorf("Total = %v, want %v", got.Total(), wantTotal)
 	}
 }

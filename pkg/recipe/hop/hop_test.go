@@ -19,7 +19,7 @@ func total(t *testing.T, h Hops, r BitternessRequest) float64 {
 		t.Fatalf("ExpectedBitterness() error = %v", err)
 	}
 
-	return got.Total
+	return got.Total()
 }
 
 // TestHops_ExpectedBitterness reproduces the worked example of Ray Daniels,

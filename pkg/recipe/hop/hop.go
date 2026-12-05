@@ -83,7 +83,7 @@ func (h Hops) Filter(applicationType ApplicationType) Hops {
 //
 // [Bitterness.Additions] is aligned with h: element i is the bitterness of
 // h[i], and 0 for additions that are not [BoilApplication] (dry hops add no
-// bitterness). [Bitterness.Total] is their sum.
+// bitterness). [Bitterness.Total] returns their sum.
 //
 // A zero WortVolume or BatchSize gives ±Inf or NaN values: the formulas
 // divide by the final volume, and Garetz (and Daniels with
@@ -104,7 +104,7 @@ func (h Hops) ExpectedBitterness(r BitternessRequest) (Bitterness, error) {
 		return Bitterness{}, fmt.Errorf("%w: %q", ErrUnknownMethod, r.Method)
 	}
 
-	return Bitterness{Additions: additions, Total: sum(additions)}, nil
+	return Bitterness{Additions: additions}, nil
 }
 
 // perBoilAddition returns a slice aligned with h whose element i is ibu(h[i])

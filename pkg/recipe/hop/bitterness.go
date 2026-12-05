@@ -76,8 +76,12 @@ type Bitterness struct {
 	// [Hops.ExpectedBitterness]: element i is the bitterness of hop i, and
 	// 0 for additions that are not boiled (dry hops).
 	Additions []float64
-	// Total is the sum of Additions.
-	Total float64
+}
+
+// Total returns the sum of Additions, in IBU. It is computed on each call, so
+// it always agrees with Additions.
+func (b Bitterness) Total() float64 {
+	return sum(b.Additions)
 }
 
 // cutoffGravity is the boil gravity above which Rager, Daniels and Garetz
