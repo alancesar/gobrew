@@ -122,7 +122,7 @@ Paper MCP tools to read them when a feature depends on a screen.
   1. one `const (...)`, with a blank line between groups of unrelated
      constants;
   2. one `var (...)`: sentinel errors, maps and other initializations;
-  3. one `type (...)`: unexported types first, then exported, each in the
+  3. one `type (...)`: exported types first, then unexported, each in the
      order they appear;
   4. constructors: `New` (or `New<Suffix>`) for the type named after the
      package, `New<Type>` for the others;

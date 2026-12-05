@@ -24,10 +24,6 @@ var (
 )
 
 type (
-	// overrideKey identifies a style by its code and name, since 21B and 27A
-	// group several styles under one code.
-	overrideKey struct{ Code, Name string }
-
 	// Override holds what the guidelines do not give: a stable slug, the
 	// country of origin and the recommended glass.
 	Override struct {
@@ -56,6 +52,10 @@ type (
 		// table.
 		Unlisted []string
 	}
+
+	// overrideKey identifies a style by its code and name, since 21B and 27A
+	// group several styles under one code.
+	overrideKey struct{ Code, Name string }
 )
 
 // ReadOverrides reads the CSV with the columns bjcp_id, name, slug, country
