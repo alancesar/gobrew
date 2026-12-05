@@ -50,10 +50,9 @@ screen.
   on screen 02 (OG, FG, pre-boil gravity, ABV, IBU per addition, color,
   BU:GU, GU and % of grist, style verdicts). Schema in
   `seed/recipe_schema.sql`. Stored with `usecase.Recipe` (create, get,
-  list) in `postgres.RecipeRepository`; the style is referenced by its slug
-  and read back with its ranges. Missing: update and delete, and the link
-  of each ingredient to its catalog entry (`fermentable_id`, `hop_id` are
-  stored as NULL).
+  list, update, delete) in `postgres.RecipeRepository`; the style is
+  referenced by its slug and read back with its ranges, and each fermentable
+  and hop by the slug of its catalog entry (empty for a custom one).
 - ✅ **Equipment profile** (02 "Trocar perfil"): `equipment.Profile` with
   final, pre-boil and end-of-boil volumes, efficiency, boil time, IBU
   formula and elevation. Schema in `seed/equipment_schema.sql`. Stored
@@ -128,8 +127,9 @@ screen.
    pre-boil refractometer reading, a `Style` type with range checks, a
    `yeast` package, the fermentation projection (04), unit systems
    (metric / US). Nothing open in the library.
-2. Domain model and persistence: ✅ recipe and equipment (types, schema,
-   use cases and PostgreSQL repositories); batch, measurements, events,
+2. Domain model and persistence: ✅ recipe (create, read, update,
+   delete) and equipment (types, schema, use cases and PostgreSQL
+   repositories); equipment update and delete; batch, measurements, events,
    incidents, tasting.
 3. API, then the web and mobile app.
 

@@ -81,25 +81,35 @@ func addition(name, country string, grams, alpha float64, app hop.ApplicationTyp
 }
 
 // paleDoQuintal covers the optional values: a late sugar without maltster
-// or country, a hop without country, a dry hop and a yeast starter.
+// or country, a hop without country, a dry hop and a yeast starter. The
+// sugar and the first Cascade are custom; the other ingredients come from
+// the catalog.
 func paleDoQuintal(profile equipment.Profile) recipe.Recipe {
 	sugar := malt("Açúcar invertido", "", "", 0.3, 1, 46)
 	sugar.Mashed = false
 	sugar.LateAddition = true
 
+	pale := malt("Pale Ale", "Crisp", "GBR", 4.5, 3, 37)
+	pale.Slug = "crisp-malting-pale-ale-gbr"
+
+	crystal := malt("Crystal 40", "Briess", "USA", 0.4, 40, 34)
+	crystal.Slug = "briess-caramel-malt-40l-usa"
+
+	magnum := addition("Magnum", "DEU", 20, 0.12, hop.BoilApplication, 60)
+	magnum.Slug = "magnum"
+
+	dryHop := addition("Cascade", "USA", 50, 0.055, hop.DryHoppingApplication, 4)
+	dryHop.Slug = "cascade-us"
+
 	return recipe.Recipe{
-		Name:      "Pale do Quintal",
-		Style:     style.Style{Slug: "american-pale-ale"},
-		Equipment: profile,
-		Fermentables: []recipe.Fermentable{
-			malt("Pale Ale", "Crisp", "GBR", 4.5, 3, 37),
-			malt("Crystal 40", "Briess", "USA", 0.4, 40, 34),
-			sugar,
-		},
+		Name:         "Pale do Quintal",
+		Style:        style.Style{Slug: "american-pale-ale"},
+		Equipment:    profile,
+		Fermentables: []recipe.Fermentable{pale, crystal, sugar},
 		Hops: []recipe.Hop{
-			addition("Magnum", "DEU", 20, 0.12, hop.BoilApplication, 60),
+			magnum,
 			addition("Cascade", "", 30, 0.055, hop.BoilApplication, 5),
-			addition("Cascade", "USA", 50, 0.055, hop.DryHoppingApplication, 4),
+			dryHop,
 		},
 		Yeast: recipe.Yeast{
 			Name:         "SafAle American Ale",
@@ -258,6 +268,84 @@ func TestRecipeRepository_List(t *testing.T) {
 	}
 }
 
+// TestRecipeRepository_Update checks that an update replaces the recipe and
+// every ingredient list.
+func TestRecipeRepository_Update(t *testing.T) {
+	t.Parallel()
+
+	db := open(t)
+	ctx := t.Context()
+	uc := usecase.NewRecipe(postgres.NewRecipeRepository(db))
+
+	created, err := uc.Create(ctx, paleDoQuintal(biab()))
+	if err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+
+	want := created
+	want.Name = "Pale do Quintal v2"
+	want.Notes = ""
+	want.Style = style.Style{}
+	want.Equipment.Efficiency = 0.75
+	want.Fermentables = []recipe.Fermentable{created.Fermentables[1], created.Fermentables[0]}
+	want.Hops = created.Hops[:1]
+	want.Yeast.Starter = volume.Volume{}
+
+	if _, err := uc.Update(ctx, want); err != nil {
+		t.Fatalf("Update() error = %v", err)
+	}
+
+	got, err := uc.Get(ctx, created.ID)
+	if err != nil {
+		t.Fatalf("Get() error = %v", err)
+	}
+
+	if got.Name != want.Name || got.Notes != want.Notes || got.Style.Slug != "" ||
+		!same(got.Equipment.Efficiency, 0.75) {
+		t.Errorf("Get() = %q %q style %q efficiency %v, want %q %q no style 0.75",
+			got.Name, got.Notes, got.Style.Slug, got.Equipment.Efficiency, want.Name, want.Notes)
+	}
+
+	assertIngredients(t, got, want)
+}
+
+func TestRecipeRepository_Delete(t *testing.T) {
+	t.Parallel()
+
+	db := open(t)
+	ctx := t.Context()
+	uc := usecase.NewRecipe(postgres.NewRecipeRepository(db))
+
+	created, err := uc.Create(ctx, paleDoQuintal(biab()))
+	if err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+
+	if err := uc.Delete(ctx, created.ID); err != nil {
+		t.Fatalf("Delete() error = %v", err)
+	}
+
+	if _, err := uc.Get(ctx, created.ID); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("Get() after Delete() error = %v, want %v", err, usecase.ErrNotFound)
+	}
+
+	var ingredients int
+	if err := db.GetContext(ctx, &ingredients, `
+		SELECT (SELECT count(*) FROM recipe_fermentable WHERE recipe_id = $1)
+		     + (SELECT count(*) FROM recipe_hop WHERE recipe_id = $1)
+		     + (SELECT count(*) FROM recipe_yeast WHERE recipe_id = $1)`, created.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	if ingredients != 0 {
+		t.Errorf("%d ingredient rows left after Delete(), want 0", ingredients)
+	}
+
+	if err := uc.Delete(ctx, created.ID); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("Delete() twice error = %v, want %v", err, usecase.ErrNotFound)
+	}
+}
+
 func TestRecipeRepository_errors(t *testing.T) {
 	t.Parallel()
 
@@ -265,15 +353,79 @@ func TestRecipeRepository_errors(t *testing.T) {
 	ctx := t.Context()
 	uc := usecase.NewRecipe(postgres.NewRecipeRepository(db))
 
-	unknown := paleDoQuintal(biab())
-	unknown.Style = style.Style{Slug: "no-such-style"}
-
-	if _, err := uc.Create(ctx, unknown); !errors.Is(err, postgres.ErrUnknownStyle) {
-		t.Errorf("Create(unknown style) error = %v, want %v", err, postgres.ErrUnknownStyle)
+	stored, err := uc.Create(ctx, paleDoQuintal(biab()))
+	if err != nil {
+		t.Fatalf("Create() error = %v", err)
 	}
+
+	tests := []struct {
+		name string
+		edit func(*recipe.Recipe)
+		want error
+	}{
+		{
+			name: "unknown style",
+			edit: func(r *recipe.Recipe) { r.Style = style.Style{Slug: "no-such-style"} },
+			want: postgres.ErrUnknownStyle,
+		},
+		{
+			name: "unknown fermentable",
+			edit: func(r *recipe.Recipe) { r.Fermentables[0].Slug = "no-such-malt" },
+			want: postgres.ErrUnknownFermentable,
+		},
+		{
+			name: "unknown hop",
+			edit: func(r *recipe.Recipe) { r.Hops[1].Slug = "no-such-hop" },
+			want: postgres.ErrUnknownHop,
+		},
+	}
+
+	for _, tt := range tests {
+		r := paleDoQuintal(biab())
+		r.Name = "Unknown " + tt.name
+		tt.edit(&r)
+
+		if _, err := uc.Create(ctx, r); !errors.Is(err, tt.want) {
+			t.Errorf("Create(%s) error = %v, want %v", tt.name, err, tt.want)
+		}
+
+		r.ID = stored.ID
+		if _, err := uc.Update(ctx, r); !errors.Is(err, tt.want) {
+			t.Errorf("Update(%s) error = %v, want %v", tt.name, err, tt.want)
+		}
+	}
+
+	// The failed creates stored nothing, and the failed updates left the
+	// recipe as it was.
+	var count int
+	if err := db.GetContext(ctx, &count, "SELECT count(*) FROM recipe WHERE name LIKE 'Unknown %'"); err != nil {
+		t.Fatal(err)
+	}
+
+	if count != 0 {
+		t.Errorf("%d recipes stored by failed creates, want 0", count)
+	}
+
+	got, err := uc.Get(ctx, stored.ID)
+	if err != nil {
+		t.Fatalf("Get() error = %v", err)
+	}
+
+	if got.Name != stored.Name {
+		t.Errorf("Get() after failed updates = %q, want %q", got.Name, stored.Name)
+	}
+
+	assertIngredients(t, got, stored)
 
 	if _, err := uc.Get(ctx, -1); !errors.Is(err, usecase.ErrNotFound) {
 		t.Errorf("Get(-1) error = %v, want %v", err, usecase.ErrNotFound)
+	}
+
+	missing := stored
+	missing.ID = -1
+
+	if _, err := uc.Update(ctx, missing); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("Update(-1) error = %v, want %v", err, usecase.ErrNotFound)
 	}
 }
 

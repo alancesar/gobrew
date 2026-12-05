@@ -38,12 +38,14 @@ database.
   range check), `yeast`.
 - `pkg/numeric`: float formatting, rounding and comparison helpers.
 - `pkg/usecase`: `Equipment` and `Recipe` use cases (Create validates and
-  stores, Get, List), the repository interfaces and `ErrNotFound`.
+  stores, Get, List; Update and Delete for recipes), the repository
+  interfaces and `ErrNotFound`.
 - `pkg/repository/postgres`: the repositories, with sqlx on the pgx
   `database/sql` driver. Values are stored in liters, grams, °C and °L;
   zero optional values (post-boil volume, yeast amount, starter, maltster,
   country) are NULL. A recipe refers to its style by `style.Style.Slug` and
-  reads the style's ranges back; `Recipe.Equipment.ID` is the profile it was
+  reads the style's ranges back; fermentables and hops refer to their
+  catalog entry by `Slug` (empty for a custom one); `Recipe.Equipment.ID` is the profile it was
   copied from.
 - `docker-compose.yml`: PostgreSQL 17; the `seed/` files are mounted in
   `/docker-entrypoint-initdb.d` with numeric prefixes that set their order.

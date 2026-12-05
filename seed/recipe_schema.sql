@@ -18,7 +18,9 @@
 --
 -- Ingredients keep their own name and values, so editing the recipe or the
 -- catalog does not change the other; fermentable_id and hop_id point to the
--- catalog entry they came from, if any. position keeps the order of the list.
+-- catalog entry they came from, if any (the Go code refers to it by its
+-- slug). position keeps the order of the list. Updating a recipe replaces
+-- its ingredient rows; deleting it removes them.
 -- Volumes are in liters, masses in grams, temperatures in °C, fractions are
 -- decimal (0.055 means 5.5%).
 

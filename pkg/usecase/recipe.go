@@ -11,16 +11,23 @@ import (
 // RecipeRepository stores recipes.
 type RecipeRepository interface {
 	// Create stores the recipe, ignoring its ID, and returns the new ID. The
-	// style is stored by its slug; a zero style means none.
+	// style and the ingredients refer to the catalog by slug; an empty slug
+	// means none.
 	Create(ctx context.Context, r recipe.Recipe) (int64, error)
 	// Get returns the recipe with the ID, with its style's ranges, or an
 	// error wrapping [ErrNotFound].
 	Get(ctx context.Context, id int64) (recipe.Recipe, error)
 	// List returns every recipe, ordered by ID.
 	List(ctx context.Context) ([]recipe.Recipe, error)
+	// Update replaces the recipe with the ID of r, ingredients included, or
+	// returns an error wrapping [ErrNotFound].
+	Update(ctx context.Context, r recipe.Recipe) error
+	// Delete removes the recipe with the ID and its ingredients, or returns
+	// an error wrapping [ErrNotFound].
+	Delete(ctx context.Context, id int64) error
 }
 
-// Recipe creates and reads recipes.
+// Recipe creates, reads, updates and deletes recipes.
 type Recipe struct {
 	repository RecipeRepository
 }
@@ -34,12 +41,8 @@ func NewRecipe(repository RecipeRepository) *Recipe {
 // new ID, the error of [recipe.Recipe.Validate], or an error wrapping
 // [recipe.ErrInvalidRecipe] for a style without a slug.
 func (u *Recipe) Create(ctx context.Context, r recipe.Recipe) (recipe.Recipe, error) {
-	if err := r.Validate(); err != nil {
+	if err := validate(r); err != nil {
 		return recipe.Recipe{}, err
-	}
-
-	if r.Style.Slug == "" && r.Style != (style.Style{}) {
-		return recipe.Recipe{}, fmt.Errorf("%w: style %q has no slug", recipe.ErrInvalidRecipe, r.Style.Name)
 	}
 
 	id, err := u.repository.Create(ctx, r)
@@ -70,4 +73,47 @@ func (u *Recipe) List(ctx context.Context) ([]recipe.Recipe, error) {
 	}
 
 	return recipes, nil
+}
+
+// Update validates the recipe and replaces the stored one with its ID. It
+// returns the recipe, the errors of [Recipe.Create], or an error wrapping
+// [ErrNotFound] when no recipe has the ID (or the ID is zero).
+func (u *Recipe) Update(ctx context.Context, r recipe.Recipe) (recipe.Recipe, error) {
+	if err := validate(r); err != nil {
+		return recipe.Recipe{}, err
+	}
+
+	if r.ID == 0 {
+		return recipe.Recipe{}, fmt.Errorf("update recipe: no ID: %w", ErrNotFound)
+	}
+
+	if err := u.repository.Update(ctx, r); err != nil {
+		return recipe.Recipe{}, fmt.Errorf("update recipe %d: %w", r.ID, err)
+	}
+
+	return r, nil
+}
+
+// Delete removes the recipe with the ID, or returns an error wrapping
+// [ErrNotFound].
+func (u *Recipe) Delete(ctx context.Context, id int64) error {
+	if err := u.repository.Delete(ctx, id); err != nil {
+		return fmt.Errorf("delete recipe %d: %w", id, err)
+	}
+
+	return nil
+}
+
+// validate returns the error of [recipe.Recipe.Validate], or one wrapping
+// [recipe.ErrInvalidRecipe] for a style without a slug.
+func validate(r recipe.Recipe) error {
+	if err := r.Validate(); err != nil {
+		return err
+	}
+
+	if r.Style.Slug == "" && r.Style != (style.Style{}) {
+		return fmt.Errorf("%w: style %q has no slug", recipe.ErrInvalidRecipe, r.Style.Name)
+	}
+
+	return nil
 }
