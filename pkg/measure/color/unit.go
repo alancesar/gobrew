@@ -1,8 +1,5 @@
 package color
 
-// Unit is a color scale.
-type Unit int
-
 // Supported color scales.
 const (
 	EBC      Unit = iota // European Brewery Convention
@@ -10,11 +7,18 @@ const (
 	Lovibond             // degrees Lovibond (°L), mostly used for malts
 )
 
-var symbols = map[Unit]string{
-	EBC:      "EBC",
-	SRM:      "SRM",
-	Lovibond: "°L",
-}
+var (
+	symbols = map[Unit]string{
+		EBC:      "EBC",
+		SRM:      "SRM",
+		Lovibond: "°L",
+	}
+)
+
+type (
+	// Unit is a color scale.
+	Unit int
+)
 
 // Symbol returns the display symbol of u, or "" for an unknown unit.
 func (u Unit) Symbol() string {

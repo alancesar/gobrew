@@ -13,7 +13,7 @@ They describe a full brewing logbook app. Today gobrew is only a calculation
 library (`pkg/measure`, `pkg/recipe`, `pkg/numeric`), plus the PostgreSQL seed
 for the catalogs in `seed/` (styles, hops, fermentables, glassware) and the
 storage of recipes and equipment profiles (`pkg/usecase`,
-`pkg/repository/postgres`). The HTTP API was removed in `ac630c0`. There is
+`internal/repository/postgres`). The HTTP API was removed in `ac630c0`. There is
 no app, and no notion of a batch or a logbook.
 
 Legend: ✅ exists · 🟡 partial · ❌ missing. The number in brackets is the

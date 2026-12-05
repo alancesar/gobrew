@@ -1,25 +1,27 @@
 package pressure
 
-// Unit is a pressure unit.
-type Unit int
-
 // Supported pressure units.
 const (
 	PSI    Unit = iota // pounds per square inch
 	Bar                // bar
 	Kgfcm2             // kilogram-force per square centimeter
-)
 
-const (
 	psiInKgfcm2 = 0.070307
 	barInKgfcm2 = 1.01972
 )
 
-var symbols = map[Unit]string{
-	PSI:    "PSI",
-	Bar:    "Bar",
-	Kgfcm2: "kgf/cm²",
-}
+var (
+	symbols = map[Unit]string{
+		PSI:    "PSI",
+		Bar:    "Bar",
+		Kgfcm2: "kgf/cm²",
+	}
+)
+
+type (
+	// Unit is a pressure unit.
+	Unit int
+)
 
 // Symbol returns the display symbol of u, or "" for an unknown unit.
 func (u Unit) Symbol() string {

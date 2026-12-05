@@ -1,20 +1,24 @@
 package length
 
-// Unit is a length unit.
-type Unit uint8
-
 // Supported length units. Foot is the international foot (0.3048 m).
 const (
 	Meter Unit = iota
 	Foot
+
+	footInMeters = 0.3048
 )
 
-const footInMeters = 0.3048
+var (
+	symbols = map[Unit]string{
+		Meter: "m",
+		Foot:  "ft",
+	}
+)
 
-var symbols = map[Unit]string{
-	Meter: "m",
-	Foot:  "ft",
-}
+type (
+	// Unit is a length unit.
+	Unit uint8
+)
 
 // Symbol returns the display symbol of u, or "" for an unknown unit.
 func (u Unit) Symbol() string {

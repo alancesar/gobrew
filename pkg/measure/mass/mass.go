@@ -6,12 +6,14 @@ import (
 	"gobrew/pkg/numeric"
 )
 
-// Mass is an immutable mass measurement expressed in a given [Unit].
-// The zero value is 0 mg.
-type Mass struct {
-	amount float64
-	unit   Unit
-}
+type (
+	// Mass is an immutable mass measurement expressed in a given [Unit].
+	// The zero value is 0 mg.
+	Mass struct {
+		amount float64
+		unit   Unit
+	}
+)
 
 // New returns a Mass of amount expressed in unit.
 func New(amount float64, unit Unit) Mass {

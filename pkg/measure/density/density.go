@@ -9,12 +9,14 @@ import (
 	"gobrew/pkg/numeric"
 )
 
-// Density is an immutable density measurement expressed in a given [Unit].
-// The zero value is 0 Brix.
-type Density struct {
-	amount float64
-	unit   Unit
-}
+type (
+	// Density is an immutable density measurement expressed in a given [Unit].
+	// The zero value is 0 Brix.
+	Density struct {
+		amount float64
+		unit   Unit
+	}
+)
 
 // New returns a Density of value expressed in unit.
 func New(value float64, unit Unit) Density {
