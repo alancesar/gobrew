@@ -73,6 +73,10 @@ type (
 		// EstimatedCost is the cost of the batch in cents; zero means not
 		// given.
 		EstimatedCost int64
+		// WortCorrection is the wort correction factor (WCF) of the
+		// refractometer, used for its readings; zero means not given (no
+		// correction).
+		WortCorrection float64
 	}
 
 	// ChecklistItem names an item of the pre-brew checklist.
@@ -139,7 +143,7 @@ func (b Batch) Checklist(rec recipe.Recipe) Checklist {
 
 // Validate returns every problem in the batch, joined, each wrapping
 // [ErrInvalidBatch]. The recipe ID must be positive, the estimated cost not
-// negative and the dates at midnight UTC, as [Date] returns them. Packaging needs a brew day and completion a packaging day,
+// negative, the wort correction factor zero or positive, and the dates at midnight UTC, as [Date] returns them. Packaging needs a brew day and completion a packaging day,
 // in that order (the same day is allowed). It returns nil for a valid batch.
 func (b Batch) Validate() error {
 	var errs []error
@@ -154,6 +158,10 @@ func (b Batch) Validate() error {
 
 	if b.EstimatedCost < 0 {
 		invalid("estimated cost must not be negative, got %d", b.EstimatedCost)
+	}
+
+	if b.WortCorrection != 0 && !positive(b.WortCorrection) {
+		invalid("wort correction factor must be positive, got %v", b.WortCorrection)
 	}
 
 	for _, d := range []struct {

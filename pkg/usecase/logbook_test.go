@@ -1,0 +1,312 @@
+package usecase_test
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"testing"
+	"time"
+
+	"gobrew/pkg/batch"
+	"gobrew/pkg/measure/density"
+	"gobrew/pkg/measure/mass"
+	"gobrew/pkg/measure/volume"
+	"gobrew/pkg/recipe"
+	"gobrew/pkg/recipe/hop"
+	"gobrew/pkg/usecase"
+)
+
+type (
+	// logs is an in-memory logbook repository over the batches of a batch
+	// repository.
+	logs struct {
+		batches *batches
+		items   map[int64]*batch.Log
+		next    int64
+	}
+)
+
+func newLogs(b *batches) *logs {
+	return &logs{batches: b, items: map[int64]*batch.Log{}}
+}
+
+func (l *logs) Get(ctx context.Context, batchID int64) (batch.Log, error) {
+	log, err := l.log(ctx, batchID)
+	if err != nil {
+		return batch.Log{}, err
+	}
+
+	return batch.Log{
+		Steps:        slices.Clone(log.Steps),
+		HopAdditions: slices.Clone(log.HopAdditions),
+		Measurements: slices.Clone(log.Measurements),
+	}, nil
+}
+
+func (l *logs) SaveStep(ctx context.Context, batchID int64, s batch.StepLog) error {
+	log, err := l.log(ctx, batchID)
+	if err != nil {
+		return err
+	}
+
+	log.Steps = append(slices.DeleteFunc(log.Steps, func(x batch.StepLog) bool { return x.Stage == s.Stage }), s)
+
+	return nil
+}
+
+func (l *logs) DeleteStep(ctx context.Context, batchID int64, stage batch.Stage) error {
+	log, err := l.log(ctx, batchID)
+	if err != nil {
+		return err
+	}
+
+	n := len(log.Steps)
+	if log.Steps = slices.DeleteFunc(log.Steps, func(x batch.StepLog) bool { return x.Stage == stage }); len(log.Steps) == n {
+		return fmt.Errorf("step %s: %w", stage, usecase.ErrNotFound)
+	}
+
+	return nil
+}
+
+func (l *logs) SaveHopAddition(ctx context.Context, batchID int64, a batch.HopAddition) error {
+	log, err := l.log(ctx, batchID)
+	if err != nil {
+		return err
+	}
+
+	log.HopAdditions = append(slices.DeleteFunc(log.HopAdditions, func(x batch.HopAddition) bool { return x.Hop == a.Hop }), a)
+
+	return nil
+}
+
+func (l *logs) DeleteHopAddition(ctx context.Context, batchID int64, hopIndex int) error {
+	log, err := l.log(ctx, batchID)
+	if err != nil {
+		return err
+	}
+
+	n := len(log.HopAdditions)
+	if log.HopAdditions = slices.DeleteFunc(log.HopAdditions, func(x batch.HopAddition) bool { return x.Hop == hopIndex }); len(log.HopAdditions) == n {
+		return fmt.Errorf("hop %d: %w", hopIndex, usecase.ErrNotFound)
+	}
+
+	return nil
+}
+
+func (l *logs) CreateMeasurement(ctx context.Context, batchID int64, m batch.Measurement) (int64, error) {
+	log, err := l.log(ctx, batchID)
+	if err != nil {
+		return 0, err
+	}
+
+	l.next++
+	m.ID = l.next
+	log.Measurements = append(log.Measurements, m)
+
+	return m.ID, nil
+}
+
+func (l *logs) UpdateMeasurement(ctx context.Context, batchID int64, m batch.Measurement) error {
+	log, err := l.log(ctx, batchID)
+	if err != nil {
+		return err
+	}
+
+	i := slices.IndexFunc(log.Measurements, func(x batch.Measurement) bool { return x.ID == m.ID })
+	if i < 0 {
+		return fmt.Errorf("measurement %d: %w", m.ID, usecase.ErrNotFound)
+	}
+
+	log.Measurements[i] = m
+
+	return nil
+}
+
+func (l *logs) DeleteMeasurement(ctx context.Context, batchID, id int64) error {
+	log, err := l.log(ctx, batchID)
+	if err != nil {
+		return err
+	}
+
+	n := len(log.Measurements)
+	if log.Measurements = slices.DeleteFunc(log.Measurements, func(x batch.Measurement) bool { return x.ID == id }); len(log.Measurements) == n {
+		return fmt.Errorf("measurement %d: %w", id, usecase.ErrNotFound)
+	}
+
+	return nil
+}
+
+// log returns the log of a stored batch, creating it on first use.
+func (l *logs) log(ctx context.Context, batchID int64) (*batch.Log, error) {
+	if _, err := l.batches.Get(ctx, batchID); err != nil {
+		return nil, err
+	}
+
+	if l.items[batchID] == nil {
+		l.items[batchID] = &batch.Log{}
+	}
+
+	return l.items[batchID], nil
+}
+
+func TestLogbook(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	uc, b := logbook(t)
+
+	start := brewDay(7, 40)
+	if err := uc.SaveStep(ctx, b.ID, batch.StepLog{Stage: batch.MashStage, StartedAt: start}); err != nil {
+		t.Fatalf("SaveStep() error = %v", err)
+	}
+
+	done := batch.StepLog{Stage: batch.MashStage, StartedAt: start, CompletedAt: start.Add(time.Hour)}
+	if err := uc.SaveStep(ctx, b.ID, done); err != nil {
+		t.Fatalf("SaveStep(completed) error = %v", err)
+	}
+
+	if err := uc.SaveStep(ctx, b.ID, batch.StepLog{Stage: batch.FermentationStage, StartedAt: start}); !errors.Is(err, batch.ErrInvalidLog) {
+		t.Errorf("SaveStep(fermentation) error = %v, want %v", err, batch.ErrInvalidLog)
+	}
+
+	if err := uc.SaveHopAddition(ctx, b.ID, batch.HopAddition{Hop: 0, AddedAt: brewDay(10, 15)}); err != nil {
+		t.Fatalf("SaveHopAddition() error = %v", err)
+	}
+
+	if err := uc.SaveHopAddition(ctx, b.ID, batch.HopAddition{Hop: 1, AddedAt: brewDay(10, 15)}); !errors.Is(err, batch.ErrInvalidLog) {
+		t.Errorf("SaveHopAddition(dry hop) error = %v, want %v", err, batch.ErrInvalidLog)
+	}
+
+	if m, err := uc.AddMeasurement(ctx, b.ID, preBoilMeasurement()); err != nil || m.ID == 0 {
+		t.Fatalf("AddMeasurement() = ID %d, %v; want an ID", m.ID, err)
+	}
+
+	log, err := uc.Get(ctx, b.ID)
+	if err != nil {
+		t.Fatalf("Get() error = %v", err)
+	}
+
+	if len(log.Steps) != 1 || log.Steps[0].Status() != batch.DoneStep || len(log.HopAdditions) != 1 || len(log.Measurements) != 1 {
+		t.Errorf("Get() = %+v, want one completed step, one addition and one measurement", log)
+	}
+}
+
+func TestLogbook_Report(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	uc, b := logbook(t)
+
+	if _, err := uc.AddMeasurement(ctx, b.ID, preBoilMeasurement()); err != nil {
+		t.Fatalf("AddMeasurement() error = %v", err)
+	}
+
+	report, err := uc.Report(ctx, b.ID, brewDay(10, 0))
+	if err != nil {
+		t.Fatalf("Report() error = %v", err)
+	}
+
+	if report.Brew.PreBoilVolume.Actual == nil || report.Brew.Efficiency == nil {
+		t.Errorf("Report().Brew = %+v, want the pre-boil volume and an efficiency", report.Brew)
+	}
+
+	if _, err := uc.Report(ctx, -1, brewDay(10, 0)); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("Report(-1) error = %v, want %v", err, usecase.ErrNotFound)
+	}
+}
+
+func TestLogbook_Measurement(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	uc, b := logbook(t)
+
+	preBoil, err := uc.AddMeasurement(ctx, b.ID, preBoilMeasurement())
+	if err != nil {
+		t.Fatalf("AddMeasurement() error = %v", err)
+	}
+
+	if _, err := uc.AddMeasurement(ctx, b.ID, preBoilMeasurement()); !errors.Is(err, batch.ErrInvalidLog) {
+		t.Errorf("AddMeasurement(pre-boil again) error = %v, want %v", err, batch.ErrInvalidLog)
+	}
+
+	if _, err := uc.AddMeasurement(ctx, b.ID, batch.Measurement{Stage: batch.MashStage}); !errors.Is(err, batch.ErrInvalidLog) {
+		t.Errorf("AddMeasurement(invalid) error = %v, want %v", err, batch.ErrInvalidLog)
+	}
+
+	preBoil.Volume = new(volume.NewInLiter(28))
+	if err := uc.UpdateMeasurement(ctx, b.ID, preBoil); err != nil {
+		t.Errorf("UpdateMeasurement(same point) error = %v", err)
+	}
+
+	if err := uc.UpdateMeasurement(ctx, b.ID, batch.Measurement{Stage: batch.MashStage, TakenAt: brewDay(8, 0), Description: "pH"}); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("UpdateMeasurement(no ID) error = %v, want %v", err, usecase.ErrNotFound)
+	}
+
+	if _, err := uc.AddMeasurement(ctx, -1, preBoilMeasurement()); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("AddMeasurement(unknown batch) error = %v, want %v", err, usecase.ErrNotFound)
+	}
+
+	if err := uc.DeleteMeasurement(ctx, b.ID, preBoil.ID); err != nil {
+		t.Errorf("DeleteMeasurement() error = %v", err)
+	}
+
+	if err := uc.DeleteMeasurement(ctx, b.ID, preBoil.ID); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("DeleteMeasurement(again) error = %v, want %v", err, usecase.ErrNotFound)
+	}
+
+	if err := uc.DeleteStep(ctx, b.ID, batch.BoilStage); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("DeleteStep(not started) error = %v, want %v", err, usecase.ErrNotFound)
+	}
+
+	if err := uc.DeleteHopAddition(ctx, b.ID, 0); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("DeleteHopAddition(not added) error = %v, want %v", err, usecase.ErrNotFound)
+	}
+}
+
+// logbook returns the use case and a stored batch of a recipe with a boil
+// hop and a dry hop.
+func logbook(t *testing.T) (*usecase.Logbook, batch.Batch) {
+	t.Helper()
+
+	ctx := t.Context()
+	recipeRepository := newRecipes()
+	batchRepository := &batches{memory: *newMemory(func(b batch.Batch) int64 { return b.ID })}
+
+	rec := smash()
+	rec.Hops = []recipe.Hop{
+		{Name: "Magnum",
+			Quantity: mass.NewInGram(20), AlphaAcids: 0.12, Form: hop.PelletHopForm,
+			Application: hop.Application{Type: hop.BoilApplication, Duration: 60}},
+		{Name: "Cascade",
+			Quantity: mass.NewInGram(50), AlphaAcids: 0.06, Form: hop.PelletHopForm,
+			Application: hop.Application{Type: hop.DryHoppingApplication, Duration: 4}},
+	}
+
+	stored, err := usecase.NewRecipe(recipeRepository).Create(ctx, rec)
+	if err != nil {
+		t.Fatalf("create recipe: %v", err)
+	}
+
+	b, err := usecase.NewBatch(batchRepository).Create(ctx, batch.Batch{RecipeID: stored.ID})
+	if err != nil {
+		t.Fatalf("create batch: %v", err)
+	}
+
+	return usecase.NewLogbook(newLogs(batchRepository), batchRepository, recipeRepository), b
+}
+
+func preBoilMeasurement() batch.Measurement {
+	return batch.Measurement{
+		Stage:   batch.LauteringStage,
+		TakenAt: brewDay(9, 50),
+		Point:   batch.PreBoilPoint,
+		Volume:  new(volume.NewInLiter(28.4)),
+		Gravity: new(density.NewInSG(1.041)),
+	}
+}
+
+func brewDay(hour, minute int) time.Time {
+	return time.Date(2026, time.November, 28, hour, minute, 0, 0, time.UTC)
+}

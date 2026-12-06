@@ -21,6 +21,7 @@ services:
       - ./seed/equipment_schema.sql:/docker-entrypoint-initdb.d/07_equipment_schema.sql:ro
       - ./seed/recipe_schema.sql:/docker-entrypoint-initdb.d/08_recipe_schema.sql:ro
       - ./seed/batch_schema.sql:/docker-entrypoint-initdb.d/09_batch_schema.sql:ro
+      - ./seed/logbook_schema.sql:/docker-entrypoint-initdb.d/10_logbook_schema.sql:ro
     healthcheck:
       # TCP, so the check fails while the seed runs on the init server
       # (which listens on the Unix socket only).

@@ -8,6 +8,7 @@ import (
 
 	"gobrew/pkg/measure/color"
 	"gobrew/pkg/measure/density"
+	"gobrew/pkg/measure/volume"
 	"gobrew/pkg/recipe/alcohol"
 	"gobrew/pkg/recipe/equipment"
 	"gobrew/pkg/recipe/fermentable"
@@ -195,6 +196,20 @@ func (r Recipe) Validate() error {
 	validateYeast(r.Yeast, invalid)
 
 	return errors.Join(errs...)
+}
+
+// Efficiency returns the brewhouse efficiency that the gravity measured in
+// the kettle at the end of the boil implies, with v the volume in the kettle
+// then: the inverse of the OG estimate of [Recipe.Stats]. It is NaN when the
+// recipe has no mashed fermentables.
+func (r Recipe) Efficiency(measured density.Density, v volume.Volume) float64 {
+	return r.fermentables().Efficiency(measured, v)
+}
+
+// PreBoilEfficiency is [Recipe.Efficiency] for the wort collected before the
+// boil, without the late additions.
+func (r Recipe) PreBoilEfficiency(measured density.Density, wortCollected volume.Volume) float64 {
+	return r.fermentables().PreBoilEfficiency(measured, wortCollected)
 }
 
 // fermentables returns the fermentables without their names.

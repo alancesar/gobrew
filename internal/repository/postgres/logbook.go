@@ -1,0 +1,222 @@
+package postgres
+
+import (
+	"cmp"
+	"context"
+	"fmt"
+	"slices"
+
+	"github.com/jmoiron/sqlx"
+
+	"gobrew/pkg/batch"
+	"gobrew/pkg/usecase"
+)
+
+type (
+	// LogbookRepository stores what is recorded for a batch in the
+	// batch_step, batch_hop_addition and batch_measurement tables.
+	LogbookRepository struct {
+		db *sqlx.DB
+	}
+)
+
+// NewLogbookRepository returns the repository on db.
+func NewLogbookRepository(db *sqlx.DB) *LogbookRepository {
+	return &LogbookRepository{db: db}
+}
+
+// Get returns the log of the batch: the steps in brew-day order, the hop
+// additions by hop and the measurements by time, then ID. It returns an
+// error wrapping [usecase.ErrNotFound] when no batch has the ID.
+func (r *LogbookRepository) Get(ctx context.Context, batchID int64) (batch.Log, error) {
+	var exists bool
+	if err := r.db.GetContext(ctx, &exists, "SELECT EXISTS (SELECT 1 FROM batch WHERE id = $1)", batchID); err != nil {
+		return batch.Log{}, fmt.Errorf("select batch: %w", err)
+	}
+
+	if !exists {
+		return batch.Log{}, fmt.Errorf("select batch: %w", usecase.ErrNotFound)
+	}
+
+	var steps []stepRow
+	if err := r.db.SelectContext(ctx, &steps, `
+		SELECT batch_id, stage, started_at, completed_at
+		FROM batch_step
+		WHERE batch_id = $1`, batchID); err != nil {
+		return batch.Log{}, fmt.Errorf("select steps: %w", err)
+	}
+
+	var additions []hopAdditionRow
+	if err := r.db.SelectContext(ctx, &additions, `
+		SELECT batch_id, hop_index, added_at
+		FROM batch_hop_addition
+		WHERE batch_id = $1
+		ORDER BY hop_index`, batchID); err != nil {
+		return batch.Log{}, fmt.Errorf("select hop additions: %w", err)
+	}
+
+	var measurements []measurementRow
+	if err := r.db.SelectContext(ctx, &measurements, `
+		SELECT id, batch_id, stage, taken_at, point, description, volume_l, temperature_c, ph,
+		       gravity, gravity_unit
+		FROM batch_measurement
+		WHERE batch_id = $1
+		ORDER BY taken_at, id`, batchID); err != nil {
+		return batch.Log{}, fmt.Errorf("select measurements: %w", err)
+	}
+
+	log := batch.Log{
+		Steps:        make([]batch.StepLog, len(steps)),
+		HopAdditions: make([]batch.HopAddition, len(additions)),
+		Measurements: make([]batch.Measurement, len(measurements)),
+	}
+
+	for i, row := range steps {
+		log.Steps[i] = row.toDomain()
+	}
+
+	slices.SortFunc(log.Steps, func(a, b batch.StepLog) int {
+		return cmp.Compare(slices.Index(batch.BrewDay, a.Stage), slices.Index(batch.BrewDay, b.Stage))
+	})
+
+	for i, row := range additions {
+		log.HopAdditions[i] = row.toDomain()
+	}
+
+	for i, row := range measurements {
+		log.Measurements[i] = row.toDomain()
+	}
+
+	return log, nil
+}
+
+// SaveStep stores the step, replacing the one of its stage. It returns an
+// error wrapping [usecase.ErrNotFound] when no batch has the ID.
+func (r *LogbookRepository) SaveStep(ctx context.Context, batchID int64, s batch.StepLog) error {
+	_, err := r.db.NamedExecContext(ctx, `
+		INSERT INTO batch_step (batch_id, stage, started_at, completed_at)
+		VALUES (:batch_id, :stage, :started_at, :completed_at)
+		ON CONFLICT (batch_id, stage)
+		DO UPDATE SET started_at = EXCLUDED.started_at, completed_at = EXCLUDED.completed_at`,
+		newStepRow(batchID, s))
+	if err != nil {
+		return fmt.Errorf("upsert step: %w", unknownBatch(err))
+	}
+
+	return nil
+}
+
+// DeleteStep removes the step of the stage, or returns an error wrapping
+// [usecase.ErrNotFound].
+func (r *LogbookRepository) DeleteStep(ctx context.Context, batchID int64, stage batch.Stage) error {
+	result, err := r.db.ExecContext(ctx, "DELETE FROM batch_step WHERE batch_id = $1 AND stage = $2",
+		batchID, string(stage))
+	if err != nil {
+		return fmt.Errorf("delete step: %w", err)
+	}
+
+	if err := affected(result); err != nil {
+		return fmt.Errorf("delete step: %w", err)
+	}
+
+	return nil
+}
+
+// SaveHopAddition stores the addition, replacing the one of its hop. It
+// returns an error wrapping [usecase.ErrNotFound] when no batch has the ID.
+func (r *LogbookRepository) SaveHopAddition(ctx context.Context, batchID int64, a batch.HopAddition) error {
+	_, err := r.db.NamedExecContext(ctx, `
+		INSERT INTO batch_hop_addition (batch_id, hop_index, added_at)
+		VALUES (:batch_id, :hop_index, :added_at)
+		ON CONFLICT (batch_id, hop_index)
+		DO UPDATE SET added_at = EXCLUDED.added_at`,
+		newHopAdditionRow(batchID, a))
+	if err != nil {
+		return fmt.Errorf("upsert hop addition: %w", unknownBatch(err))
+	}
+
+	return nil
+}
+
+// DeleteHopAddition removes the addition of the hop, or returns an error
+// wrapping [usecase.ErrNotFound].
+func (r *LogbookRepository) DeleteHopAddition(ctx context.Context, batchID int64, hop int) error {
+	result, err := r.db.ExecContext(ctx, "DELETE FROM batch_hop_addition WHERE batch_id = $1 AND hop_index = $2",
+		batchID, hop)
+	if err != nil {
+		return fmt.Errorf("delete hop addition: %w", err)
+	}
+
+	if err := affected(result); err != nil {
+		return fmt.Errorf("delete hop addition: %w", err)
+	}
+
+	return nil
+}
+
+// CreateMeasurement stores the measurement, ignoring its ID, and returns the
+// new ID. It returns an error wrapping [usecase.ErrNotFound] when no batch
+// has the ID.
+func (r *LogbookRepository) CreateMeasurement(ctx context.Context, batchID int64, m batch.Measurement) (int64, error) {
+	query, args, err := r.db.BindNamed(`
+		INSERT INTO batch_measurement (batch_id, stage, taken_at, point, description, volume_l,
+		                               temperature_c, ph, gravity, gravity_unit)
+		VALUES (:batch_id, :stage, :taken_at, :point, :description, :volume_l, :temperature_c, :ph,
+		        :gravity, :gravity_unit)
+		RETURNING id`, newMeasurementRow(batchID, m))
+	if err != nil {
+		return 0, fmt.Errorf("bind measurement: %w", err)
+	}
+
+	var id int64
+	if err := r.db.QueryRowxContext(ctx, query, args...).Scan(&id); err != nil {
+		return 0, fmt.Errorf("insert measurement: %w", unknownBatch(err))
+	}
+
+	return id, nil
+}
+
+// UpdateMeasurement replaces the measurement of the batch with the ID of m,
+// or returns an error wrapping [usecase.ErrNotFound].
+func (r *LogbookRepository) UpdateMeasurement(ctx context.Context, batchID int64, m batch.Measurement) error {
+	result, err := r.db.NamedExecContext(ctx, `
+		UPDATE batch_measurement
+		SET stage = :stage, taken_at = :taken_at, point = :point, description = :description,
+		    volume_l = :volume_l, temperature_c = :temperature_c, ph = :ph, gravity = :gravity,
+		    gravity_unit = :gravity_unit
+		WHERE id = :id AND batch_id = :batch_id`, newMeasurementRow(batchID, m))
+	if err != nil {
+		return fmt.Errorf("update measurement: %w", err)
+	}
+
+	if err := affected(result); err != nil {
+		return fmt.Errorf("update measurement: %w", err)
+	}
+
+	return nil
+}
+
+// DeleteMeasurement removes the measurement of the batch with the ID, or
+// returns an error wrapping [usecase.ErrNotFound].
+func (r *LogbookRepository) DeleteMeasurement(ctx context.Context, batchID, id int64) error {
+	result, err := r.db.ExecContext(ctx, "DELETE FROM batch_measurement WHERE id = $1 AND batch_id = $2", id, batchID)
+	if err != nil {
+		return fmt.Errorf("delete measurement: %w", err)
+	}
+
+	if err := affected(result); err != nil {
+		return fmt.Errorf("delete measurement: %w", err)
+	}
+
+	return nil
+}
+
+// unknownBatch turns a foreign key violation, a row of a missing batch, into
+// [usecase.ErrNotFound].
+func unknownBatch(err error) error {
+	if isForeignKeyViolation(err) {
+		return usecase.ErrNotFound
+	}
+
+	return err
+}

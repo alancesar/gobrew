@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"database/sql"
+	"time"
 
 	"gobrew/pkg/batch"
 	"gobrew/pkg/catalog"
@@ -124,6 +125,38 @@ type (
 		IngredientsBought bool          `db:"ingredients_bought"`
 		StarterReady      bool          `db:"starter_ready"`
 		EstimatedCost     sql.NullInt64 `db:"estimated_cost_cents"`
+
+		WortCorrection sql.NullFloat64 `db:"wort_correction"`
+	}
+
+	// stepRow is a batch_step row.
+	stepRow struct {
+		BatchID     int64        `db:"batch_id"`
+		Stage       string       `db:"stage"`
+		StartedAt   time.Time    `db:"started_at"`
+		CompletedAt sql.NullTime `db:"completed_at"`
+	}
+
+	// hopAdditionRow is a batch_hop_addition row.
+	hopAdditionRow struct {
+		BatchID  int64     `db:"batch_id"`
+		HopIndex int       `db:"hop_index"`
+		AddedAt  time.Time `db:"added_at"`
+	}
+
+	// measurementRow is a batch_measurement row.
+	measurementRow struct {
+		ID          int64           `db:"id"`
+		BatchID     int64           `db:"batch_id"`
+		Stage       string          `db:"stage"`
+		TakenAt     time.Time       `db:"taken_at"`
+		Point       sql.NullString  `db:"point"`
+		Description string          `db:"description"`
+		Volume      sql.NullFloat64 `db:"volume_l"`
+		Temperature sql.NullFloat64 `db:"temperature_c"`
+		PH          sql.NullFloat64 `db:"ph"`
+		Gravity     sql.NullFloat64 `db:"gravity"`
+		GravityUnit sql.NullString  `db:"gravity_unit"`
 	}
 
 	// catalogStyleRow is a row of the style catalog, with its ranges in the
@@ -205,7 +238,8 @@ func newRecipeRow(rec recipe.Recipe, styleID sql.NullInt64) recipeRow {
 	}
 }
 
-// newBatchRow returns the row of b; zero dates and cost are NULL.
+// newBatchRow returns the row of b; zero dates, cost and wort correction
+// factor are NULL.
 func newBatchRow(b batch.Batch) batchRow {
 	return batchRow{
 		ID:          b.ID,
@@ -220,7 +254,57 @@ func newBatchRow(b batch.Batch) batchRow {
 		IngredientsBought: b.IngredientsBought,
 		StarterReady:      b.StarterReady,
 		EstimatedCost:     nullPositiveInt(b.EstimatedCost),
+
+		WortCorrection: nullPositive(b.WortCorrection),
 	}
+}
+
+// newStepRow returns the row of the step of the batch; a zero completion
+// time is NULL.
+func newStepRow(batchID int64, s batch.StepLog) stepRow {
+	return stepRow{
+		BatchID:     batchID,
+		Stage:       string(s.Stage),
+		StartedAt:   s.StartedAt,
+		CompletedAt: sql.NullTime{Time: s.CompletedAt, Valid: !s.CompletedAt.IsZero()},
+	}
+}
+
+// newHopAdditionRow returns the row of the addition of the batch.
+func newHopAdditionRow(batchID int64, a batch.HopAddition) hopAdditionRow {
+	return hopAdditionRow{BatchID: batchID, HopIndex: a.Hop, AddedAt: a.AddedAt}
+}
+
+// newMeasurementRow returns the row of the measurement of the batch, in
+// liters and °C; values not measured are NULL.
+func newMeasurementRow(batchID int64, m batch.Measurement) measurementRow {
+	row := measurementRow{
+		ID:          m.ID,
+		BatchID:     batchID,
+		Stage:       string(m.Stage),
+		TakenAt:     m.TakenAt,
+		Point:       nullString(string(m.Point)),
+		Description: m.Description,
+	}
+
+	if m.Volume != nil {
+		row.Volume = nullFloat(m.Volume.InLiters())
+	}
+
+	if m.Temperature != nil {
+		row.Temperature = nullFloat(m.Temperature.InCelsius())
+	}
+
+	if m.PH != nil {
+		row.PH = nullFloat(*m.PH)
+	}
+
+	if m.Gravity != nil {
+		row.Gravity = nullFloat(m.Gravity.Amount())
+		row.GravityUnit = nullString(gravityUnits[m.Gravity.Unit()])
+	}
+
+	return row
 }
 
 func (r equipmentRow) toDomain(id int64, name string) equipment.Profile {
@@ -345,7 +429,58 @@ func (r batchRow) toDomain() batch.Batch {
 		IngredientsBought: r.IngredientsBought,
 		StarterReady:      r.StarterReady,
 		EstimatedCost:     r.EstimatedCost.Int64,
+
+		WortCorrection: r.WortCorrection.Float64,
 	}
+}
+
+func (r stepRow) toDomain() batch.StepLog {
+	s := batch.StepLog{Stage: batch.Stage(r.Stage), StartedAt: r.StartedAt}
+	if r.CompletedAt.Valid {
+		s.CompletedAt = r.CompletedAt.Time
+	}
+
+	return s
+}
+
+func (r hopAdditionRow) toDomain() batch.HopAddition {
+	return batch.HopAddition{Hop: r.HopIndex, AddedAt: r.AddedAt}
+}
+
+func (r measurementRow) toDomain() batch.Measurement {
+	m := batch.Measurement{
+		ID:          r.ID,
+		Stage:       batch.Stage(r.Stage),
+		TakenAt:     r.TakenAt,
+		Point:       batch.Point(r.Point.String),
+		Description: r.Description,
+	}
+
+	if r.Volume.Valid {
+		v := volume.NewInLiter(r.Volume.Float64)
+		m.Volume = &v
+	}
+
+	if r.Temperature.Valid {
+		t := temperature.NewInCelsius(r.Temperature.Float64)
+		m.Temperature = &t
+	}
+
+	if r.PH.Valid {
+		m.PH = &r.PH.Float64
+	}
+
+	if r.Gravity.Valid {
+		unit := density.SG
+		if r.GravityUnit.String == brixUnit {
+			unit = density.Brix
+		}
+
+		g := density.New(r.Gravity.Float64, unit)
+		m.Gravity = &g
+	}
+
+	return m
 }
 
 func (r catalogStyleRow) toDomain() catalog.Style {
