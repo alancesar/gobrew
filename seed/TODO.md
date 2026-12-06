@@ -3,7 +3,7 @@
 Open data-quality issues in the catalog sources, found while generating the
 `*_schema.sql` and `*_insert.sql` files in this directory: the
 `../data/homebrew/*.json` files for fermentables and (through
-`hop_base.csv`) hops, beer-analytics' `hops.csv` for hops, the *BJCP 2021
+`hop_base.csv`) hops, beer-analytics' `hops.csv` and hop pages for hops, the *BJCP 2021
 Style Guidelines* for styles, and beer-analytics' `yeasts.csv` with
 BrewUnited's yeast database for yeasts.
 
@@ -131,18 +131,35 @@ regenerated.
   hops with use, origin, substitutes, aroma terms and alternative names.
   Same licenses as `yeasts.csv` (GPLv3 repository, CC BY-SA 4.0 content).
 
-### No acids or description in hops.csv
+### Acids and descriptions from the site's hop pages
 
-`hops.csv` has no alpha or beta acids and no description. The site only
-shows a level ("Alpha: High") derived from the recipes it crawled, and a
-generated profile text.
+`hops.csv` has no acids or description; the site's hop pages
+(<https://www.beer-analytics.com/hops/>, CC BY-SA 4.0) have both. Their
+alpha and beta acids are computed from the recipes that use the hop: the
+range without the 2% of values at each end, with the mean between them
+("Alpha Acid 7.4 < 14.0 < 14.5 %" for Pink). The profile is a text written
+by the site, apparently generated. `cmd/hopgen -pages` reads the saved
+pages (saved on 2026-12-06; its doc comment has the commands to save them
+again).
 
-- **Applied:** the 193 hops new to the catalog (Strata, Nectaron, Talus,
-  Sabro, Idaho 7, Krush, Loral, ...) have NULL acids and an empty
-  description. 261 of 461 hops have alpha acids.
-- **Open:** fill in the acids from the growers' data sheets, starting with
-  the most used varieties; until then a recipe needs the alpha acids typed
-  in for these hops.
+- **Applied:**
+  - The range is stored as it is, for new hops and for catalog hops without
+    acids; a catalog hop keeps the acids and description it had. 455 of 461
+    hops have alpha acids, 395 beta acids and 391 a description. Still
+    without alpha: Bate's Brewer, Canterbury Whitebine, Coigneau, Early
+    Green, GN37, Vienna Gold.
+  - The profiles' paragraphs are joined into one, without their markup.
+- **Open:**
+  - The recipe ranges are wider than the growers' specifications (Citra
+    11–18% against 10–15% in the catalog); a hop with few recipes can be
+    far off (the minimum of 7.4% for Pink comes from 41 recipes). Beta
+    acids are recorded by fewer recipes and are less reliable (Talus
+    1.9–15%). Replace them with the growers' data sheets when known.
+  - The page means agree with the midpoint of the catalog's acids within
+    1 point for 155 of 192 hops; the largest gaps are worth checking in
+    the catalog: Opal (catalog 13.5%, recipes 6.5%), Alliance, Sun,
+    Yeoman, Bor, Triskel and Vital.
+  - 70 hops still have no description.
 
 ### Matching hops.csv to the catalog
 

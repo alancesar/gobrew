@@ -105,7 +105,8 @@ database.
   `cmd/yeastgen` from beer-analytics' `yeasts.csv`, with the descriptions
   of BrewUnited's yeast database page, and `hop_insert.sql` by
   `cmd/hopgen` from `hop_base.csv` (the earlier catalog) and
-  beer-analytics' `hops.csv` (do not edit any of them by hand).
+  beer-analytics' `hops.csv`, with the acids and profiles of its hop
+  pages (do not edit any of them by hand).
 
 ## Formulas: decided rules
 
