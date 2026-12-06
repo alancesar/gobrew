@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"math"
 	"regexp"
 	"slices"
 	"strconv"
@@ -10,44 +9,30 @@ import (
 )
 
 var (
-	// productPattern matches a product code: WLP001, 1056, US-05, W-34/70,
-	// CL-0010, 71B-1122. It must also contain a digit.
-	productPattern     = regexp.MustCompile(`^[A-Z0-9][A-Z0-9/-]*$`)
-	temperaturePattern = regexp.MustCompile(`^([0-9.]+)°F - ([0-9.]+)°F$`)
-	slugSeparator      = regexp.MustCompile(`[^a-z0-9]+`)
+	slugSeparator = regexp.MustCompile(`[^a-z0-9]+`)
 
-	// laboratories renames the source laboratories: "Lal" is cut short.
-	laboratories = map[string]string{
-		"Lallemand - Lal": "Lalvin",
-	}
-
-	// spacedProducts are product codes with a space, which the first word
-	// of the name does not hold.
-	spacedProducts = []string{"RC 212"}
-
-	// typos fixes misspelled names.
-	typos = strings.NewReplacer(
-		"Munuch", "Munich",
-		"Noth-Eastern", "North-Eastern", //nolint:misspell // the typo being fixed
-		"Lambucus", "Lambicus",
-	)
-
-	// types fixes the yeast type of a product.
+	// types names the yeast types of yeasts.csv as the site lists them.
 	types = map[string]string{
-		"WLP860": "Lager", // Munich Helles, listed as an ale
+		"ale":            "Ale",
+		"lager":          "Lager",
+		"wheat":          "Wheat",
+		"brett-bacteria": "Brett & Bacteria",
+		"wine-cider":     "Wine & Cider",
 	}
 
-	// flocculations maps the source levels to yeast.Flocculation. The
-	// in-between levels ("Medium Hig" is cut short) become medium.
+	// flocculations maps the levels of yeasts.csv to yeast.Flocculation.
 	flocculations = map[string]string{
-		"":           "",
-		"Low":        "low",
-		"Medium Low": "medium",
-		"Medium":     "medium",
-		"Medium Hig": "medium",
-		"High":       "high",
-		"Very High":  "very high",
+		"":            "",
+		"low":         "low",
+		"medium-low":  "medium low",
+		"medium":      "medium",
+		"medium-high": "medium high",
+		"high":        "high",
+		"very-high":   "very high",
 	}
+
+	// tolerances are the alcohol tolerance levels.
+	tolerances = map[string]bool{"": true, "low": true, "medium": true, "high": true, "very-high": true}
 )
 
 type (
@@ -57,18 +42,22 @@ type (
 		Laboratories []string
 		Types        []string
 		Yeasts       []Yeast
-		// Duplicates is the number of rows dropped as copies of another.
-		Duplicates int
 		// Suffixed are the slugs given a numeric suffix, since another
 		// yeast had the same laboratory, product and name.
 		Suffixed []string
+		// Dropped lists the values left out as invalid, one per value.
+		Dropped []string
+		// Unmatched are the BrewUnited notes no yeast took.
+		Unmatched []Note
 	}
 
-	// Yeast is a catalog entry. Empty strings are NULL.
+	// Yeast is a catalog entry. Empty strings and zero numbers are NULL.
 	Yeast struct {
 		Slug       string
 		Name       string
 		Laboratory string
+		// Brand is the range of the laboratory (LalBrew, Safale).
+		Brand string
 		// Product is the code the laboratory sells the yeast as (WLP001).
 		Product string
 		Type    string
@@ -79,6 +68,10 @@ type (
 		// source gives a single value.
 		Attenuation  float64
 		Flocculation string
+		// Tolerance is the alcohol tolerance level; ToleranceABV the
+		// tolerance as a decimal fraction of alcohol by volume.
+		Tolerance    string
+		ToleranceABV float64
 		Description  string
 		BestFor      string
 	}
@@ -90,95 +83,77 @@ type (
 	}
 )
 
-// newYeast reads the row, fixing the known errors of the source.
-func newYeast(row Row) (Yeast, error) {
-	lab := row.Laboratory
-	if renamed, ok := laboratories[lab]; ok {
-		lab = renamed
+// newYeast reads the row. It returns the invalid values left out, and an
+// error for a value it does not know.
+func newYeast(row CSVRow) (Yeast, []string, error) {
+	var dropped []string
+
+	kind, ok := types[row.Type]
+	if !ok {
+		return Yeast{}, nil, fmt.Errorf("unknown type %q", row.Type)
 	}
 
-	name := typos.Replace(row.Name)
-	name = strings.TrimPrefix(name, "Array ") // a stray word in two names
-	name = strings.TrimPrefix(name, "- ")     // a dash where there is no product code
-	product, name := splitProduct(name)
-
-	if lab == "Lalvin" {
-		// "Lalvin - K1V-1116": the product is the name.
-		name = strings.TrimLeft(strings.TrimPrefix(name, "Lalvin"), " -")
-		name = strings.Trim(strings.TrimPrefix(name, product), " ()")
-
-		if name == "" {
-			name = product
-		}
-	}
-
-	kind := row.Type
-	if fixed, ok := types[product]; ok {
-		kind = fixed
-	}
-
-	form := strings.ToLower(row.Form)
-	if form != "dry" && form != "liquid" {
-		return Yeast{}, fmt.Errorf("unknown form %q", row.Form)
-	}
-
-	temperature, err := parseTemperature(row.Temperature)
-	if err != nil {
-		return Yeast{}, err
-	}
-
-	attenuation, err := strconv.ParseFloat(strings.TrimSuffix(row.Attenuation, "%"), 64)
-	if err != nil || attenuation <= 0 || attenuation >= 100 {
-		return Yeast{}, fmt.Errorf("invalid attenuation %q", row.Attenuation)
+	if row.Form != "dry" && row.Form != "liquid" {
+		return Yeast{}, nil, fmt.Errorf("unknown form %q", row.Form)
 	}
 
 	flocculation, ok := flocculations[row.Flocculation]
 	if !ok {
-		return Yeast{}, fmt.Errorf("unknown flocculation %q", row.Flocculation)
+		return Yeast{}, nil, fmt.Errorf("unknown flocculation %q", row.Flocculation)
+	}
+
+	if !tolerances[row.Tolerance] {
+		return Yeast{}, nil, fmt.Errorf("unknown tolerance %q", row.Tolerance)
+	}
+
+	temperature, err := parseTemperature(row.MinTemperature, row.MaxTemperature)
+	if err != nil {
+		dropped = append(dropped, err.Error())
+	}
+
+	attenuation, err := parsePercent(row.Attenuation, 10)
+	if err != nil {
+		dropped = append(dropped, "attenuation "+err.Error())
+	}
+
+	tolerance, err := parsePercent(row.TolerancePercent, 1)
+	if err != nil {
+		dropped = append(dropped, "tolerance "+err.Error())
 	}
 
 	return Yeast{
-		Name:         name,
-		Laboratory:   lab,
-		Product:      product,
+		Name:         row.Name,
+		Laboratory:   row.Laboratory,
+		Brand:        row.Brand,
+		Product:      row.Product,
 		Type:         kind,
-		Form:         form,
+		Form:         row.Form,
 		Temperature:  temperature,
-		Attenuation:  attenuation / 100,
+		Attenuation:  attenuation,
 		Flocculation: flocculation,
-		Description:  row.Description,
-		BestFor:      row.BestFor,
-	}, nil
+		Tolerance:    strings.ReplaceAll(row.Tolerance, "-", " "),
+		ToleranceABV: tolerance,
+	}, dropped, nil
 }
 
-// Build cleans the rows into the catalog: fixes the known errors of the
-// source, drops exact duplicates and gives each yeast a unique slug.
-func Build(rows []Row) (Catalog, error) {
+// Build turns the rows of yeasts.csv into the catalog, with the description
+// of the BrewUnited note of the same laboratory and product code, or name.
+// Invalid values are left out and listed in Dropped.
+func Build(rows []CSVRow, notes []Note) (Catalog, error) {
 	var c Catalog
 
-	// seen indexes the yeasts kept by their data without the notes.
-	seen := make(map[Yeast]int, len(rows))
 	slugs := make(map[string]int, len(rows))
 	labs := make(map[string]bool)
 	kinds := make(map[string]bool)
 
 	for i, row := range rows {
-		y, err := newYeast(row)
+		y, dropped, err := newYeast(row)
 		if err != nil {
-			return Catalog{}, fmt.Errorf("row %d (%s): %w", i+1, row.Name, err)
+			return Catalog{}, fmt.Errorf("row %d (%s): %w", i+2, row.Name, err)
 		}
 
-		key := y
-		key.Description, key.BestFor = "", ""
-
-		if j, ok := seen[key]; ok && mergeNotes(&c.Yeasts[j], y) {
-			c.Duplicates++
-
-			continue
-		}
-
-		if _, ok := seen[key]; !ok {
-			seen[key] = len(c.Yeasts)
+		for _, d := range dropped {
+			c.Dropped = append(c.Dropped, fmt.Sprintf("%s %s %s: %s", row.Laboratory, row.Product, row.Name, d))
 		}
 
 		base := slug(y)
@@ -195,6 +170,7 @@ func Build(rows []Row) (Catalog, error) {
 		c.Yeasts = append(c.Yeasts, y)
 	}
 
+	c.Unmatched = addNotes(c.Yeasts, rows, notes)
 	c.Laboratories = sortedKeys(labs)
 	c.Types = sortedKeys(kinds)
 	slices.SortFunc(c.Yeasts, func(a, b Yeast) int { return strings.Compare(a.Slug, b.Slug) })
@@ -202,88 +178,112 @@ func Build(rows []Row) (Catalog, error) {
 	return c, nil
 }
 
-// mergeNotes reports whether dup is a copy of kept: the same notes, or none
-// on either. kept takes the notes of dup when it has none.
-func mergeNotes(kept *Yeast, dup Yeast) bool {
-	switch {
-	case dup.Description == "" && dup.BestFor == "":
-		return true
-	case kept.Description == "" && kept.BestFor == "":
-		kept.Description, kept.BestFor = dup.Description, dup.BestFor
+// addNotes gives each yeast the description of the first note that matches
+// its laboratory and product code, or else its name or an alternative name.
+// A key shared by several yeasts matches none. It returns the notes no yeast
+// took.
+func addNotes(yeasts []Yeast, rows []CSVRow, notes []Note) []Note {
+	index := make(map[string][]int)
 
-		return true
-	}
+	for i, row := range rows {
+		keys := []string{
+			productKey(row.Laboratory, row.Product),
+			productKey(row.Laboratory, row.AltProduct),
+			nameKey(row.Laboratory, row.Name),
+			nameKey(row.Laboratory, strings.TrimSpace(strings.TrimPrefix(row.Name, row.Brand))),
+		}
+		for _, n := range row.AltNames {
+			keys = append(keys, nameKey(row.Laboratory, n))
+		}
 
-	return kept.Description == dup.Description && kept.BestFor == dup.BestFor
-}
+		// A code in the name: "Lalvin ICV D47".
+		for w := range strings.FieldsSeq(row.Name) {
+			if isProduct(w) {
+				keys = append(keys, productKey(row.Laboratory, w))
+			}
+		}
 
-// splitProduct splits the product code from the name: the first word, or the
-// last one when the first is not a code. A code repeated at the end is
-// dropped.
-func splitProduct(name string) (product, rest string) {
-	for _, p := range spacedProducts {
-		if after, ok := strings.CutPrefix(name, p+" "); ok {
-			return p, after
+		for _, k := range uniq(keys) {
+			index[k] = append(index[k], i)
 		}
 	}
 
-	words := strings.Fields(name)
-	if len(words) < 2 {
-		return "", name
-	}
+	var unmatched []Note
 
-	if first := words[0]; isProduct(first) {
-		words = words[1:]
-		if len(words) > 1 && words[len(words)-1] == first {
-			words = words[:len(words)-1]
+	for _, n := range notes {
+		if n.Description == "" && n.BestFor == "" {
+			continue
 		}
 
-		return first, strings.Join(words, " ")
+		i, ok := lookup(index, productKey(n.Laboratory, n.Product))
+		if !ok {
+			i, ok = lookup(index, nameKey(n.Laboratory, n.Name))
+		}
+
+		if !ok {
+			unmatched = append(unmatched, n)
+
+			continue
+		}
+
+		if y := &yeasts[i]; y.Description == "" && y.BestFor == "" {
+			y.Description, y.BestFor = n.Description, n.BestFor
+		}
 	}
 
-	// A code at the end has letters too, unlike "Denny's Favorite 50".
-	if last := words[len(words)-1]; isProduct(last) && strings.ContainsAny(last, "ABCDEFGHIJKLMNOPQRSTUVWXYZ") {
-		return last, strings.Join(words[:len(words)-1], " ")
-	}
-
-	return "", name
+	return unmatched
 }
 
-func isProduct(word string) bool {
-	return productPattern.MatchString(word) && strings.ContainsAny(word, "0123456789")
+// lookup returns the only yeast with the key.
+func lookup(index map[string][]int, key string) (int, bool) {
+	if key == "" || len(index[key]) != 1 {
+		return 0, false
+	}
+
+	return index[key][0], true
 }
 
-// parseTemperature reads "68°F - 73°F" in °C. A range with equal ends
-// ("32°F - 32°F") is a placeholder, read as unknown.
-func parseTemperature(s string) (Range, error) {
-	m := temperaturePattern.FindStringSubmatch(s)
-	if m == nil {
-		return Range{}, fmt.Errorf("invalid temperature %q", s)
-	}
-
-	low, err := strconv.ParseFloat(m[1], 64)
-	if err != nil {
-		return Range{}, fmt.Errorf("invalid temperature %q: %w", s, err)
-	}
-
-	high, err := strconv.ParseFloat(m[2], 64)
-	if err != nil {
-		return Range{}, fmt.Errorf("invalid temperature %q: %w", s, err)
-	}
-
-	switch {
-	case low == high:
+// parseTemperature reads the range in °C. A missing end, or a reversed
+// range, is unknown.
+func parseTemperature(low, high string) (Range, error) {
+	if low == "" || high == "" {
 		return Range{}, nil
-	case low > high:
-		return Range{}, fmt.Errorf("reversed temperature %q", s)
 	}
 
-	return Range{Valid: true, Min: celsius(low), Max: celsius(high)}, nil
+	lo, err := strconv.ParseFloat(low, 64)
+	if err != nil {
+		return Range{}, fmt.Errorf("temperature %q: %w", low, err)
+	}
+
+	hi, err := strconv.ParseFloat(high, 64)
+	if err != nil {
+		return Range{}, fmt.Errorf("temperature %q: %w", high, err)
+	}
+
+	if lo > hi {
+		return Range{}, fmt.Errorf("temperature %s–%s °C reversed", low, high)
+	}
+
+	return Range{Valid: true, Min: lo, Max: hi}, nil
 }
 
-// celsius converts °F to °C, rounded to the 0.1 °C the column keeps.
-func celsius(f float64) float64 {
-	return math.Round((f-32)/1.8*10) / 10
+// parsePercent reads a percentage as a decimal fraction, zero when empty. A
+// value below minimum or of 100% or more is invalid.
+func parsePercent(s string, minimum float64) (float64, error) {
+	if s == "" {
+		return 0, nil
+	}
+
+	v, err := strconv.ParseFloat(s, 64)
+	if err != nil {
+		return 0, fmt.Errorf("%q: %w", s, err)
+	}
+
+	if v < minimum || v >= 100 {
+		return 0, fmt.Errorf("%s%% out of range", s)
+	}
+
+	return v / 100, nil
 }
 
 // slug joins the laboratory, the product code (unless the name holds it) and
@@ -296,7 +296,24 @@ func slug(y Yeast) string {
 
 	parts = append(parts, y.Name)
 
-	return strings.Trim(slugSeparator.ReplaceAllString(strings.ToLower(strings.Join(parts, " ")), "-"), "-")
+	s := accents.Replace(strings.ToLower(strings.Join(parts, " ")))
+
+	return strings.Trim(slugSeparator.ReplaceAllString(s, "-"), "-")
+}
+
+func uniq(keys []string) []string {
+	seen := make(map[string]bool, len(keys))
+
+	var out []string
+
+	for _, k := range keys {
+		if k != "" && !seen[k] {
+			seen[k] = true
+			out = append(out, k)
+		}
+	}
+
+	return out
 }
 
 func sortedKeys(set map[string]bool) []string {

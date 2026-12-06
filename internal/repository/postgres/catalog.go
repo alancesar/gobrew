@@ -49,9 +49,9 @@ JOIN fermentable_category fc ON fc.id = f.category_id
 JOIN fermentable_type ft ON ft.id = f.type_id`
 
 	selectYeast = `
-SELECT y.slug, y.name, yl.name AS laboratory, y.product, yt.name AS type, y.form,
+SELECT y.slug, y.name, yl.name AS laboratory, y.brand, y.product, yt.name AS type, y.form,
        y.temperature_min_c, y.temperature_max_c, y.attenuation_min, y.attenuation_max,
-       y.flocculation, y.description, y.best_for
+       y.flocculation, y.alcohol_tolerance, y.alcohol_tolerance_abv, y.description, y.best_for
 FROM yeast y
 JOIN yeast_laboratory yl ON yl.id = y.laboratory_id
 JOIN yeast_type yt ON yt.id = y.type_id`

@@ -204,23 +204,35 @@ func TestCatalogRepository_GetYeast(t *testing.T) {
 	got.Description, got.BestFor = "", ""
 	want := catalog.Yeast{
 		Slug: "white-labs-wlp001-california-ale", Name: "California Ale", Laboratory: "White Labs",
-		Product: "WLP001", Type: "Ale", Form: yeast.LiquidForm, Flocculation: yeast.HighFlocculation,
-		Temperature: &yeast.TemperatureRange{Min: temperature.NewInCelsius(20), Max: temperature.NewInCelsius(22.8)},
-		Attenuation: &yeast.AttenuationRange{Min: 0.765, Max: 0.765},
+		Product: "WLP001", Type: "Ale", Form: yeast.LiquidForm, Flocculation: yeast.MediumFlocculation,
+		Temperature:      &yeast.TemperatureRange{Min: temperature.NewInCelsius(20), Max: temperature.NewInCelsius(23)},
+		Attenuation:      &yeast.AttenuationRange{Min: 0.765, Max: 0.765},
+		AlcoholTolerance: "high",
 	}
 
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("GetYeast() = %+v, want %+v", got, want)
 	}
 
-	// A placeholder temperature range and no flocculation in the source.
-	unknown, err := uc.GetYeast(ctx, "white-labs-nottingham-ale-yeast")
+	// A brand and a tolerance in percent.
+	abv := 0.105
+	saflager, err := uc.GetYeast(ctx, "fermentis-s-189-swiss-lager")
 	if err != nil {
 		t.Fatalf("GetYeast() error = %v", err)
 	}
 
-	if unknown.Temperature != nil || unknown.Flocculation != "" || unknown.Product != "" {
-		t.Errorf("GetYeast() = %+v, want no temperature, flocculation or product", unknown)
+	if saflager.Brand != "Saflager" || saflager.AlcoholToleranceABV == nil || *saflager.AlcoholToleranceABV != abv {
+		t.Errorf("GetYeast() = %+v, want brand Saflager and a tolerance of %v", saflager, abv)
+	}
+
+	// A reversed temperature range in the source.
+	unknown, err := uc.GetYeast(ctx, "white-labs-wlp026-premium-bitter-ale")
+	if err != nil {
+		t.Fatalf("GetYeast() error = %v", err)
+	}
+
+	if unknown.Temperature != nil || unknown.Attenuation == nil {
+		t.Errorf("GetYeast() = %+v, want no temperature range", unknown)
 	}
 
 	if _, err := uc.GetYeast(ctx, "no-such-yeast"); !errors.Is(err, usecase.ErrNotFound) {
@@ -239,7 +251,7 @@ func TestCatalogRepository_ListYeasts(t *testing.T) {
 		t.Fatalf("ListYeasts() error = %v", err)
 	}
 
-	if len(byProduct) != 1 || byProduct[0].Slug != "dcl-fermentis-us-05-safale-american" {
+	if len(byProduct) != 1 || byProduct[0].Slug != "fermentis-us-05-american-ale" {
 		t.Errorf("ListYeasts(us-05, dry) = %+v, want US-05", byProduct)
 	}
 

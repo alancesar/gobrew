@@ -80,23 +80,28 @@ type (
 	}
 
 	// Yeast is a yeast strain, or a blend of strains and bacteria, as a
-	// laboratory sells it.
+	// laboratory sells it. Empty strings mean unknown.
 	Yeast struct {
 		Slug       string
 		Name       string
 		Laboratory string
-		// Product is the code the laboratory sells it as (WLP001); empty when
-		// it has none.
+		// Brand is the range the laboratory sells it under (LalBrew, Safale).
+		Brand string
+		// Product is the code the laboratory sells it as (WLP001).
 		Product string
-		// Type is Ale, Lager, Wheat, Wine or Champagne.
+		// Type is Ale, Lager, Wheat, Brett & Bacteria or Wine & Cider.
 		Type string
 		Form yeast.Form
 		// Temperature and Attenuation are nil when unknown.
-		Temperature *yeast.TemperatureRange
-		Attenuation *yeast.AttenuationRange
-		// Flocculation is empty when unknown.
+		Temperature  *yeast.TemperatureRange
+		Attenuation  *yeast.AttenuationRange
 		Flocculation yeast.Flocculation
-		Description  string
+		// AlcoholTolerance is a level: low, medium, high or very high.
+		AlcoholTolerance string
+		// AlcoholToleranceABV is the tolerance as a decimal fraction of
+		// alcohol by volume (0.1 means 10%); nil when unknown.
+		AlcoholToleranceABV *float64
+		Description         string
 		// BestFor names the styles it suits, as free text.
 		BestFor string
 	}

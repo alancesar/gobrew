@@ -94,7 +94,8 @@ CREATE TABLE recipe_yeast (
     temperature_min_c NUMERIC(4,1) NOT NULL,
     temperature_max_c NUMERIC(4,1) NOT NULL,
     flocculation      TEXT         NOT NULL
-                      CHECK (flocculation IN ('low', 'medium', 'high', 'very high')),
+                      CHECK (flocculation IN ('low', 'medium low', 'medium', 'medium high', 'high',
+                                              'very high')),
     CHECK (attenuation_min <= attenuation_max),
     CHECK (temperature_min_c <= temperature_max_c)
 );

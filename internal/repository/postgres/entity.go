@@ -216,6 +216,7 @@ type (
 		Slug           string          `db:"slug"`
 		Name           string          `db:"name"`
 		Laboratory     string          `db:"laboratory"`
+		Brand          sql.NullString  `db:"brand"`
 		Product        sql.NullString  `db:"product"`
 		Type           string          `db:"type"`
 		Form           string          `db:"form"`
@@ -224,6 +225,8 @@ type (
 		AttenuationMin sql.NullFloat64 `db:"attenuation_min"`
 		AttenuationMax sql.NullFloat64 `db:"attenuation_max"`
 		Flocculation   sql.NullString  `db:"flocculation"`
+		Tolerance      sql.NullString  `db:"alcohol_tolerance"`
+		ToleranceABV   sql.NullFloat64 `db:"alcohol_tolerance_abv"`
 		Description    sql.NullString  `db:"description"`
 		BestFor        sql.NullString  `db:"best_for"`
 	}
@@ -566,15 +569,21 @@ func (r catalogFermentableRow) toDomain() catalog.Fermentable {
 
 func (r catalogYeastRow) toDomain() catalog.Yeast {
 	y := catalog.Yeast{
-		Slug:         r.Slug,
-		Name:         r.Name,
-		Laboratory:   r.Laboratory,
-		Product:      r.Product.String,
-		Type:         r.Type,
-		Form:         yeast.Form(r.Form),
-		Flocculation: yeast.Flocculation(r.Flocculation.String),
-		Description:  r.Description.String,
-		BestFor:      r.BestFor.String,
+		Slug:             r.Slug,
+		Name:             r.Name,
+		Laboratory:       r.Laboratory,
+		Brand:            r.Brand.String,
+		Product:          r.Product.String,
+		Type:             r.Type,
+		Form:             yeast.Form(r.Form),
+		Flocculation:     yeast.Flocculation(r.Flocculation.String),
+		AlcoholTolerance: r.Tolerance.String,
+		Description:      r.Description.String,
+		BestFor:          r.BestFor.String,
+	}
+
+	if r.ToleranceABV.Valid {
+		y.AlcoholToleranceABV = &r.ToleranceABV.Float64
 	}
 
 	if r.TemperatureMin.Valid && r.TemperatureMax.Valid {
