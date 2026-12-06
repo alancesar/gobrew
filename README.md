@@ -39,6 +39,7 @@ run `npx skills install` after cloning to restore them into
 | `internal/repository/postgres` | PostgreSQL repositories for the use cases, with sqlx and the pgx driver.                        |
 | `seed/`           | PostgreSQL schema and data for the style, hop, fermentable and glassware catalogs, and the schema for equipment profiles and recipes. |
 | `cmd/stylegen`    | Generator of `seed/style_insert.sql` from the BJCP guidelines (see its doc comment).                    |
+| `internal/layout`, `cmd/layout` | Analyzer for the file layout golangci-lint does not check: declaration order, constructor names and entities in `entity.go` (run by `make lint`). |
 
 ## Gravity
 
