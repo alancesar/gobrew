@@ -9,89 +9,85 @@ import (
 )
 
 var (
-	// csvHeader is the header of beer-analytics' yeasts.csv.
-	csvHeader = []string{
-		"name", "alt_names", "alt_names_extra", "lab", "alt_lab", "brand", "alt_brand",
-		"product_id", "alt_product_id", "type", "form", "tolerance", "tolerance_percent",
-		"flocculation", "attenuation", "min_temperature", "max_temperature",
+	// pagesHeader is the header of seed/yeast_pages.csv.
+	pagesHeader = []string{
+		"slug", "type", "laboratory", "name", "product", "form", "attenuation", "flocculation",
+		"tolerance", "tolerance_percent", "temperature_min_c", "temperature_max_c", "alt_names", "description",
 	}
 )
 
-type (
-	// CSVRow is one row of yeasts.csv, its fields trimmed. Temperatures are
-	// in °C, attenuation and tolerance in percent.
-	CSVRow struct {
-		Name             string
-		AltNames         []string
-		Laboratory       string
-		Brand            string
-		Product          string
-		AltProduct       string
-		Type             string
-		Form             string
-		Tolerance        string
-		TolerancePercent string
-		Flocculation     string
-		Attenuation      string
-		MinTemperature   string
-		MaxTemperature   string
-	}
-)
-
-// ParseCSV reads the rows of yeasts.csv, a ";"-separated file with a header.
-func ParseCSV(r io.Reader) ([]CSVRow, error) {
+// ParsePages reads seed/yeast_pages.csv, written by WritePages.
+func ParsePages(r io.Reader) ([]Page, error) {
 	cr := csv.NewReader(r)
-	cr.Comma = ';'
-	cr.FieldsPerRecord = len(csvHeader)
+	cr.FieldsPerRecord = len(pagesHeader)
 
 	records, err := cr.ReadAll()
 	if err != nil {
 		return nil, fmt.Errorf("read csv: %w", err)
 	}
 
-	if len(records) == 0 || !slices.Equal(records[0], csvHeader) {
-		return nil, fmt.Errorf("unexpected csv header, want %s", strings.Join(csvHeader, ";"))
+	if len(records) == 0 || !slices.Equal(records[0], pagesHeader) {
+		return nil, fmt.Errorf("unexpected csv header, want %s", strings.Join(pagesHeader, ","))
 	}
 
-	rows := make([]CSVRow, 0, len(records)-1)
+	pages := make([]Page, len(records)-1)
 
-	for _, rec := range records[1:] {
-		for i := range rec {
-			rec[i] = strings.TrimSpace(rec[i])
+	for i, rec := range records[1:] {
+		for j := range rec {
+			rec[j] = strings.TrimSpace(rec[j])
 		}
 
-		rows = append(rows, CSVRow{
-			Name:             rec[0],
-			AltNames:         altNames(rec[1], rec[2]),
-			Laboratory:       rec[3],
-			Brand:            rec[5],
-			Product:          rec[7],
-			AltProduct:       rec[8],
-			Type:             rec[9],
-			Form:             rec[10],
-			Tolerance:        rec[11],
-			TolerancePercent: rec[12],
-			Flocculation:     rec[13],
-			Attenuation:      rec[14],
-			MinTemperature:   rec[15],
-			MaxTemperature:   rec[16],
-		})
+		pages[i] = Page{
+			Slug: rec[0], Type: rec[1], Laboratory: rec[2], Name: rec[3], Product: rec[4], Form: rec[5],
+			Attenuation: rec[6], Flocculation: rec[7], Tolerance: rec[8], TolerancePercent: rec[9],
+			TemperatureMin: rec[10], TemperatureMax: rec[11], AltNames: list(rec[12]), Description: rec[13],
+		}
 	}
 
-	return rows, nil
+	return pages, nil
 }
 
-// altNames splits the comma-separated alternative names.
-func altNames(fields ...string) []string {
-	var names []string
+// WritePages writes the pages as seed/yeast_pages.csv: one row per page,
+// sorted by slug, alternative names comma-separated.
+func WritePages(w io.Writer, pages []Page) error {
+	sorted := slices.Clone(pages)
+	slices.SortFunc(sorted, func(a, b Page) int { return strings.Compare(a.Slug, b.Slug) })
 
-	for _, f := range fields {
-		for n := range strings.SplitSeq(f, ",") {
-			if n = strings.TrimSpace(n); n != "" {
-				names = append(names, n)
+	cw := csv.NewWriter(w)
+	if err := cw.Write(pagesHeader); err != nil {
+		return err
+	}
+
+	for _, p := range sorted {
+		for _, n := range p.AltNames {
+			if strings.Contains(n, ",") {
+				return fmt.Errorf("%s: %q has a comma, the list separator", p.Slug, n)
 			}
+		}
+
+		if err := cw.Write([]string{
+			p.Slug, p.Type, p.Laboratory, p.Name, p.Product, p.Form, p.Attenuation, p.Flocculation,
+			p.Tolerance, p.TolerancePercent, p.TemperatureMin, p.TemperatureMax,
+			strings.Join(p.AltNames, ", "), p.Description,
+		}); err != nil {
+			return err
 		}
 	}
 
-	return names
+	cw.Flush()
+
+	return cw.Error()
+}
+
+// list splits comma-separated values, dropping empty ones.
+func list(s string) []string {
+	var values []string
+
+	for v := range strings.SplitSeq(s, ",") {
+		if v = strings.TrimSpace(v); v != "" {
+			values = append(values, v)
+		}
+	}
+
+	return values
 }

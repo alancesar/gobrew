@@ -821,8 +821,8 @@ func paleDoQuintal(profile equipment.Profile) recipe.Recipe {
 			dryHop,
 		},
 		Yeast: recipe.Yeast{
-			Slug:         "fermentis-us-05-american-ale",
-			Name:         "SafAle American Ale",
+			Slug:         "fermentis-safale-american-ale-us-05",
+			Name:         "Safale American Ale",
 			Laboratory:   "Fermentis",
 			Product:      "US-05",
 			Quantity:     mass.NewInGram(23),

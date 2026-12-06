@@ -100,8 +100,6 @@ type (
 		Slug       string
 		Name       string
 		Laboratory string
-		// Brand is the range the laboratory sells it under (LalBrew, Safale).
-		Brand string
 		// Product is the code the laboratory sells it as (WLP001).
 		Product string
 		// Type is Ale, Lager, Wheat, Brett & Bacteria or Wine & Cider.
@@ -116,9 +114,9 @@ type (
 		// AlcoholToleranceABV is the tolerance as a decimal fraction of
 		// alcohol by volume (0.1 means 10%); nil when unknown.
 		AlcoholToleranceABV *float64
-		Description         string
-		// BestFor names the styles it suits, as free text.
-		BestFor string
+		// AltNames are other names of the yeast (Four Square for Voyager).
+		AltNames    []string
+		Description string
 	}
 
 	// StyleFilter selects styles. Zero fields match every style. Search is a
@@ -148,7 +146,8 @@ type (
 	}
 
 	// YeastFilter selects yeasts. Zero fields match every yeast. Search is a
-	// case-insensitive part of the name or of the product code.
+	// case-insensitive part of the name, of an alternative name or of the
+	// product code.
 	YeastFilter struct {
 		Search     string
 		Laboratory string

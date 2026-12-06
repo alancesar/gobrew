@@ -1,272 +1,331 @@
 package main
 
 import (
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 )
 
 const (
-	// samplePage mimics BrewUnited's page: a header row, codes before and
-	// after the name, Danstar and Lalvin names, a row without notes and a
-	// laboratory missing from yeasts.csv.
-	samplePage = `<table>
-<tr class="headrow"><td><b>Name</b></td><td><b>Lab</b></td><td><b>Type</b></td><td><b>Form</b></td><td><b>Temp</b></td><td><b>Attenuation</b></td><td><b>Flocculation</b></td><td><b>Notes</b></td></tr>
-<tr class="row1" valign="top"><td>WLP001 California Ale</td><td><a href = "http://www.whitelabs.com/" target="_blank">White Labs</a></td><td>Ale</td><td>Liquid</td><td>68&deg;F - 73&deg;F</td><td>76.5%</td><td>High</td><td>Very clean flavor.  Accentuates hop flavor
-Versatile.<br><br><b>Best for:</b> American Style Ales, Pale Ales<br><br></td></tr>
-<tr class="row2" valign="top"><td>Nottingham Ale Yeast</td><td>White Labs</td><td>Ale</td><td>Liquid</td><td>32&deg;F - 32&deg;F</td><td>77.5%</td><td></td><td><br><br></td></tr>
-<tr class="row1" valign="top"><td>Array Northeast Ale ECY29</td><td>East Coast Yeast</td><td>Ale</td><td>Liquid</td><td>65&deg;F - 70&deg;F</td><td>82.0%</td><td>Medium Hig</td><td>Hazy.<br><br></td></tr>
-<tr class="row2" valign="top"><td>D-47 Lalvin D-47</td><td>Lallemand - Lal</td><td>Wine</td><td>Dry</td><td>50&deg;F - 86&deg;F</td><td>75.0%</td><td>High</td><td>White wines.<br><br></td></tr>
-<tr class="row1" valign="top"><td>- Nottingham</td><td>Danstar</td><td>Ale</td><td>Dry</td><td>57&deg;F - 70&deg;F</td><td>75.0%</td><td>High</td><td>Neutral.<br><br></td></tr>
-<tr class="row2" valign="top"><td>CL-0010 American Microbrewery Ale #1</td><td>Brewtek</td><td>Ale</td><td>Liquid</td><td>56&deg;F - 72&deg;F</td><td>74.5%</td><td>Medium</td><td>Gone.<br><br></td></tr>
-</table>`
-
-	// sampleCSV mimics yeasts.csv: a brand, alternative names, a code in
-	// the name, a tolerance in percent and invalid values.
-	sampleCSV = `name;alt_names;alt_names_extra;lab;alt_lab;brand;alt_brand;product_id;alt_product_id;type;form;tolerance;tolerance_percent;flocculation;attenuation;min_temperature;max_temperature
-California Ale;;;White Labs;White Lab;;;WLP001;;ale;liquid;high;;medium;76.5;20;23
-Northeast Ale;;;East Coast Yeast;ECY;;;ECY29;;ale;liquid;;;high ;81;18;21
-Lalvin ICV D47;;;Lallemand;;Lalvin;;;;wine-cider;liquid;high;;medium;95;15;30
-Nottingham Ale;Nottingham High Performance Ale Yeast;Nottingham, Nottingham Yeast;Lallemand;Danstar;LalBrew;;;;ale;dry;medium;;high;80;10;22
-English Ale;;;Fermentis;;Safale;Saf Ale;S-04;;ale;dry;;9.75;medium-high;75;12;25
-Premium Bitter Ale;;;White Labs;White Lab;;;WLP026;;ale;liquid;medium;;medium;72.5;19;16
-Lactobacillus brevis;;;The Yeast Bay;TYB;;;WLP4681;;brett-bacteria;liquid;;;;4;21;32
-Kölsch;;;Wyeast;;;;2565;;ale;liquid;;;low;75;13;21
-`
+	// sampleIndex mimics the yeast list: a popular yeast, whose first term
+	// is its name without the brand, an alternative name and a yeast without
+	// a product code.
+	sampleIndex = `<ul>
+<li data-search-term="American Ale, american ale, US-05">
+    <strong><a href="/yeasts/ale/fermentis-safale-american-ale-us-05/">Safale American Ale</a></strong>
+</li>
+<li data-search-term="UK Dark Ale, Newcastle Dark Ale Yeast, uk dark ale, M03">
+    <a href="/yeasts/ale/mangrove-jacks-uk-dark-ale-m03/">UK Dark Ale</a>
+    <small class="text-muted">(M03)</small>
+</li>
+<li data-search-term="Kölsch, koelsch, kolsch">
+    <a href="/yeasts/ale/wyeast-koelsch/">Kölsch</a>
+</li>
+</ul>`
 )
 
-func TestParse(t *testing.T) {
+func TestParsePage(t *testing.T) {
 	t.Parallel()
 
-	rows, err := Parse(samplePage)
+	p, err := ParsePage(us05Page())
+	if err != nil {
+		t.Fatalf("ParsePage() error = %v", err)
+	}
+
+	want := Page{
+		Slug: "fermentis-safale-american-ale-us-05", Type: "ale", Laboratory: "Fermentis",
+		Name: "Safale American Ale", Product: "US-05", Form: "Dry", Attenuation: "81.0",
+		Flocculation: "Medium", Tolerance: "Low", TemperatureMin: "12.0", TemperatureMax: "25.0",
+		Description: "The Safale US-05 is a dry yeast. It suits IPAs.",
+	}
+	if !equalPages(p, want) {
+		t.Errorf("ParsePage() = %+v, want %+v", p, want)
+	}
+
+	// No product, a tolerance in percent, no attenuation nor flocculation, and
+	// a reversed range kept as the page shows it.
+	p, err = ParsePage(page("brett-bacteria", "lab-sour", "Lab · Sour",
+		detail("Form", "Liquid")+detail("Tolerance", "10.5%")+temperature("25.0", "-18.0"), ""))
+	if err != nil {
+		t.Fatalf("ParsePage() error = %v", err)
+	}
+
+	want = Page{
+		Slug: "lab-sour", Type: "brett-bacteria", Laboratory: "Lab", Name: "Sour", Form: "Liquid",
+		TolerancePercent: "10.5", TemperatureMin: "25.0", TemperatureMax: "-18.0",
+	}
+	if !equalPages(p, want) {
+		t.Errorf("ParsePage() = %+v, want %+v", p, want)
+	}
+
+	for name, html := range map[string]string{
+		"not a yeast page": "<title>Nothing</title>",
+		"no laboratory":    page("ale", "sour", "Sour", "", ""),
+		"bad temperature":  page("ale", "lab-sour", "Lab · Sour", detail("Temperature", "warm"), ""),
+	} {
+		if _, err := ParsePage(html); err == nil {
+			t.Errorf("ParsePage(%s) error = nil", name)
+		}
+	}
+}
+
+func TestParseIndex(t *testing.T) {
+	t.Parallel()
+
+	index, err := ParseIndex(sampleIndex)
+	if err != nil {
+		t.Fatalf("ParseIndex() error = %v", err)
+	}
+
+	want := Index{
+		"fermentis-safale-american-ale-us-05": {"American Ale", "american ale", "US-05"},
+		"mangrove-jacks-uk-dark-ale-m03":      {"UK Dark Ale", "Newcastle Dark Ale Yeast", "uk dark ale", "M03"},
+		"wyeast-koelsch":                      {"Kölsch", "koelsch", "kolsch"},
+	}
+	for slug, terms := range want {
+		if !slices.Equal(index[slug], terms) {
+			t.Errorf("ParseIndex()[%s] = %q, want %q", slug, index[slug], terms)
+		}
+	}
+
+	if _, err := ParseIndex("<ul></ul>"); err == nil {
+		t.Error("ParseIndex(no yeasts) error = nil")
+	}
+}
+
+func TestPage_AddAltNames(t *testing.T) {
+	t.Parallel()
+
+	index, err := ParseIndex(sampleIndex)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if len(rows) != 6 {
-		t.Fatalf("got %d rows, want 6", len(rows))
-	}
-
-	want := Row{
-		Name:         "WLP001 California Ale",
-		Laboratory:   "White Labs",
-		Type:         "Ale",
-		Form:         "Liquid",
-		Temperature:  "68°F - 73°F",
-		Attenuation:  "76.5%",
-		Flocculation: "High",
-		Description:  "Very clean flavor. Accentuates hop flavor Versatile.",
-		BestFor:      "American Style Ales, Pale Ales",
-	}
-	if rows[0] != want {
-		t.Errorf("got %+v, want %+v", rows[0], want)
-	}
-}
-
-func TestNewNote(t *testing.T) {
-	t.Parallel()
-
 	tests := []struct {
-		row  Row
-		want Note
+		page Page
+		want []string
 	}{
-		{Row{Name: "WLP090 San Diego Super Yeast WLP090", Laboratory: "White Labs"},
-			Note{Laboratory: "White Labs", Product: "WLP090", Name: "San Diego Super Yeast"}},
-		{Row{Name: "Array Northeast Ale ECY29", Laboratory: "East Coast Yeast"},
-			Note{Laboratory: "East Coast Yeast", Product: "ECY29", Name: "Northeast Ale"}},
-		{Row{Name: "71B-1122 Lalvin 71B-1122", Laboratory: "Lallemand - Lal"},
-			Note{Laboratory: "Lallemand", Product: "71B", Name: "Lalvin"}},
-		{Row{Name: "- Munuch", Laboratory: "Lallemand"},
-			Note{Laboratory: "Lallemand", Name: "Munich Classic Wheat Beer"}},
-		{Row{Name: "1450 Denny's Favorite 50", Laboratory: "Wyeast"},
-			Note{Laboratory: "Wyeast", Product: "1450", Name: "Denny's Favorite 50"}},
+		{Page{Slug: "fermentis-safale-american-ale-us-05", Name: "Safale American Ale", Product: "US-05"}, nil},
+		{Page{Slug: "mangrove-jacks-uk-dark-ale-m03", Name: "UK Dark Ale", Product: "M03"},
+			[]string{"Newcastle Dark Ale Yeast"}},
+		{Page{Slug: "wyeast-koelsch", Name: "Kölsch"}, nil},
 	}
 
 	for _, tt := range tests {
-		if got := NewNote(tt.row); got != tt.want {
-			t.Errorf("NewNote(%s) = %+v, want %+v", tt.row.Name, got, tt.want)
+		tt.page.AddAltNames(index[tt.page.Slug])
+		if !slices.Equal(tt.page.AltNames, tt.want) {
+			t.Errorf("AddAltNames(%s) = %q, want %q", tt.page.Slug, tt.page.AltNames, tt.want)
 		}
+	}
+}
+
+func TestPages_RoundTrip(t *testing.T) {
+	t.Parallel()
+
+	pages := samplePages()
+
+	var sb strings.Builder
+	if err := WritePages(&sb, pages); err != nil {
+		t.Fatalf("WritePages() error = %v", err)
+	}
+
+	got, err := ParsePages(strings.NewReader(sb.String()))
+	if err != nil {
+		t.Fatalf("ParsePages() error = %v", err)
+	}
+
+	// WritePages sorts by slug.
+	want := []Page{pages[1], pages[0], pages[2]}
+	if !slices.EqualFunc(got, want, equalPages) {
+		t.Errorf("ParsePages() = %+v, want %+v", got, want)
+	}
+
+	bad := []Page{{Slug: "x", AltNames: []string{"a, b"}}}
+	if err := WritePages(&strings.Builder{}, bad); err == nil {
+		t.Error("WritePages(comma in a name) error = nil")
+	}
+
+	if _, err := ParsePages(strings.NewReader("slug,name\nx,y\n")); err == nil {
+		t.Error("ParsePages(wrong header) error = nil")
 	}
 }
 
 func TestBuild(t *testing.T) {
 	t.Parallel()
 
-	c := build(t)
-
-	yeasts := make(map[string]Yeast, len(c.Yeasts))
-	for _, y := range c.Yeasts {
-		yeasts[y.Slug] = y
+	c, err := Build(samplePages())
+	if err != nil {
+		t.Fatalf("Build() error = %v", err)
 	}
 
-	tests := []Yeast{
-		{
-			Slug: "white-labs-wlp001-california-ale", Name: "California Ale", Laboratory: "White Labs",
-			Product: "WLP001", Type: "Ale", Form: "liquid", Temperature: Range{Valid: true, Min: 20, Max: 23},
-			Attenuation: 0.765, Flocculation: "medium", Tolerance: "high",
-			Description: "Very clean flavor. Accentuates hop flavor Versatile.",
-			BestFor:     "American Style Ales, Pale Ales",
-		},
-		{
-			Slug: "east-coast-yeast-ecy29-northeast-ale", Name: "Northeast Ale", Laboratory: "East Coast Yeast",
-			Product: "ECY29", Type: "Ale", Form: "liquid", Temperature: Range{Valid: true, Min: 18, Max: 21},
-			Attenuation: 0.81, Flocculation: "high", Description: "Hazy.",
-		},
-		{
-			Slug: "lallemand-lalvin-icv-d47", Name: "Lalvin ICV D47", Laboratory: "Lallemand", Brand: "Lalvin",
-			Type: "Wine & Cider", Form: "liquid", Temperature: Range{Valid: true, Min: 15, Max: 30},
-			Attenuation: 0.95, Flocculation: "medium", Tolerance: "high", Description: "White wines.",
-		},
-		{
-			Slug: "lallemand-nottingham-ale", Name: "Nottingham Ale", Laboratory: "Lallemand", Brand: "LalBrew",
-			Type: "Ale", Form: "dry", Temperature: Range{Valid: true, Min: 10, Max: 22},
-			Attenuation: 0.8, Flocculation: "high", Tolerance: "medium", Description: "Neutral.",
-		},
-		{
-			Slug: "fermentis-s-04-english-ale", Name: "English Ale", Laboratory: "Fermentis", Brand: "Safale",
-			Product: "S-04", Type: "Ale", Form: "dry", Temperature: Range{Valid: true, Min: 12, Max: 25},
-			Attenuation: 0.75, Flocculation: "medium high", ToleranceABV: 0.0975,
-		},
-		{
-			Slug: "white-labs-wlp026-premium-bitter-ale", Name: "Premium Bitter Ale", Laboratory: "White Labs",
-			Product: "WLP026", Type: "Ale", Form: "liquid", Attenuation: 0.725, Flocculation: "medium",
-			Tolerance: "medium",
-		},
-		{
-			Slug: "the-yeast-bay-wlp4681-lactobacillus-brevis", Name: "Lactobacillus brevis",
-			Laboratory: "The Yeast Bay", Product: "WLP4681", Type: "Brett & Bacteria", Form: "liquid",
-			Temperature: Range{Valid: true, Min: 21, Max: 32},
-		},
-		{
-			Slug: "wyeast-2565-kolsch", Name: "Kölsch", Laboratory: "Wyeast", Product: "2565", Type: "Ale",
-			Form: "liquid", Temperature: Range{Valid: true, Min: 13, Max: 21}, Attenuation: 0.75,
-			Flocculation: "low",
-		},
+	if want := []string{"Fermentis", "Mangrove Jack's", "White Labs"}; !slices.Equal(c.Laboratories, want) {
+		t.Errorf("Laboratories = %q, want %q", c.Laboratories, want)
 	}
 
-	if len(c.Yeasts) != len(tests) {
-		t.Errorf("got %d yeasts, want %d", len(c.Yeasts), len(tests))
+	if want := []string{"Ale", "Brett & Bacteria"}; !slices.Equal(c.Types, want) {
+		t.Errorf("Types = %q, want %q", c.Types, want)
 	}
 
-	for _, want := range tests {
-		if got := yeasts[want.Slug]; got != want {
-			t.Errorf("%s:\n got %+v\nwant %+v", want.Slug, got, want)
+	if len(c.Yeasts) != 3 || c.Yeasts[0].Slug != "fermentis-safale-english-ale-s-04" {
+		t.Errorf("Yeasts = %+v, want 3 sorted by slug", c.Yeasts)
+	}
+}
+
+func TestBuild_Yeasts(t *testing.T) {
+	t.Parallel()
+
+	c, err := Build(samplePages())
+	if err != nil || len(c.Yeasts) != 3 {
+		t.Fatalf("Build() = %+v, %v", c, err)
+	}
+
+	s04 := c.Yeasts[0]
+	if s04.Form != "dry" || s04.Flocculation != "medium high" || s04.ToleranceABV != 0.098 ||
+		s04.Tolerance != "" || s04.Attenuation != 0.75 || s04.Temperature != (Range{Valid: true, Min: 12, Max: 25}) {
+		t.Errorf("Build() S-04 = %+v", s04)
+	}
+
+	m03 := c.Yeasts[1]
+	if m03.Tolerance != "very high" || !slices.Equal(m03.AltNames, []string{"Newcastle Dark Ale Yeast"}) {
+		t.Errorf("Build() M03 = %+v", m03)
+	}
+
+	// The reversed range and the attenuation of 4% are left out.
+	brevis := c.Yeasts[2]
+	if brevis.Temperature.Valid || brevis.Attenuation != 0 || len(c.Dropped) != 2 {
+		t.Errorf("Build() brevis = %+v, dropped %q", brevis, c.Dropped)
+	}
+}
+
+func TestBuild_Errors(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]func(*Page){
+		"type":         func(p *Page) { p.Type = "mead" },
+		"form":         func(p *Page) { p.Form = "Slant" },
+		"flocculation": func(p *Page) { p.Flocculation = "Medium Hig" },
+		"tolerance":    func(p *Page) { p.Tolerance = "Extreme" },
+	}
+
+	for name, edit := range tests {
+		pages := samplePages()
+		edit(&pages[0])
+
+		if _, err := Build(pages); err == nil {
+			t.Errorf("Build(unknown %s) error = nil", name)
 		}
 	}
 
-	if len(c.Dropped) != 2 {
-		t.Errorf("dropped: got %v, want the reversed temperature and the 4%% attenuation", c.Dropped)
-	}
+	pages := samplePages()
+	pages[1].Slug = pages[0].Slug
 
-	// The note without text is skipped; Brewtek is not in yeasts.csv.
-	if len(c.Unmatched) != 1 || c.Unmatched[0].Laboratory != "Brewtek" {
-		t.Errorf("unmatched: got %+v, want the Brewtek note", c.Unmatched)
-	}
-
-	wantTypes := "Ale,Brett & Bacteria,Wine & Cider"
-	if got := strings.Join(c.Types, ","); got != wantTypes {
-		t.Errorf("types: got %s, want %s", got, wantTypes)
-	}
-}
-
-func TestBuild_SuffixesSlugs(t *testing.T) {
-	t.Parallel()
-
-	row := CSVRow{Name: "Real Ale", Laboratory: "Crossmyloof Brew", Type: "ale", Form: "dry"}
-
-	c, err := Build([]CSVRow{row, row}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if got := strings.Join(c.Suffixed, ","); got != "crossmyloof-brew-real-ale-2" {
-		t.Errorf("suffixed: got %s", got)
-	}
-}
-
-func TestBuild_RejectsUnknownValues(t *testing.T) {
-	t.Parallel()
-
-	valid := CSVRow{Name: "California Ale", Laboratory: "White Labs", Type: "ale", Form: "liquid"}
-
-	tests := map[string]func(*CSVRow){
-		"type":         func(r *CSVRow) { r.Type = "mead" },
-		"form":         func(r *CSVRow) { r.Form = "slurry" },
-		"flocculation": func(r *CSVRow) { r.Flocculation = "sticky" },
-		"tolerance":    func(r *CSVRow) { r.Tolerance = "huge" },
-	}
-
-	for name, change := range tests {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-
-			row := valid
-			change(&row)
-
-			if _, err := Build([]CSVRow{row}, nil); err == nil {
-				t.Error("want an error")
-			}
-		})
-	}
-}
-
-func TestParseCSV_RejectsHeader(t *testing.T) {
-	t.Parallel()
-
-	if _, err := ParseCSV(strings.NewReader("name;lab\nA;B\n")); err == nil {
-		t.Error("want an error")
+	if _, err := Build(pages); err == nil {
+		t.Error("Build(repeated slug) error = nil")
 	}
 }
 
 func TestWriteSQL(t *testing.T) {
 	t.Parallel()
 
-	c := Catalog{
-		Laboratories: []string{"Fermentis"},
-		Types:        []string{"Ale"},
-		Yeasts: []Yeast{{
-			Slug: "fermentis-s-04-english-ale", Name: "English Ale", Laboratory: "Fermentis", Brand: "Safale",
-			Product: "S-04", Type: "Ale", Form: "dry", ToleranceABV: 0.0975, Description: "Brewer's yeast.",
-		}},
+	c, err := Build(samplePages())
+	if err != nil {
+		t.Fatal(err)
 	}
 
 	var sb strings.Builder
 	if err := WriteSQL(&sb, c); err != nil {
-		t.Fatal(err)
+		t.Fatalf("WriteSQL() error = %v", err)
 	}
 
-	values := []string{
-		"'fermentis-s-04-english-ale'", "'English Ale'", "1", "'Safale'", "'S-04'", "1", "'dry'",
-		"NULL", "NULL", "NULL", "NULL", "NULL", "NULL", "0.0975", "'Brewer''s yeast.'", "NULL",
-	}
-
-	want := "    (" + strings.Join(values, ", ") + ");\n"
-	if !strings.Contains(sb.String(), want) {
-		t.Errorf("missing row %q in:\n%s", want, sb.String())
+	got := sb.String()
+	for _, want := range []string{
+		"BEGIN;",
+		"    (2, 'Mangrove Jack''s'),",
+		"    (2, 'Brett & Bacteria');",
+		"    ('fermentis-safale-english-ale-s-04', 'Safale English Ale', 1, 'S-04', 1, 'dry', 12, 25, " +
+			"0.75, 0.75, 'medium high', NULL, 0.098, '{}', 'Clean.'),",
+		"    ('mangrove-jacks-uk-dark-ale-m03', 'UK Dark Ale', 2, 'M03', 1, 'dry', 18, 22, " +
+			nulls(3) + "'very high', NULL, ARRAY['Newcastle Dark Ale Yeast'], NULL),",
+		"    ('white-labs-lactobacillus-brevis', 'Lactobacillus brevis', 3, NULL, 2, 'liquid', " +
+			nulls(7) + "'{}', NULL);",
+		"COMMIT;",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("WriteSQL() lacks %q", want)
+		}
 	}
 }
 
-func build(t *testing.T) Catalog {
-	t.Helper()
-
-	rows, err := ParseCSV(strings.NewReader(sampleCSV))
-	if err != nil {
-		t.Fatal(err)
+// samplePages returns M03, with an alternative name and a tolerance level;
+// S-04, with a tolerance in percent; and a bacteria with a reversed range
+// and an attenuation of 4%.
+func samplePages() []Page {
+	return []Page{
+		{
+			Slug: "mangrove-jacks-uk-dark-ale-m03", Type: "ale", Laboratory: "Mangrove Jack's",
+			Name: "UK Dark Ale", Product: "M03", Form: "Dry", Tolerance: "Very High",
+			TemperatureMin: "18.0", TemperatureMax: "22.0", AltNames: []string{"Newcastle Dark Ale Yeast"},
+		},
+		{
+			Slug: "fermentis-safale-english-ale-s-04", Type: "ale", Laboratory: "Fermentis",
+			Name: "Safale English Ale", Product: "S-04", Form: "Dry", Attenuation: "75.0",
+			Flocculation: "Medium-High", TolerancePercent: "9.8", TemperatureMin: "12.0",
+			TemperatureMax: "25.0", Description: "Clean.",
+		},
+		{
+			Slug: "white-labs-lactobacillus-brevis", Type: "brett-bacteria", Laboratory: "White Labs",
+			Name: "Lactobacillus brevis", Form: "Liquid", Attenuation: "4.0",
+			TemperatureMin: "32.0", TemperatureMax: "21.0",
+		},
 	}
+}
 
-	page, err := Parse(samplePage)
-	if err != nil {
-		t.Fatal(err)
-	}
+func us05Page() string {
+	return page("ale", "fermentis-safale-american-ale-us-05",
+		`Fermentis · Safale American Ale <small class="text-muted">US-05</small>`,
+		detail("Form", "Dry")+detail("Attenuation", "81.0%")+detail("Flocculation", "Medium")+
+			detail("Tolerance", "Low")+temperature("12.0", "25.0"),
+		`<div class="detail-long-description">
+                <p>The <em>Safale US-05</em> is a dry yeast.</p>
 
-	notes := make([]Note, len(page))
-	for i, r := range page {
-		notes[i] = NewNote(r)
-	}
+<p>It suits <a href="/styles/x/">IPAs</a>.</p>
+            </div>`)
+}
 
-	c, err := Build(rows, notes)
-	if err != nil {
-		t.Fatal(err)
-	}
+// page mimics a yeast page of beer-analytics: its URL, title, details and
+// profile.
+func page(kind, slug, title, details, profile string) string {
+	return `<meta property="og:url" content="https://www.beer-analytics.com/yeasts/` + kind + "/" + slug + `/">
+<h1>` + title + `</h1>
+<dl class="detail-info">
+<dt>Recipes:</dt>
+<dd>202,767</dd>
+` + details + `
+</dl>
+<section id="profile">` + profile + "</section>\n"
+}
 
-	return c
+func detail(name, value string) string {
+	return "<dt>" + name + ":</dt>\n            <dd>" + value + "</dd>\n"
+}
+
+func temperature(lo, hi string) string {
+	return `<dt>Temperature:</dt>
+            <dd class="cursor-help" title="53.5&nbsp;&ndash;&nbsp;77.0°F">
+                ` + lo + "&nbsp;&ndash;&nbsp;" + hi + `°C
+            </dd>
+`
+}
+
+// nulls returns n NULL values, each followed by a comma.
+func nulls(n int) string {
+	return strings.Repeat("NULL, ", n)
+}
+
+func equalPages(a, b Page) bool {
+	altA, altB := a.AltNames, b.AltNames
+	a.AltNames, b.AltNames = nil, nil
+
+	return slices.Equal(altA, altB) && fmt.Sprint(a) == fmt.Sprint(b)
 }
