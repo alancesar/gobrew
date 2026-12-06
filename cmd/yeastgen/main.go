@@ -1,16 +1,19 @@
-// Command yeastgen generates seed/yeast_insert.sql from yeasts.csv of
-// beer-analytics, with the descriptions of BrewUnited's yeast database.
+// Command yeastgen generates seed/yeast_insert.sql from beer-analytics: the
+// site's yeast pages, extracted into seed/yeast_pages.csv with the
+// alternative names of its yeast list.
 //
-// Save both sources first:
+// To take a new snapshot of the pages, save them and the yeast list, and
+// extract them:
 //
-//	curl -LO https://raw.githubusercontent.com/scheb/beer-analytics/main/recipe_db/data/yeasts.csv
-//	curl -o yeast_database.html https://www.brewunited.com/yeast_database.php
+//	mkdir pages && curl -s https://www.beer-analytics.com/sitemap.xml |
+//	  grep -oE 'https://www.beer-analytics.com/yeasts/(ale|lager|wheat|brett-bacteria|wine-cider)/[^/<]+/' |
+//	  while read -r u; do curl -s "$u" -o "pages/$(basename "$u").html"; sleep 1; done
+//	curl -s https://www.beer-analytics.com/yeasts/ -o yeasts.html
+//	go run ./cmd/yeastgen extract -pages pages -index yeasts.html
 //
 // Then run, from the repository root:
 //
-//	go run ./cmd/yeastgen -csv yeasts.csv -html yeast_database.html
-//
-// Without -html, the yeasts have no description.
+//	go run ./cmd/yeastgen
 package main
 
 import (
@@ -18,103 +21,160 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"strings"
+	"path/filepath"
 )
 
 func main() {
-	csvPath := flag.String("csv", "", "yeasts.csv of beer-analytics")
-	htmlPath := flag.String("html", "", "the saved BrewUnited yeast database page, for the descriptions")
-	out := flag.String("out", "seed/yeast_insert.sql", "SQL file to write")
-	flag.Parse()
-
-	if *csvPath == "" {
-		flag.Usage()
-		os.Exit(2)
+	var err error
+	if len(os.Args) > 1 && os.Args[1] == "extract" {
+		err = extract(os.Args[2:])
+	} else {
+		err = generate(os.Args[1:])
 	}
 
-	if err := run(*csvPath, *htmlPath, *out); err != nil {
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "yeastgen:", err)
 		os.Exit(1)
 	}
 }
 
-func run(csvPath, htmlPath, outPath string) error {
-	f, err := os.Open(csvPath) // #nosec G304 -- path given by the user
+// extract parses the saved pages and yeast list into seed/yeast_pages.csv.
+func extract(args []string) error {
+	fs := flag.NewFlagSet("extract", flag.ExitOnError)
+	dir := fs.String("pages", "", "directory of the saved yeast pages")
+	indexPath := fs.String("index", "", "the saved yeast list, https://www.beer-analytics.com/yeasts/")
+	out := fs.String("out", "seed/yeast_pages.csv", "CSV file to write")
+	_ = fs.Parse(args)
+
+	if *dir == "" || *indexPath == "" {
+		fs.Usage()
+		os.Exit(2)
+	}
+
+	list, err := os.ReadFile(*indexPath) // #nosec G304 -- path given by the user
 	if err != nil {
 		return err
 	}
 
-	rows, err := ParseCSV(f)
+	index, err := ParseIndex(string(list))
+	if err != nil {
+		return fmt.Errorf("%s: %w", *indexPath, err)
+	}
+
+	pages, err := readPages(*dir)
+	if err != nil {
+		return err
+	}
+
+	if len(index) != len(pages) {
+		return fmt.Errorf("%d pages, but %d yeasts in the list", len(pages), len(index))
+	}
+
+	for i := range pages {
+		terms, ok := index[pages[i].Slug]
+		if !ok {
+			return fmt.Errorf("%s: not in the yeast list", pages[i].Slug)
+		}
+
+		pages[i].AddAltNames(terms)
+	}
+
+	var buf bytes.Buffer
+	if err := WritePages(&buf, pages); err != nil {
+		return err
+	}
+
+	fmt.Fprintf(os.Stderr, "yeastgen: %d pages\n", len(pages))
+
+	return os.WriteFile(*out, buf.Bytes(), 0o644) // #nosec G306 -- a seed file in the repository
+}
+
+// generate writes seed/yeast_insert.sql.
+func generate(args []string) error {
+	fs := flag.NewFlagSet("yeastgen", flag.ExitOnError)
+	pagesPath := fs.String("pages", "seed/yeast_pages.csv", "the yeast pages, extracted")
+	out := fs.String("out", "seed/yeast_insert.sql", "SQL file to write")
+	_ = fs.Parse(args)
+
+	f, err := os.Open(*pagesPath) // #nosec G304 -- path given by the user
+	if err != nil {
+		return err
+	}
+
+	pages, err := ParsePages(f)
 	_ = f.Close()
 
 	if err != nil {
-		return err
+		return fmt.Errorf("%s: %w", *pagesPath, err)
 	}
 
-	notes, err := readNotes(htmlPath)
+	c, err := Build(pages)
 	if err != nil {
 		return err
 	}
 
-	c, err := Build(rows, notes)
-	if err != nil {
-		return err
-	}
-
-	report(c, len(notes))
+	report(c)
 
 	var buf bytes.Buffer
 	if err := WriteSQL(&buf, c); err != nil {
 		return err
 	}
 
-	return os.WriteFile(outPath, buf.Bytes(), 0o644) // #nosec G306 -- a seed file in the repository
+	return os.WriteFile(*out, buf.Bytes(), 0o644) // #nosec G306 -- a seed file in the repository
 }
 
-func readNotes(path string) ([]Note, error) {
-	if path == "" {
-		return nil, nil
-	}
-
-	page, err := os.ReadFile(path) // #nosec G304 -- path given by the user
+// readPages parses the .html files of the directory.
+func readPages(dir string) ([]Page, error) {
+	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, err
 	}
 
-	rows, err := Parse(string(page))
-	if err != nil {
-		return nil, err
+	var pages []Page
+
+	for _, e := range entries {
+		if e.IsDir() || filepath.Ext(e.Name()) != ".html" {
+			continue
+		}
+
+		b, err := os.ReadFile(filepath.Join(dir, e.Name())) // #nosec G304 -- directory given by the user
+		if err != nil {
+			return nil, err
+		}
+
+		p, err := ParsePage(string(b))
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", e.Name(), err)
+		}
+
+		pages = append(pages, p)
 	}
 
-	notes := make([]Note, len(rows))
-	for i, row := range rows {
-		notes[i] = NewNote(row)
-	}
-
-	return notes, nil
+	return pages, nil
 }
 
-func report(c Catalog, notes int) {
+func report(c Catalog) {
 	for _, d := range c.Dropped {
 		fmt.Fprintln(os.Stderr, "yeastgen: dropped", d)
 	}
 
-	if len(c.Suffixed) > 0 {
-		fmt.Fprintf(os.Stderr, "yeastgen: slugs disambiguated with a suffix: %s\n", strings.Join(c.Suffixed, ", "))
-	}
-
-	described := 0
+	var products, aliased, tolerance int
 
 	for _, y := range c.Yeasts {
-		if y.Description != "" || y.BestFor != "" {
-			described++
+		if y.Product != "" {
+			products++
+		}
+
+		if len(y.AltNames) > 0 {
+			aliased++
+		}
+
+		if y.Tolerance != "" || y.ToleranceABV != 0 {
+			tolerance++
 		}
 	}
 
-	for _, n := range c.Unmatched {
-		fmt.Fprintf(os.Stderr, "yeastgen: unmatched note: %s %s %s\n", n.Laboratory, n.Product, n.Name)
-	}
-
-	fmt.Fprintf(os.Stderr, "yeastgen: %d yeasts, %d laboratories, %d with a description; %d notes, %d unmatched\n",
-		len(c.Yeasts), len(c.Laboratories), described, notes, len(c.Unmatched))
+	fmt.Fprintf(os.Stderr, "yeastgen: %d yeasts, %d laboratories; %d with a product code, "+
+		"%d with an alcohol tolerance, %d with alternative names\n",
+		len(c.Yeasts), len(c.Laboratories), products, tolerance, aliased)
 }

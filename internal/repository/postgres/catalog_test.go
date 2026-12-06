@@ -205,41 +205,52 @@ func TestCatalogRepository_GetYeast(t *testing.T) {
 	ctx := t.Context()
 	uc := usecase.NewCatalog(postgres.NewCatalogRepository(open(t)))
 
-	got, err := uc.GetYeast(ctx, "white-labs-wlp001-california-ale")
+	got, err := uc.GetYeast(ctx, "white-labs-california-ale-wlp001")
 	if err != nil {
 		t.Fatalf("GetYeast() error = %v", err)
 	}
 
-	if got.Description == "" || got.BestFor == "" {
-		t.Errorf("GetYeast() description %q, best for %q, want both", got.Description, got.BestFor)
+	if got.Description == "" {
+		t.Error("GetYeast() has no description")
 	}
 
-	got.Description, got.BestFor = "", ""
+	got.Description = ""
 	want := catalog.Yeast{
-		Slug: "white-labs-wlp001-california-ale", Name: "California Ale", Laboratory: "White Labs",
+		Slug: "white-labs-california-ale-wlp001", Name: "California Ale", Laboratory: "White Labs",
 		Product: "WLP001", Type: "Ale", Form: yeast.LiquidForm, Flocculation: yeast.MediumFlocculation,
 		Temperature:      &yeast.TemperatureRange{Min: temperature.NewInCelsius(20), Max: temperature.NewInCelsius(23)},
 		Attenuation:      &yeast.AttenuationRange{Min: 0.765, Max: 0.765},
 		AlcoholTolerance: "high",
+		AltNames:         []string{},
 	}
 
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("GetYeast() = %+v, want %+v", got, want)
 	}
 
-	// A brand and a tolerance in percent.
+	// A tolerance in percent.
 	abv := 0.105
-	saflager, err := uc.GetYeast(ctx, "fermentis-s-189-swiss-lager")
+	saflager, err := uc.GetYeast(ctx, "fermentis-saflager-swiss-lager-s-189")
 	if err != nil {
 		t.Fatalf("GetYeast() error = %v", err)
 	}
 
-	if saflager.Brand != "Saflager" || saflager.AlcoholToleranceABV == nil || *saflager.AlcoholToleranceABV != abv {
-		t.Errorf("GetYeast() = %+v, want brand Saflager and a tolerance of %v", saflager, abv)
+	if saflager.AlcoholTolerance != "" || saflager.AlcoholToleranceABV == nil || *saflager.AlcoholToleranceABV != abv {
+		t.Errorf("GetYeast() = %+v, want a tolerance of %v", saflager, abv)
+	}
+
+	// An alternative name.
+	voyager, err := uc.GetYeast(ctx, "imperial-yeast-voyager-a05")
+	if err != nil {
+		t.Fatalf("GetYeast() error = %v", err)
+	}
+
+	if !slices.Equal(voyager.AltNames, []string{"Four Square"}) {
+		t.Errorf("GetYeast() alternative names = %q, want [Four Square]", voyager.AltNames)
 	}
 
 	// A reversed temperature range in the source.
-	unknown, err := uc.GetYeast(ctx, "white-labs-wlp026-premium-bitter-ale")
+	unknown, err := uc.GetYeast(ctx, "white-labs-premium-bitter-ale-wlp026")
 	if err != nil {
 		t.Fatalf("GetYeast() error = %v", err)
 	}
@@ -264,8 +275,17 @@ func TestCatalogRepository_ListYeasts(t *testing.T) {
 		t.Fatalf("ListYeasts() error = %v", err)
 	}
 
-	if len(byProduct) != 1 || byProduct[0].Slug != "fermentis-us-05-american-ale" {
+	if len(byProduct) != 1 || byProduct[0].Slug != "fermentis-safale-american-ale-us-05" {
 		t.Errorf("ListYeasts(us-05, dry) = %+v, want US-05", byProduct)
+	}
+
+	byAltName, err := uc.ListYeasts(ctx, catalog.YeastFilter{Search: "four square"})
+	if err != nil {
+		t.Fatalf("ListYeasts() error = %v", err)
+	}
+
+	if len(byAltName) != 1 || byAltName[0].Slug != "imperial-yeast-voyager-a05" {
+		t.Errorf("ListYeasts(four square) = %+v, want Voyager", byAltName)
 	}
 
 	lagers, err := uc.ListYeasts(ctx, catalog.YeastFilter{Laboratory: "Wyeast", Type: "Lager"})

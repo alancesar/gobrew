@@ -53,9 +53,9 @@ JOIN fermentable_category fc ON fc.id = f.category_id
 JOIN fermentable_type ft ON ft.id = f.type_id`
 
 	selectYeast = `
-SELECT y.slug, y.name, yl.name AS laboratory, y.brand, y.product, yt.name AS type, y.form,
+SELECT y.slug, y.name, yl.name AS laboratory, y.product, yt.name AS type, y.form,
        y.temperature_min_c, y.temperature_max_c, y.attenuation_min, y.attenuation_max,
-       y.flocculation, y.alcohol_tolerance, y.alcohol_tolerance_abv, y.description, y.best_for
+       y.flocculation, y.alcohol_tolerance, y.alcohol_tolerance_abv, y.alt_names, y.description
 FROM yeast y
 JOIN yeast_laboratory yl ON yl.id = y.laboratory_id
 JOIN yeast_type yt ON yt.id = y.type_id`
@@ -187,13 +187,14 @@ func (r *CatalogRepository) GetFermentable(ctx context.Context, slug string) (ca
 }
 
 // ListYeasts returns the yeasts that match the filter, ordered by
-// laboratory, product, name, then slug. The search matches part of the name
-// or of the product code, ignoring case; laboratory and type are matched by
-// name.
+// laboratory, product, name, then slug. The search matches part of the
+// name, of an alternative name or of the product code, ignoring case;
+// laboratory and type are matched by name.
 func (r *CatalogRepository) ListYeasts(ctx context.Context, filter catalog.YeastFilter) ([]catalog.Yeast, error) {
 	var rows []catalogYeastRow
 	if err := r.db.SelectContext(ctx, &rows, selectYeast+`
-WHERE ($1 = '' OR y.name ILIKE $2 OR y.product ILIKE $2)
+WHERE ($1 = '' OR y.name ILIKE $2 OR y.product ILIKE $2
+       OR EXISTS (SELECT 1 FROM unnest(y.alt_names) a WHERE a ILIKE $2))
   AND ($3 = '' OR yl.name = $3)
   AND ($4 = '' OR yt.name = $4)
   AND ($5 = '' OR y.form = $5)

@@ -87,16 +87,16 @@ screen.
   and glassware are read, never written, with `usecase.Catalog` in
   `postgres.CatalogRepository`, as the types of `pkg/catalog`. Each catalog
   is listed with a search by name (styles also by BJCP code, hops by
-  alternative name, yeasts by product code) and filters (style category
+  alternative name, yeasts by alternative name and product code) and filters (style category
   and tag, hop purpose, flavor, flavor category and alpha level,
   fermentable category and type, yeast laboratory, type and form), and
   read by slug; a style comes with its whole BJCP sheet, tags, commercial
   examples and glass. The 435 hops come from beer-analytics' hop pages,
   with flavors, substitutes and pairings (`cmd/hopgen`); their acid ranges
-  come from recipes, not growers' specifications (seed/TODO.md). The 707
-  yeasts come from beer-analytics' `yeasts.csv`, with descriptions from
-  BrewUnited for 153 of them (`cmd/yeastgen`); both give one attenuation
-  value (seed/TODO.md). A
+  come from recipes, not growers' specifications (seed/TODO.md). The 694
+  yeasts come from beer-analytics' yeast pages, with their profiles and
+  alternative names (`cmd/yeastgen`); the site gives one attenuation value
+  (seed/TODO.md). A
   recipe's yeast refers to its entry by slug. Missing: the
   maltster column of the fermentable catalog (it is in the name;
   seed/TODO.md), and the search of screen 01 across recipes, styles and

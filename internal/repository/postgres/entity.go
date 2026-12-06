@@ -220,7 +220,6 @@ type (
 		Slug           string          `db:"slug"`
 		Name           string          `db:"name"`
 		Laboratory     string          `db:"laboratory"`
-		Brand          sql.NullString  `db:"brand"`
 		Product        sql.NullString  `db:"product"`
 		Type           string          `db:"type"`
 		Form           string          `db:"form"`
@@ -231,8 +230,8 @@ type (
 		Flocculation   sql.NullString  `db:"flocculation"`
 		Tolerance      sql.NullString  `db:"alcohol_tolerance"`
 		ToleranceABV   sql.NullFloat64 `db:"alcohol_tolerance_abv"`
+		AltNames       textArray       `db:"alt_names"`
 		Description    sql.NullString  `db:"description"`
-		BestFor        sql.NullString  `db:"best_for"`
 	}
 
 	glasswareRow struct {
@@ -584,14 +583,13 @@ func (r catalogYeastRow) toDomain() catalog.Yeast {
 		Slug:             r.Slug,
 		Name:             r.Name,
 		Laboratory:       r.Laboratory,
-		Brand:            r.Brand.String,
 		Product:          r.Product.String,
 		Type:             r.Type,
 		Form:             yeast.Form(r.Form),
 		Flocculation:     yeast.Flocculation(r.Flocculation.String),
 		AlcoholTolerance: r.Tolerance.String,
+		AltNames:         r.AltNames,
 		Description:      r.Description.String,
-		BestFor:          r.BestFor.String,
 	}
 
 	if r.ToleranceABV.Valid {
