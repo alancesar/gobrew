@@ -73,7 +73,8 @@ database.
   `Logbook.Report` builds its report with the recipe version it brews.
   `Catalog` only reads:
   `List*` with a filter (search by name, trimmed) and `Get*` by slug for
-  styles, hops and fermentables, and `ListGlassware`.
+  styles, hops and fermentables, `ListGlassware` and `DefaultGlassware`
+  (the glass of a recipe without a style).
 - `internal/repository/postgres`: the repositories, with sqlx on the pgx
   `database/sql` driver. Values are stored in liters, grams, °C and °L;
   zero optional values (post-boil volume, yeast amount, starter, maltster,
@@ -87,7 +88,9 @@ database.
   row: `origin_id` is NULL in version 1 and read back as
   `COALESCE(origin_id, id)`. `CatalogRepository` reads the seeded catalogs;
   lists inside an entry (tags, purposes, substitutes) are `ARRAY(...)`
-  subqueries scanned by `textArray`, and searches are `ILIKE` patterns from
+  subqueries scanned by `textArray`; a style without a recommended glass
+  (`glassware_id` NULL) reads the default one (`glassware.is_default`, the
+  Shaker); and searches are `ILIKE` patterns from
   `likePattern`, which escapes the wildcards.
 - `docker-compose.yml`: PostgreSQL 17; the `seed/` files are mounted in
   `/docker-entrypoint-initdb.d` with numeric prefixes that set their order.
