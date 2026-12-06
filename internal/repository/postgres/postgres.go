@@ -74,6 +74,12 @@ func nullPositive(v float64) sql.NullFloat64 {
 	return sql.NullFloat64{Float64: v, Valid: v != 0}
 }
 
+// nullPositiveInt returns NULL for zero, the value the domain uses for "not
+// given".
+func nullPositiveInt(v int64) sql.NullInt64 {
+	return sql.NullInt64{Int64: v, Valid: v != 0}
+}
+
 // nullDate returns NULL for the zero time, the value the domain uses for "not
 // given".
 func nullDate(t time.Time) sql.NullTime {

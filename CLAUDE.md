@@ -46,7 +46,9 @@ database.
   (the plan: ingredients and estimates) and records what happened: a number
   per recipe and the planned, brew, packaging and completion dates. Its
   status and day Dn are derived from the dates (`Batch.Status`, `Batch.Day`),
-  never stored; dates are days at midnight UTC (`batch.Date`).
+  never stored; dates are days at midnight UTC (`batch.Date`). Its pre-brew
+  checklist (`Batch.Checklist`) is derived from the recipe and the marks the
+  batch stores (ingredients bought, starter ready, estimated cost in cents).
 - `pkg/numeric`: float formatting, rounding and comparison helpers.
 - `internal/layout`, `cmd/layout`: the analyzer for the parts of the
   file layout (see Conventions) that golangci-lint does not check.

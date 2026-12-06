@@ -7,6 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"gobrew/pkg/recipe"
+	"gobrew/pkg/recipe/yeast"
 )
 
 const (
@@ -20,6 +23,16 @@ const (
 	ConditioningStatus Status = "conditioning"
 	// CompletedStatus is a completed batch.
 	CompletedStatus Status = "completed"
+
+	// RecipeItem is done when the recipe is valid and has a style, whose
+	// ranges are its targets.
+	RecipeItem ChecklistItem = "recipe"
+	// IngredientsItem is done when the ingredients were bought.
+	IngredientsItem ChecklistItem = "ingredients"
+	// StarterItem is done when the yeast starter is ready, or not needed.
+	StarterItem ChecklistItem = "starter"
+	// CostItem is done when the estimated cost is given.
+	CostItem ChecklistItem = "cost"
 )
 
 var (
@@ -52,7 +65,30 @@ type (
 		// CompletedOn is the day the batch was closed.
 		CompletedOn time.Time
 		Notes       string
+		// IngredientsBought marks the ingredients as bought.
+		IngredientsBought bool
+		// StarterReady marks the yeast starter as ready, when the recipe
+		// needs one.
+		StarterReady bool
+		// EstimatedCost is the cost of the batch in cents; zero means not
+		// given.
+		EstimatedCost int64
 	}
+
+	// ChecklistItem names an item of the pre-brew checklist.
+	ChecklistItem string
+
+	// Check is one item of the pre-brew checklist.
+	Check struct {
+		Item ChecklistItem
+		Done bool
+		// NotNeeded marks an item done because it does not apply, such as
+		// the starter of a dry yeast.
+		NotNeeded bool
+	}
+
+	// Checklist is the pre-brew checklist, in the order of its items.
+	Checklist []Check
 )
 
 // Status returns the stage of the batch on the day today: planned without a
@@ -83,9 +119,27 @@ func (b Batch) Day(today time.Time) (int, bool) {
 	return int(Date(today).Sub(Date(b.BrewedOn)).Hours() / 24), true
 }
 
+// Checklist returns the pre-brew checklist of the batch, brewing rec:
+//
+//   - [RecipeItem]: rec is valid and has a style;
+//   - [IngredientsItem]: the ingredients were bought;
+//   - [StarterItem]: not needed for a dry yeast or a recipe without a
+//     starter, otherwise the starter is ready;
+//   - [CostItem]: the estimated cost is given.
+func (b Batch) Checklist(rec recipe.Recipe) Checklist {
+	noStarter := rec.Yeast.Form == yeast.DryForm || rec.Yeast.Starter.Amount() <= 0
+
+	return Checklist{
+		{Item: RecipeItem, Done: rec.Validate() == nil && rec.Style.Slug != ""},
+		{Item: IngredientsItem, Done: b.IngredientsBought},
+		{Item: StarterItem, Done: noStarter || b.StarterReady, NotNeeded: noStarter},
+		{Item: CostItem, Done: b.EstimatedCost > 0},
+	}
+}
+
 // Validate returns every problem in the batch, joined, each wrapping
-// [ErrInvalidBatch]. The recipe ID must be positive and the dates at
-// midnight UTC, as [Date] returns them. Packaging needs a brew day and completion a packaging day,
+// [ErrInvalidBatch]. The recipe ID must be positive, the estimated cost not
+// negative and the dates at midnight UTC, as [Date] returns them. Packaging needs a brew day and completion a packaging day,
 // in that order (the same day is allowed). It returns nil for a valid batch.
 func (b Batch) Validate() error {
 	var errs []error
@@ -96,6 +150,10 @@ func (b Batch) Validate() error {
 
 	if b.RecipeID <= 0 {
 		invalid("recipe ID must be positive, got %d", b.RecipeID)
+	}
+
+	if b.EstimatedCost < 0 {
+		invalid("estimated cost must not be negative, got %d", b.EstimatedCost)
 	}
 
 	for _, d := range []struct {
@@ -131,6 +189,19 @@ func (b Batch) Validate() error {
 	}
 
 	return errors.Join(errs...)
+}
+
+// Done returns the number of items done.
+func (c Checklist) Done() int {
+	n := 0
+
+	for _, check := range c {
+		if check.Done {
+			n++
+		}
+	}
+
+	return n
 }
 
 // Date returns the day of t (its year, month and day in its own location) at

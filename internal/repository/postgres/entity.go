@@ -119,6 +119,10 @@ type (
 		PackagedOn  sql.NullTime `db:"packaged_on"`
 		CompletedOn sql.NullTime `db:"completed_on"`
 		Notes       string       `db:"notes"`
+
+		IngredientsBought bool          `db:"ingredients_bought"`
+		StarterReady      bool          `db:"starter_ready"`
+		EstimatedCost     sql.NullInt64 `db:"estimated_cost_cents"`
 	}
 )
 
@@ -145,7 +149,7 @@ func newRecipeRow(rec recipe.Recipe, styleID sql.NullInt64) recipeRow {
 	}
 }
 
-// newBatchRow returns the row of b; zero dates are NULL.
+// newBatchRow returns the row of b; zero dates and cost are NULL.
 func newBatchRow(b batch.Batch) batchRow {
 	return batchRow{
 		ID:          b.ID,
@@ -156,6 +160,10 @@ func newBatchRow(b batch.Batch) batchRow {
 		PackagedOn:  nullDate(b.PackagedOn),
 		CompletedOn: nullDate(b.CompletedOn),
 		Notes:       b.Notes,
+
+		IngredientsBought: b.IngredientsBought,
+		StarterReady:      b.StarterReady,
+		EstimatedCost:     nullPositiveInt(b.EstimatedCost),
 	}
 }
 
@@ -277,5 +285,9 @@ func (r batchRow) toDomain() batch.Batch {
 		PackagedOn:  dateOf(r.PackagedOn),
 		CompletedOn: dateOf(r.CompletedOn),
 		Notes:       r.Notes,
+
+		IngredientsBought: r.IngredientsBought,
+		StarterReady:      r.StarterReady,
+		EstimatedCost:     r.EstimatedCost.Int64,
 	}
 }
