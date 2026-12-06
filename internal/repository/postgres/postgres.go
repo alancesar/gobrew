@@ -1,7 +1,8 @@
-// Package postgres stores recipes, equipment profiles and batches in
-// PostgreSQL, with the schema in seed/equipment_schema.sql,
-// seed/recipe_schema.sql and seed/batch_schema.sql, and reads the catalogs of
-// seed/style_schema.sql, seed/hop_schema.sql and seed/fermentable_schema.sql.
+// Package postgres stores recipes, equipment profiles, batches and their
+// logbooks in PostgreSQL, with the schema in seed/equipment_schema.sql,
+// seed/recipe_schema.sql, seed/batch_schema.sql and seed/logbook_schema.sql,
+// and reads the catalogs of seed/style_schema.sql, seed/hop_schema.sql and
+// seed/fermentable_schema.sql.
 package postgres
 
 import (
@@ -20,11 +21,25 @@ import (
 	"github.com/jmoiron/sqlx"
 
 	"gobrew/pkg/batch"
+	"gobrew/pkg/measure/density"
 	"gobrew/pkg/recipe/style"
 	"gobrew/pkg/usecase"
 )
 
+const (
+	// sgUnit and brixUnit are the gravity_unit values: a hydrometer reading
+	// in SG, a refractometer reading in Brix.
+	sgUnit   = "sg"
+	brixUnit = "brix"
+)
+
 var (
+	// gravityUnits maps a density unit symbol to its gravity_unit value.
+	gravityUnits = map[string]string{
+		density.SG.Symbol():   sgUnit,
+		density.Brix.Symbol(): brixUnit,
+	}
+
 	// likeEscaper escapes the ILIKE wildcards with the default escape
 	// character, the backslash.
 	likeEscaper = strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`)
@@ -93,6 +108,11 @@ func nullString(s string) sql.NullString {
 // given".
 func nullPositive(v float64) sql.NullFloat64 {
 	return sql.NullFloat64{Float64: v, Valid: v != 0}
+}
+
+// nullFloat returns a valid value, zero included.
+func nullFloat(v float64) sql.NullFloat64 {
+	return sql.NullFloat64{Float64: v, Valid: true}
 }
 
 // nullPositiveInt returns NULL for zero, the value the domain uses for "not

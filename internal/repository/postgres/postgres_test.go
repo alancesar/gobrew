@@ -462,6 +462,7 @@ func TestBatchRepository(t *testing.T) {
 		IngredientsBought: true,
 		StarterReady:      true,
 		EstimatedCost:     18640,
+		WortCorrection:    1.04,
 	})
 	if err != nil {
 		t.Fatalf("Create() error = %v", err)
@@ -954,7 +955,8 @@ func assertBatch(t *testing.T, got, want batch.Batch) {
 		!got.PlannedOn.Equal(want.PlannedOn) || !got.BrewedOn.Equal(want.BrewedOn) ||
 		!got.PackagedOn.Equal(want.PackagedOn) || !got.CompletedOn.Equal(want.CompletedOn) ||
 		got.Notes != want.Notes || got.IngredientsBought != want.IngredientsBought ||
-		got.StarterReady != want.StarterReady || got.EstimatedCost != want.EstimatedCost {
+		got.StarterReady != want.StarterReady || got.EstimatedCost != want.EstimatedCost ||
+		got.WortCorrection != want.WortCorrection {
 		t.Errorf("batch = %+v, want %+v", got, want)
 	}
 }

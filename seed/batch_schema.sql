@@ -13,6 +13,8 @@
 --   ingredients_bought   -> IngredientsBought
 --   starter_ready        -> StarterReady
 --   estimated_cost_cents -> EstimatedCost, in cents; NULL when not given
+--   wort_correction      -> WortCorrection, the refractometer WCF; NULL when
+--                           not given
 --
 -- The recipe is the plan (ingredients and estimates); the batch refers to it
 -- and records what happened, so it keeps no copy of the recipe. A recipe with
@@ -39,6 +41,7 @@ CREATE TABLE batch (
     ingredients_bought   BOOLEAN NOT NULL DEFAULT false,
     starter_ready        BOOLEAN NOT NULL DEFAULT false,
     estimated_cost_cents BIGINT  CHECK (estimated_cost_cents > 0),
+    wort_correction      DOUBLE PRECISION CHECK (wort_correction > 0),
     created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (recipe_id, number),
@@ -54,5 +57,6 @@ COMMENT ON COLUMN batch.completed_on IS 'Day the batch was closed; NULL while co
 COMMENT ON COLUMN batch.ingredients_bought   IS 'Pre-brew checklist: the ingredients were bought';
 COMMENT ON COLUMN batch.starter_ready        IS 'Pre-brew checklist: the yeast starter is ready';
 COMMENT ON COLUMN batch.estimated_cost_cents IS 'Estimated cost of the batch in cents; NULL when not given';
+COMMENT ON COLUMN batch.wort_correction      IS 'Wort correction factor (WCF) of the refractometer; NULL when not given';
 
 COMMIT;

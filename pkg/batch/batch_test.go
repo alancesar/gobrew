@@ -180,6 +180,8 @@ func TestBatch_Validate(t *testing.T) {
 		{"planned only", batch.Batch{RecipeID: 1}, ""},
 		{"no recipe", batch.Batch{}, "recipe ID"},
 		{"negative cost", batch.Batch{RecipeID: 1, EstimatedCost: -1}, "estimated cost"},
+		{"wort correction", batch.Batch{RecipeID: 1, WortCorrection: 1.04}, ""},
+		{"negative wort correction", batch.Batch{RecipeID: 1, WortCorrection: -1}, "wort correction"},
 		{"time of day", batch.Batch{RecipeID: 1, BrewedOn: brewed.Add(time.Hour)}, "brew date must be a day"},
 		{"packaged, not brewed", batch.Batch{RecipeID: 1, PackagedOn: packaged}, "needs a brew date"},
 		{

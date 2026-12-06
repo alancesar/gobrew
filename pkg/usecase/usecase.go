@@ -1,7 +1,7 @@
 // Package usecase holds the application operations on recipes, equipment
-// profiles and batches: it validates the domain values and stores them in a
-// repository. It also reads the style, hop, fermentable and glassware
-// catalogs.
+// profiles, batches and their logbooks: it validates the domain values and
+// stores them in a repository. It also reads the style, hop, fermentable and
+// glassware catalogs.
 package usecase
 
 import "errors"

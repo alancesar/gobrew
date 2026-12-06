@@ -13,7 +13,7 @@ import (
 const (
 	selectBatch = `
 SELECT id, recipe_id, number, planned_on, brewed_on, packaged_on, completed_on, notes,
-       ingredients_bought, starter_ready, estimated_cost_cents
+       ingredients_bought, starter_ready, estimated_cost_cents, wort_correction
 FROM batch`
 )
 
@@ -43,11 +43,12 @@ func NewBatchRepository(db *sqlx.DB) *BatchRepository {
 func (r *BatchRepository) Create(ctx context.Context, b batch.Batch) (id int64, number int, err error) {
 	query, args, err := r.db.BindNamed(`
 		INSERT INTO batch (recipe_id, number, planned_on, brewed_on, packaged_on, completed_on, notes,
-		                   ingredients_bought, starter_ready, estimated_cost_cents)
+		                   ingredients_bought, starter_ready, estimated_cost_cents, wort_correction)
 		SELECT CAST(:recipe_id AS BIGINT), COALESCE(MAX(number), 0) + 1, CAST(:planned_on AS DATE),
 		       CAST(:brewed_on AS DATE), CAST(:packaged_on AS DATE), CAST(:completed_on AS DATE),
 		       CAST(:notes AS TEXT), CAST(:ingredients_bought AS BOOLEAN),
-		       CAST(:starter_ready AS BOOLEAN), CAST(:estimated_cost_cents AS BIGINT)
+		       CAST(:starter_ready AS BOOLEAN), CAST(:estimated_cost_cents AS BIGINT),
+		       CAST(:wort_correction AS DOUBLE PRECISION)
 		FROM batch
 		WHERE recipe_id = :recipe_id
 		RETURNING id, number`, newBatchRow(b))
@@ -88,16 +89,16 @@ func (r *BatchRepository) ListByRecipe(ctx context.Context, recipeID int64) ([]b
 	return r.list(ctx, selectBatch+" WHERE recipe_id = $1 ORDER BY number", recipeID)
 }
 
-// Update replaces the dates, notes, checklist and cost of the batch with the
-// ID of b, or returns an error wrapping [usecase.ErrNotFound]. The recipe and
-// number do not change.
+// Update replaces the dates, notes, checklist, cost and wort correction
+// factor of the batch with the ID of b, or returns an error wrapping
+// [usecase.ErrNotFound]. The recipe and number do not change.
 func (r *BatchRepository) Update(ctx context.Context, b batch.Batch) error {
 	result, err := r.db.NamedExecContext(ctx, `
 		UPDATE batch
 		SET planned_on = :planned_on, brewed_on = :brewed_on, packaged_on = :packaged_on,
 		    completed_on = :completed_on, notes = :notes, ingredients_bought = :ingredients_bought,
 		    starter_ready = :starter_ready, estimated_cost_cents = :estimated_cost_cents,
-		    updated_at = now()
+		    wort_correction = :wort_correction, updated_at = now()
 		WHERE id = :id`, newBatchRow(b))
 	if err != nil {
 		return fmt.Errorf("update batch: %w", err)
