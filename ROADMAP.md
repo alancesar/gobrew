@@ -93,8 +93,12 @@ screen.
   of the fermentable catalog (it is in the name; seed/TODO.md), a yeast
   catalog, and the search of screen 01 across recipes, styles and
   ingredients at once ("Buscar receita, estilo ou ingrediente").
-- ❌ **Glassware per style** (09): `style.glassware_id` is seeded. The default
-  glass for the 66 styles without one is not modeled.
+- ✅ **Glassware per style** (09): `style.glassware_id` is seeded for 61
+  styles. The other 66, and a recipe without a style, are served in the
+  default glass, the Shaker (caldereta, American pint), marked by
+  `glassware.is_default`: a catalog style always has a glass
+  (`Glassware.Default` tells which is the default), and
+  `usecase.Catalog.DefaultGlassware` gives it for a recipe without a style.
 
 ## 3. Batch logbook (all ❌ unless noted)
 
@@ -175,8 +179,9 @@ charts (TODO.md, item 17).
    read, update, delete: types, schema, use cases and PostgreSQL
    repositories), recipe versions once a batch uses it, the pre-brew
    checklist and estimated cost, the brew-day logbook (steps, hop additions,
-   measurements, planned vs. actual); 🟡 read-only catalogs (styles, hops,
-   fermentables, glassware); fermentation events, incidents, packaging,
+   measurements, planned vs. actual), glassware per style with a default
+   glass; 🟡 read-only catalogs (styles, hops, fermentables, glassware);
+   fermentation events, incidents, packaging,
    tasting; "misc" recipe ingredients (Whirlfloc, nutrients).
 3. API, then the web and mobile app.
 

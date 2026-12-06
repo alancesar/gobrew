@@ -12,7 +12,7 @@
 --   bitterness_min / bitterness_max   -> IBU, as returned by hop.Hops.ExpectedBitterness
 --
 -- style_category and style_tag are filled by style_insert.sql, from the guidelines;
--- glassware is filled here. style_category.id is the BJCP category number, the first
+-- glassware is filled here; the shaker is the default glass. style_category.id is the BJCP category number, the first
 -- two digits of bjcp_id. Local styles (Appendix B, bjcp_id X1-X5) belong to no
 -- category; suggested_category_id is the category the guidelines suggest entering
 -- them in.
@@ -27,9 +27,10 @@ CREATE TABLE style_category (
 );
 
 CREATE TABLE glassware (
-    id   SMALLINT PRIMARY KEY,
-    slug TEXT     NOT NULL UNIQUE CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
-    name TEXT     NOT NULL UNIQUE
+    id         SMALLINT PRIMARY KEY,
+    slug       TEXT     NOT NULL UNIQUE CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
+    name       TEXT     NOT NULL UNIQUE,
+    is_default BOOLEAN  NOT NULL DEFAULT false
 );
 
 CREATE TABLE style (
@@ -91,11 +92,13 @@ CREATE TABLE style_tags (
     PRIMARY KEY (style_id, tag_id)
 );
 
+CREATE UNIQUE INDEX glassware_default_idx ON glassware (is_default) WHERE is_default;
 CREATE INDEX style_category_id_idx ON style (category_id);
 CREATE INDEX style_bjcp_id_idx     ON style (bjcp_id);
 CREATE INDEX style_glassware_id_idx ON style (glassware_id);
 CREATE INDEX style_tags_tag_id_idx ON style_tags (tag_id);
 
+COMMENT ON COLUMN glassware.is_default        IS 'The glass served when the style recommends none, or there is no style; at most one';
 COMMENT ON COLUMN style.slug                   IS 'Stable unique identifier, independent of id';
 COMMENT ON COLUMN style.bjcp_id                IS 'BJCP 2021 style code; shared by sub-styles (21B, 27A); X1-X5 for local styles';
 COMMENT ON COLUMN style.category_id            IS 'BJCP category; NULL for local styles (Appendix B)';
@@ -114,20 +117,20 @@ COMMENT ON COLUMN style.color_max              IS 'Highest color, in SRM (color.
 COMMENT ON COLUMN style.vital_statistics_notes IS 'Vital statistics given as text, or the ranges per variant (25B Saison)';
 COMMENT ON COLUMN style.introduction           IS 'Introductory paragraph that precedes the style description in the BJCP guidelines';
 COMMENT ON COLUMN style.entry_instructions     IS 'What a competition entrant must specify; sub-styles of 21B and 27A without their own inherit it from their parent';
-COMMENT ON COLUMN style.glassware_id           IS 'Recommended glass; NULL for styles the glassware guide does not mention';
+COMMENT ON COLUMN style.glassware_id           IS 'Recommended glass; NULL for styles the glassware guide does not mention, which are served in the default glass';
 
-INSERT INTO glassware (id, slug, name) VALUES
-    (1, 'tumbler', 'Tumbler'),
-    (2, 'pint', 'Pint'),
-    (3, 'chalice', 'Chalice'),
-    (4, 'shaker', 'Shaker'),
-    (5, 'snifter', 'Snifter'),
-    (6, 'mug', 'Mug'),
-    (7, 'flute', 'Flute'),
-    (8, 'stange', 'Stange'),
-    (9, 'pilsner', 'Pilsner'),
-    (10, 'tulip', 'Tulip'),
-    (11, 'weizen', 'Weizen'),
-    (12, 'ipa-glass', 'IPA Glass');
+INSERT INTO glassware (id, slug, name, is_default) VALUES
+    (1, 'tumbler', 'Tumbler', false),
+    (2, 'pint', 'Pint', false),
+    (3, 'chalice', 'Chalice', false),
+    (4, 'shaker', 'Shaker', true),
+    (5, 'snifter', 'Snifter', false),
+    (6, 'mug', 'Mug', false),
+    (7, 'flute', 'Flute', false),
+    (8, 'stange', 'Stange', false),
+    (9, 'pilsner', 'Pilsner', false),
+    (10, 'tulip', 'Tulip', false),
+    (11, 'weizen', 'Weizen', false),
+    (12, 'ipa-glass', 'IPA Glass', false);
 
 COMMIT;

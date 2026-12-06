@@ -27,7 +27,7 @@ func TestCatalogRepository_GetStyle(t *testing.T) {
 		t.Errorf("GetStyle() code, name, category, suggested category, country = %q, want %q", gotID, wantID)
 	}
 
-	if got.Glassware == nil || got.Glassware.Slug != "pint" {
+	if got.Glassware == nil || got.Glassware.Slug != "pint" || got.Glassware.Default {
 		t.Errorf("GetStyle() glassware = %v, want pint", got.Glassware)
 	}
 
@@ -197,5 +197,53 @@ func TestCatalogRepository_Glassware(t *testing.T) {
 
 	if !slices.IsSortedFunc(glassware, func(a, b catalog.Glassware) int { return strings.Compare(a.Name, b.Name) }) {
 		t.Error("ListGlassware() is not ordered by name")
+	}
+}
+
+func TestCatalogRepository_DefaultGlassware(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	uc := usecase.NewCatalog(postgres.NewCatalogRepository(open(t)))
+
+	glassware, err := uc.ListGlassware(ctx)
+	if err != nil {
+		t.Fatalf("ListGlassware() error = %v", err)
+	}
+
+	var defaults []string
+	for _, g := range glassware {
+		if g.Default {
+			defaults = append(defaults, g.Slug)
+		}
+	}
+
+	if !slices.Equal(defaults, []string{"shaker"}) {
+		t.Errorf("ListGlassware() default glasses = %v, want [shaker]", defaults)
+	}
+
+	if g, err := uc.DefaultGlassware(ctx); err != nil || g.Slug != "shaker" || !g.Default {
+		t.Errorf("DefaultGlassware() = %+v, %v, want the default shaker", g, err)
+	}
+
+	styles, err := uc.ListStyles(ctx, catalog.StyleFilter{})
+	if err != nil {
+		t.Fatalf("ListStyles() error = %v", err)
+	}
+
+	for _, s := range styles {
+		if s.Glassware == nil {
+			t.Errorf("ListStyles() %s has no glass", s.Slug)
+		}
+	}
+
+	// 01C Cream Ale recommends no glass: it is served in the default one.
+	cream, err := uc.GetStyle(ctx, "cream-ale")
+	if err != nil {
+		t.Fatalf("GetStyle(cream-ale) error = %v", err)
+	}
+
+	if cream.Glassware == nil || cream.Glassware.Slug != "shaker" || !cream.Glassware.Default {
+		t.Errorf("GetStyle(cream-ale) glassware = %v, want the default shaker", cream.Glassware)
 	}
 }

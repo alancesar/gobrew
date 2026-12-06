@@ -59,6 +59,10 @@ func (c *catalogs) ListGlassware(context.Context) ([]catalog.Glassware, error) {
 	return []catalog.Glassware{{Slug: "pint", Name: "Pint"}}, nil
 }
 
+func (c *catalogs) DefaultGlassware(context.Context) (catalog.Glassware, error) {
+	return catalog.Glassware{Slug: "shaker", Name: "Shaker", Default: true}, nil
+}
+
 func TestCatalog_Get(t *testing.T) {
 	t.Parallel()
 

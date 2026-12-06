@@ -15,7 +15,7 @@ SELECT s.slug AS style_slug, s.bjcp_id AS style_bjcp_id, s.name AS style_name,
        sc.name AS style_category, ssc.name AS suggested_category, s.country,
        s.og_min, s.og_max, s.fg_min, s.fg_max, s.bitterness_min, s.bitterness_max,
        s.color_min, s.color_max, s.alcohol_by_volume_min, s.alcohol_by_volume_max,
-       g.slug AS glassware_slug, g.name AS glassware_name,
+       g.slug AS glassware_slug, g.name AS glassware_name, g.is_default AS glassware_default,
        ARRAY(SELECT t.name FROM style_tags st JOIN style_tag t ON t.id = st.tag_id
              WHERE st.style_id = s.id ORDER BY t.name) AS tags,
        ARRAY(SELECT e.name FROM style_commercial_example e
@@ -26,7 +26,8 @@ SELECT s.slug AS style_slug, s.bjcp_id AS style_bjcp_id, s.name AS style_name,
 FROM style s
 LEFT JOIN style_category sc ON sc.id = s.category_id
 LEFT JOIN style_category ssc ON ssc.id = s.suggested_category_id
-LEFT JOIN glassware g ON g.id = s.glassware_id`
+LEFT JOIN glassware g
+       ON g.id = COALESCE(s.glassware_id, (SELECT id FROM glassware WHERE is_default))`
 
 	selectHop = `
 SELECT h.slug, h.name, h.country, h.alpha_acids_min, h.alpha_acids_max,
@@ -46,6 +47,8 @@ SELECT f.slug, f.name, fc.name AS category, ft.name AS type, f.country,
 FROM fermentable f
 JOIN fermentable_category fc ON fc.id = f.category_id
 JOIN fermentable_type ft ON ft.id = f.type_id`
+
+	selectGlassware = "SELECT slug, name, is_default FROM glassware"
 )
 
 type (
@@ -169,7 +172,7 @@ func (r *CatalogRepository) GetFermentable(ctx context.Context, slug string) (ca
 // ListGlassware returns every glass, ordered by name.
 func (r *CatalogRepository) ListGlassware(ctx context.Context) ([]catalog.Glassware, error) {
 	var rows []glasswareRow
-	if err := r.db.SelectContext(ctx, &rows, "SELECT slug, name FROM glassware ORDER BY name"); err != nil {
+	if err := r.db.SelectContext(ctx, &rows, selectGlassware+" ORDER BY name"); err != nil {
 		return nil, fmt.Errorf("select glassware: %w", err)
 	}
 
@@ -179,4 +182,15 @@ func (r *CatalogRepository) ListGlassware(ctx context.Context) ([]catalog.Glassw
 	}
 
 	return glassware, nil
+}
+
+// DefaultGlassware returns the glass served when the style recommends none, or
+// there is no style, or an error wrapping [usecase.ErrNotFound].
+func (r *CatalogRepository) DefaultGlassware(ctx context.Context) (catalog.Glassware, error) {
+	var row glasswareRow
+	if err := r.db.GetContext(ctx, &row, selectGlassware+" WHERE is_default"); err != nil {
+		return catalog.Glassware{}, fmt.Errorf("select default glassware: %w", notFound(err))
+	}
+
+	return row.toDomain(), nil
 }

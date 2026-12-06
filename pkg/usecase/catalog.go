@@ -32,6 +32,10 @@ type (
 		GetFermentable(ctx context.Context, slug string) (catalog.Fermentable, error)
 		// ListGlassware returns every glass, ordered by name.
 		ListGlassware(ctx context.Context) ([]catalog.Glassware, error)
+		// DefaultGlassware returns the glass served when the style
+		// recommends none, or there is no style, or an error wrapping
+		// [ErrNotFound].
+		DefaultGlassware(ctx context.Context) (catalog.Glassware, error)
 	}
 
 	// Catalog reads the style, hop, fermentable and glassware catalogs.
@@ -124,4 +128,15 @@ func (c *Catalog) ListGlassware(ctx context.Context) ([]catalog.Glassware, error
 	}
 
 	return glassware, nil
+}
+
+// DefaultGlassware returns the glass served when the style recommends none, or
+// the recipe has no style yet.
+func (c *Catalog) DefaultGlassware(ctx context.Context) (catalog.Glassware, error) {
+	g, err := c.repository.DefaultGlassware(ctx)
+	if err != nil {
+		return catalog.Glassware{}, fmt.Errorf("get default glassware: %w", err)
+	}
+
+	return g, nil
 }

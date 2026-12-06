@@ -263,7 +263,9 @@ glasses.
 
 - **Applied:** `glassware` (12 glasses) and a nullable `style.glassware_id`,
   set for 61 of the 127 styles; the others are not mentioned in the guide
-  and stay `NULL`. The glass is the `glassware` column of
+  and stay `NULL`. They are served in the default glass, the Shaker
+  (caldereta, American pint), marked by `glassware.is_default`; the
+  repository falls back to it when it reads a style. The glass is the `glassware` column of
   `style_overrides.csv`. One glass per style, chosen like this:
   - the glass recommended by more sources wins: Stout -> Pint (2 sources)
     over Snifter / Tulip (1 each); Belgian Strong Ale -> Tulip over Chalice;
