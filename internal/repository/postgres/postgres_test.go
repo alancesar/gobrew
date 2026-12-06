@@ -264,8 +264,8 @@ func TestRecipeRepository_List(t *testing.T) {
 		}
 	}
 
-	if !slices.IsSortedFunc(list, func(a, b recipe.Recipe) int { return int(a.ID - b.ID) }) {
-		t.Error("List() is not ordered by ID")
+	if !slices.IsSortedFunc(list, func(a, b recipe.Recipe) int { return int(a.Origin - b.Origin) }) {
+		t.Error("List() is not ordered by origin")
 	}
 }
 
