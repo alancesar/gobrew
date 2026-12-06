@@ -9,10 +9,12 @@ PostgreSQL.
 
 ## Getting started
 
-Requirements: Go 1.27+, Docker for the database and, for linting,
-[golangci-lint](https://golangci-lint.run/) v2.
+Requirements: Go 1.27+, Docker for the database, for linting
+[golangci-lint](https://golangci-lint.run/) v2 and, for the agent skills,
+Node.js (`npx`).
 
 ```sh
+npx skills install     # restore the agent skills pinned in skills-lock.json
 make build             # compile every package
 make test              # run the tests with the race detector (database tests are skipped)
 make lint              # run golangci-lint (configured in .golangci.yml)
@@ -20,6 +22,10 @@ make db-up             # start PostgreSQL (docker-compose.yml) loaded with seed/
 make test-integration  # run the repository tests against it (DATABASE_URL)
 make db-down           # stop it and drop its volume
 ```
+
+The agent skills (Claude Code and other coding agents) are not committed:
+run `npx skills install` after cloning to restore them into
+`.agents/skills/`, linked into `.claude/skills/`.
 
 ## Project layout
 
