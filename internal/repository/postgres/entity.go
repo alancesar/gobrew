@@ -3,6 +3,7 @@ package postgres
 import (
 	"database/sql"
 
+	"gobrew/pkg/batch"
 	"gobrew/pkg/measure/color"
 	"gobrew/pkg/measure/density"
 	"gobrew/pkg/measure/mass"
@@ -104,6 +105,17 @@ type (
 		TemperatureMax float64         `db:"temperature_max_c"`
 		Flocculation   string          `db:"flocculation"`
 	}
+
+	batchRow struct {
+		ID          int64        `db:"id"`
+		RecipeID    int64        `db:"recipe_id"`
+		Number      int          `db:"number"`
+		PlannedOn   sql.NullTime `db:"planned_on"`
+		BrewedOn    sql.NullTime `db:"brewed_on"`
+		PackagedOn  sql.NullTime `db:"packaged_on"`
+		CompletedOn sql.NullTime `db:"completed_on"`
+		Notes       string       `db:"notes"`
+	}
 )
 
 func newEquipmentRow(p equipment.Profile) equipmentRow {
@@ -126,6 +138,20 @@ func newRecipeRow(rec recipe.Recipe, styleID sql.NullInt64) recipeRow {
 		StyleID:      styleID,
 		ProfileID:    sql.NullInt64{Int64: rec.Equipment.ID, Valid: rec.Equipment.ID != 0},
 		equipmentRow: newEquipmentRow(rec.Equipment),
+	}
+}
+
+// newBatchRow returns the row of b; zero dates are NULL.
+func newBatchRow(b batch.Batch) batchRow {
+	return batchRow{
+		ID:          b.ID,
+		RecipeID:    b.RecipeID,
+		Number:      b.Number,
+		PlannedOn:   nullDate(b.PlannedOn),
+		BrewedOn:    nullDate(b.BrewedOn),
+		PackagedOn:  nullDate(b.PackagedOn),
+		CompletedOn: nullDate(b.CompletedOn),
+		Notes:       b.Notes,
 	}
 }
 
@@ -235,4 +261,17 @@ func (r yeastRow) toDomain() recipe.Yeast {
 	}
 
 	return y
+}
+
+func (r batchRow) toDomain() batch.Batch {
+	return batch.Batch{
+		ID:          r.ID,
+		RecipeID:    r.RecipeID,
+		Number:      r.Number,
+		PlannedOn:   dateOf(r.PlannedOn),
+		BrewedOn:    dateOf(r.BrewedOn),
+		PackagedOn:  dateOf(r.PackagedOn),
+		CompletedOn: dateOf(r.CompletedOn),
+		Notes:       r.Notes,
+	}
 }

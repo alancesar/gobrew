@@ -6,10 +6,12 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/jmoiron/sqlx"
 
 	"gobrew/internal/repository/postgres"
+	"gobrew/pkg/batch"
 	"gobrew/pkg/measure/color"
 	"gobrew/pkg/measure/mass"
 	"gobrew/pkg/measure/temperature"
@@ -428,6 +430,173 @@ func TestRecipeRepository_errors(t *testing.T) {
 	}
 }
 
+func TestBatchRepository(t *testing.T) {
+	t.Parallel()
+
+	db := open(t)
+	ctx := t.Context()
+	recipes := usecase.NewRecipe(postgres.NewRecipeRepository(db))
+	uc := usecase.NewBatch(postgres.NewBatchRepository(db))
+
+	rec, err := recipes.Create(ctx, paleDoQuintal(biab()))
+	if err != nil {
+		t.Fatalf("Create(recipe) error = %v", err)
+	}
+
+	planned, err := uc.Create(ctx, batch.Batch{RecipeID: rec.ID, PlannedOn: date(2026, time.December, 14)})
+	if err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+
+	done, err := uc.Create(ctx, batch.Batch{
+		RecipeID:    rec.ID,
+		BrewedOn:    date(2026, time.November, 28),
+		PackagedOn:  date(2026, time.December, 12),
+		CompletedOn: date(2027, time.January, 2),
+		Notes:       "Dry hop no D5.",
+	})
+	if err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+
+	if planned.Number != 1 || done.Number != 2 {
+		t.Errorf("Create() numbers = %d, %d; want 1, 2", planned.Number, done.Number)
+	}
+
+	for _, want := range []batch.Batch{planned, done} {
+		got, err := uc.Get(ctx, want.ID)
+		if err != nil {
+			t.Fatalf("Get(%d) error = %v", want.ID, err)
+		}
+
+		assertBatch(t, got, want)
+	}
+
+	if _, err := uc.Get(ctx, -1); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("Get(-1) error = %v, want %v", err, usecase.ErrNotFound)
+	}
+
+	if _, err := uc.Create(ctx, batch.Batch{RecipeID: 1 << 62}); !errors.Is(err, postgres.ErrUnknownRecipe) {
+		t.Errorf("Create(unknown recipe) error = %v, want %v", err, postgres.ErrUnknownRecipe)
+	}
+}
+
+func TestBatchRepository_List(t *testing.T) {
+	t.Parallel()
+
+	db := open(t)
+	ctx := t.Context()
+	recipes := usecase.NewRecipe(postgres.NewRecipeRepository(db))
+	uc := usecase.NewBatch(postgres.NewBatchRepository(db))
+
+	rec, err := recipes.Create(ctx, paleDoQuintal(biab()))
+	if err != nil {
+		t.Fatalf("Create(recipe) error = %v", err)
+	}
+
+	for range 2 {
+		if _, err := uc.Create(ctx, batch.Batch{RecipeID: rec.ID}); err != nil {
+			t.Fatalf("Create() error = %v", err)
+		}
+	}
+
+	byRecipe, err := uc.ListByRecipe(ctx, rec.ID)
+	if err != nil {
+		t.Fatalf("ListByRecipe() error = %v", err)
+	}
+
+	if len(byRecipe) != 2 || byRecipe[0].Number != 1 || byRecipe[1].Number != 2 {
+		t.Fatalf("ListByRecipe() = %+v, want #1 and #2", byRecipe)
+	}
+
+	list, err := uc.List(ctx)
+	if err != nil {
+		t.Fatalf("List() error = %v", err)
+	}
+
+	if !slices.ContainsFunc(list, func(b batch.Batch) bool { return b.ID == byRecipe[1].ID }) {
+		t.Errorf("List() has no batch %d", byRecipe[1].ID)
+	}
+
+	if !slices.IsSortedFunc(list, func(a, b batch.Batch) int { return int(a.ID - b.ID) }) {
+		t.Error("List() is not ordered by ID")
+	}
+}
+
+func TestBatchRepository_Update(t *testing.T) {
+	t.Parallel()
+
+	db := open(t)
+	ctx := t.Context()
+	recipes := usecase.NewRecipe(postgres.NewRecipeRepository(db))
+	uc := usecase.NewBatch(postgres.NewBatchRepository(db))
+
+	rec, err := recipes.Create(ctx, paleDoQuintal(biab()))
+	if err != nil {
+		t.Fatalf("Create(recipe) error = %v", err)
+	}
+
+	created, err := uc.Create(ctx, batch.Batch{RecipeID: rec.ID, PlannedOn: date(2026, time.December, 14)})
+	if err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+
+	brewed := created
+	brewed.PlannedOn = time.Time{}
+	brewed.BrewedOn = date(2026, time.December, 15)
+	brewed.Notes = "Brassado um dia depois."
+
+	got, err := uc.Update(ctx, brewed)
+	if err != nil {
+		t.Fatalf("Update() error = %v", err)
+	}
+
+	assertBatch(t, got, brewed)
+
+	if err := uc.Delete(ctx, created.ID); err != nil {
+		t.Fatalf("Delete() error = %v", err)
+	}
+
+	if _, err := uc.Update(ctx, brewed); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("Update() after Delete() error = %v, want %v", err, usecase.ErrNotFound)
+	}
+
+	if err := uc.Delete(ctx, created.ID); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("Delete() twice error = %v, want %v", err, usecase.ErrNotFound)
+	}
+}
+
+func TestRecipeRepository_DeleteWithBatches(t *testing.T) {
+	t.Parallel()
+
+	db := open(t)
+	ctx := t.Context()
+	recipes := usecase.NewRecipe(postgres.NewRecipeRepository(db))
+	uc := usecase.NewBatch(postgres.NewBatchRepository(db))
+
+	rec, err := recipes.Create(ctx, paleDoQuintal(biab()))
+	if err != nil {
+		t.Fatalf("Create(recipe) error = %v", err)
+	}
+
+	b, err := uc.Create(ctx, batch.Batch{RecipeID: rec.ID})
+	if err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+
+	if err := recipes.Delete(ctx, rec.ID); !errors.Is(err, usecase.ErrInUse) {
+		t.Errorf("Delete(recipe with a batch) error = %v, want %v", err, usecase.ErrInUse)
+	}
+
+	if err := uc.Delete(ctx, b.ID); err != nil {
+		t.Fatalf("Delete() error = %v", err)
+	}
+
+	if err := recipes.Delete(ctx, rec.ID); err != nil {
+		t.Errorf("Delete(recipe without batches) error = %v", err)
+	}
+}
+
 // open connects to DATABASE_URL (make db-up). It skips the test when
 // DATABASE_URL is not set. Tests only add rows and look up the ones they
 // added, so they run in parallel and leave existing data alone.
@@ -630,4 +799,19 @@ func stored(r recipe.Recipe) recipe.Recipe {
 
 func same(a, b float64) bool {
 	return numeric.Compare(a, b, 6)
+}
+
+func assertBatch(t *testing.T, got, want batch.Batch) {
+	t.Helper()
+
+	if got.ID != want.ID || got.RecipeID != want.RecipeID || got.Number != want.Number ||
+		!got.PlannedOn.Equal(want.PlannedOn) || !got.BrewedOn.Equal(want.BrewedOn) ||
+		!got.PackagedOn.Equal(want.PackagedOn) || !got.CompletedOn.Equal(want.CompletedOn) ||
+		got.Notes != want.Notes {
+		t.Errorf("batch = %+v, want %+v", got, want)
+	}
+}
+
+func date(year int, month time.Month, day int) time.Time {
+	return time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
 }

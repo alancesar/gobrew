@@ -1,5 +1,6 @@
-// Package postgres stores recipes and equipment profiles in PostgreSQL, with
-// the schema in seed/equipment_schema.sql and seed/recipe_schema.sql.
+// Package postgres stores recipes, equipment profiles and batches in
+// PostgreSQL, with the schema in seed/equipment_schema.sql,
+// seed/recipe_schema.sql and seed/batch_schema.sql.
 package postgres
 
 import (
@@ -7,11 +8,14 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	// Registers the "pgx" database/sql driver.
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/jmoiron/sqlx"
 
+	"gobrew/pkg/batch"
 	"gobrew/pkg/usecase"
 )
 
@@ -25,6 +29,15 @@ func Open(ctx context.Context, url string) (*sqlx.DB, error) {
 	}
 
 	return db, nil
+}
+
+// isForeignKeyViolation reports whether err is a foreign key violation
+// (SQLSTATE 23503): a row refers to a missing one, or a deleted row is still
+// referred to.
+func isForeignKeyViolation(err error) bool {
+	var pgErr *pgconn.PgError
+
+	return errors.As(err, &pgErr) && pgErr.Code == "23503"
 }
 
 // notFound turns [sql.ErrNoRows] into [usecase.ErrNotFound].
@@ -59,4 +72,20 @@ func nullString(s string) sql.NullString {
 // given".
 func nullPositive(v float64) sql.NullFloat64 {
 	return sql.NullFloat64{Float64: v, Valid: v != 0}
+}
+
+// nullDate returns NULL for the zero time, the value the domain uses for "not
+// given".
+func nullDate(t time.Time) sql.NullTime {
+	return sql.NullTime{Time: t, Valid: !t.IsZero()}
+}
+
+// dateOf returns the day of a DATE column at midnight UTC, or the zero time
+// for NULL.
+func dateOf(t sql.NullTime) time.Time {
+	if !t.Valid {
+		return time.Time{}
+	}
+
+	return batch.Date(t.Time)
 }

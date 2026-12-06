@@ -12,9 +12,9 @@ The wireframes are these screens:
 They describe a full brewing logbook app. Today gobrew is only a calculation
 library (`pkg/measure`, `pkg/recipe`, `pkg/numeric`), plus the PostgreSQL seed
 for the catalogs in `seed/` (styles, hops, fermentables, glassware) and the
-storage of recipes and equipment profiles (`pkg/usecase`,
+storage of recipes, equipment profiles and batches (`pkg/usecase`,
 `internal/repository/postgres`). The HTTP API was removed in `ac630c0`. There is
-no app, and no notion of a batch or a logbook.
+no app and no logbook yet.
 
 Legend: ✅ exists · 🟡 partial · ❌ missing. The number in brackets is the
 screen.
@@ -59,8 +59,22 @@ screen.
   with `usecase.Equipment` (create, get, list, update, delete) in
   `postgres.EquipmentRepository`. A recipe keeps its copy of the values when
   the profile changes or is deleted; on delete it loses the reference.
-- ❌ **Batch** (#07): number, status (Planejado, Brassagem hoje,
-  Fermentando · Dn, Condicionando, Concluído · nota), dates.
+- ✅ **Batch** (01, 02, 07): `batch.Batch` refers to its recipe and holds
+  a number per recipe (#07), the planned, brew, packaging and completion
+  dates, and notes. The status (Planejado, Brassagem hoje, Fermentando · Dn,
+  Condicionando, Concluído) and the day Dn are derived from the dates
+  (`Batch.Status`, `Batch.Day`), never stored. The "nota" of Concluído will
+  come from the tasting (section 3). Schema in `seed/batch_schema.sql`.
+  Stored with `usecase.Batch` (create, get, list, list by recipe, update,
+  delete) in `postgres.BatchRepository`; the number is the next of its
+  recipe. A recipe with batches cannot be deleted (`usecase.ErrInUse`).
+- **Recipe vs. batch:** the recipe is the plan (ingredients and estimates)
+  and tends to be immutable; the batch is what happened, checked by
+  measurement. A batch keeps no copy of the recipe: its expected values come
+  from `Recipe.Stats`. Open: `usecase.Recipe.Update` still changes a recipe
+  that has batches, and with it their expected values. Decide between
+  blocking the update (a variant is a "Duplicar", 02) and versioning the
+  recipe.
 - ❌ **Pre-brew checklist** (02 "Antes da brassagem") and estimated cost.
 - ❌ **Catalogs** (sidebar "Catálogos"): styles, hops, fermentables and
   glassware are seeded in SQL, with no Go access. The fermentable catalog
@@ -128,9 +142,10 @@ screen.
    pre-boil refractometer reading, a `Style` type with range checks, a
    `yeast` package, the fermentation projection (04), unit systems
    (metric / US). Nothing open in the library.
-2. Domain model and persistence: ✅ recipe and equipment (create, read,
-   update, delete: types, schema, use cases and PostgreSQL repositories);
-   batch, measurements, events, incidents, tasting.
+2. Domain model and persistence: ✅ recipe, equipment and batch (create,
+   read, update, delete: types, schema, use cases and PostgreSQL
+   repositories); measurements, events, incidents, tasting; recipe updates
+   once it has batches.
 3. API, then the web and mobile app.
 
 ## Code review: what can be fixed in code

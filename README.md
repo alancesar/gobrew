@@ -4,7 +4,7 @@
 
 A homebrewing calculator library written in Go: immutable measurement types
 with unit conversions, and brewing formulas such as bitterness (IBU), gravity,
-color and alcohol. It also stores recipes and equipment profiles in
+color and alcohol. It also stores recipes, equipment profiles and batches in
 PostgreSQL.
 
 ## Getting started
@@ -34,10 +34,11 @@ run `npx skills install` after cloning to restore them into
 | `pkg/measure/...` | Immutable measurement types (color, density, length, mass, pressure, temperature, volume), unit conversions and unit systems (`system`). |
 | `pkg/recipe`      | The recipe (named ingredients, equipment, style) and its estimated vital statistics, from the subpackages. |
 | `pkg/recipe/...`  | Brewing formulas: alcohol, equipment profile, fermentables (gravity, color), fermentation projection, hops (IBU), priming, styles (BJCP range check), yeast. |
+| `pkg/batch`       | The batch: one brew of a recipe, with its number and dates; its status (planned, brew day, fermenting, conditioning, completed) and day Dn come from the dates. |
 | `pkg/numeric`     | Float formatting, rounding and comparison helpers.                                                      |
-| `pkg/usecase`     | Use cases that validate and store recipes and equipment profiles (create, get, list, update, delete), with the repository interfaces. |
+| `pkg/usecase`     | Use cases that validate and store recipes, equipment profiles and batches (create, get, list, update, delete), with the repository interfaces. |
 | `internal/repository/postgres` | PostgreSQL repositories for the use cases, with sqlx and the pgx driver.                        |
-| `seed/`           | PostgreSQL schema and data for the style, hop, fermentable and glassware catalogs, and the schema for equipment profiles and recipes. |
+| `seed/`           | PostgreSQL schema and data for the style, hop, fermentable and glassware catalogs, and the schema for equipment profiles, recipes and batches. |
 | `cmd/stylegen`    | Generator of `seed/style_insert.sql` from the BJCP guidelines (see its doc comment).                    |
 | `internal/layout`, `cmd/layout` | Analyzer for the file layout golangci-lint does not check: declaration order, constructor names and entities in `entity.go` (run by `make lint`). |
 
