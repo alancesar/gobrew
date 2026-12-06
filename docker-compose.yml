@@ -18,10 +18,12 @@ services:
       - ./seed/hop_insert.sql:/docker-entrypoint-initdb.d/04_hop_insert.sql:ro
       - ./seed/fermentable_schema.sql:/docker-entrypoint-initdb.d/05_fermentable_schema.sql:ro
       - ./seed/fermentable_insert.sql:/docker-entrypoint-initdb.d/06_fermentable_insert.sql:ro
-      - ./seed/equipment_schema.sql:/docker-entrypoint-initdb.d/07_equipment_schema.sql:ro
-      - ./seed/recipe_schema.sql:/docker-entrypoint-initdb.d/08_recipe_schema.sql:ro
-      - ./seed/batch_schema.sql:/docker-entrypoint-initdb.d/09_batch_schema.sql:ro
-      - ./seed/logbook_schema.sql:/docker-entrypoint-initdb.d/10_logbook_schema.sql:ro
+      - ./seed/yeast_schema.sql:/docker-entrypoint-initdb.d/07_yeast_schema.sql:ro
+      - ./seed/yeast_insert.sql:/docker-entrypoint-initdb.d/08_yeast_insert.sql:ro
+      - ./seed/equipment_schema.sql:/docker-entrypoint-initdb.d/09_equipment_schema.sql:ro
+      - ./seed/recipe_schema.sql:/docker-entrypoint-initdb.d/10_recipe_schema.sql:ro
+      - ./seed/batch_schema.sql:/docker-entrypoint-initdb.d/11_batch_schema.sql:ro
+      - ./seed/logbook_schema.sql:/docker-entrypoint-initdb.d/12_logbook_schema.sql:ro
     healthcheck:
       # TCP, so the check fails while the seed runs on the init server
       # (which listens on the Unix socket only).
