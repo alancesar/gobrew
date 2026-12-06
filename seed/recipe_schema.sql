@@ -1,7 +1,7 @@
 -- Recipe schema (PostgreSQL).
 --
--- Depends on style_schema.sql, fermentable_schema.sql, hop_schema.sql and
--- equipment_schema.sql.
+-- Depends on style_schema.sql, fermentable_schema.sql, hop_schema.sql,
+-- yeast_schema.sql and equipment_schema.sql.
 --
 -- Column names follow gobrew/pkg/recipe.Recipe and its ingredient types:
 --   recipe                  -> Recipe; the equipment columns are the recipe's own copy of
@@ -9,15 +9,14 @@
 --                              equipment_profile_id is the profile it came from
 --   recipe_fermentable      -> Recipe.Fermentables (recipe.Fermentable)
 --   recipe_hop              -> Recipe.Hops (recipe.Hop)
---   recipe_yeast            -> Recipe.Yeast (recipe.Yeast); the strain is copied, since
---                              there is no yeast catalog
+--   recipe_yeast            -> Recipe.Yeast (recipe.Yeast)
 --
 -- Fermentables carry the maltster and the country of origin, hops only the
 -- country: the hop is identified by its variety, and what varies by supplier
 -- (alpha acids of the lot) is already a column.
 --
 -- Ingredients keep their own name and values, so editing the recipe or the
--- catalog does not change the other; fermentable_id and hop_id point to the
+-- catalog does not change the other; fermentable_id, hop_id and yeast_id point to the
 -- catalog entry they came from, if any (the Go code refers to it by its
 -- slug). position keeps the order of the list. Updating a recipe replaces
 -- its ingredient rows; deleting it removes them.
@@ -83,6 +82,7 @@ CREATE TABLE recipe_hop (
 
 CREATE TABLE recipe_yeast (
     recipe_id         BIGINT       PRIMARY KEY REFERENCES recipe (id) ON DELETE CASCADE,
+    yeast_id          BIGINT       REFERENCES yeast (id) ON DELETE SET NULL,
     name              TEXT         NOT NULL,
     laboratory        TEXT         NOT NULL,
     product           TEXT         NOT NULL,
@@ -94,7 +94,8 @@ CREATE TABLE recipe_yeast (
     temperature_min_c NUMERIC(4,1) NOT NULL,
     temperature_max_c NUMERIC(4,1) NOT NULL,
     flocculation      TEXT         NOT NULL
-                      CHECK (flocculation IN ('low', 'medium', 'high', 'very high')),
+                      CHECK (flocculation IN ('low', 'medium low', 'medium', 'medium high', 'high',
+                                              'very high')),
     CHECK (attenuation_min <= attenuation_max),
     CHECK (temperature_min_c <= temperature_max_c)
 );
@@ -104,6 +105,7 @@ CREATE INDEX recipe_style_id_idx                   ON recipe (style_id);
 CREATE INDEX recipe_equipment_profile_id_idx       ON recipe (equipment_profile_id);
 CREATE INDEX recipe_fermentable_fermentable_id_idx ON recipe_fermentable (fermentable_id);
 CREATE INDEX recipe_hop_hop_id_idx                 ON recipe_hop (hop_id);
+CREATE INDEX recipe_yeast_yeast_id_idx             ON recipe_yeast (yeast_id);
 
 COMMENT ON COLUMN recipe.origin_id            IS 'First version of the recipe; NULL in the first version itself';
 COMMENT ON COLUMN recipe.version              IS 'Version of the recipe, from 1; a version used by a batch is not changed';
@@ -125,6 +127,7 @@ COMMENT ON COLUMN recipe_hop.country     IS 'Country where the hop is grown, ISO
 COMMENT ON COLUMN recipe_hop.alpha_acids IS 'Alpha acid content, as a decimal fraction (0.125 = 12.5%)';
 COMMENT ON COLUMN recipe_hop.duration    IS 'Boil time in minutes for boil, contact time in days for dry_hopping';
 
+COMMENT ON COLUMN recipe_yeast.yeast_id         IS 'Catalog entry the yeast came from; NULL for a custom one';
 COMMENT ON COLUMN recipe_yeast.quantity_g       IS 'Total amount pitched, in grams; NULL when not given';
 COMMENT ON COLUMN recipe_yeast.starter_volume_l IS 'Starter volume, in liters; NULL means no starter';
 COMMENT ON COLUMN recipe_yeast.attenuation_min  IS 'Lowest apparent attenuation, as a decimal fraction';

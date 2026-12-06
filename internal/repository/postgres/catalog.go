@@ -48,12 +48,20 @@ FROM fermentable f
 JOIN fermentable_category fc ON fc.id = f.category_id
 JOIN fermentable_type ft ON ft.id = f.type_id`
 
+	selectYeast = `
+SELECT y.slug, y.name, yl.name AS laboratory, y.brand, y.product, yt.name AS type, y.form,
+       y.temperature_min_c, y.temperature_max_c, y.attenuation_min, y.attenuation_max,
+       y.flocculation, y.alcohol_tolerance, y.alcohol_tolerance_abv, y.description, y.best_for
+FROM yeast y
+JOIN yeast_laboratory yl ON yl.id = y.laboratory_id
+JOIN yeast_type yt ON yt.id = y.type_id`
+
 	selectGlassware = "SELECT slug, name, is_default FROM glassware"
 )
 
 type (
-	// CatalogRepository reads the style, hop, fermentable and glassware
-	// catalogs.
+	// CatalogRepository reads the style, hop, fermentable, yeast and
+	// glassware catalogs.
 	CatalogRepository struct {
 		db *sqlx.DB
 	}
@@ -164,6 +172,41 @@ func (r *CatalogRepository) GetFermentable(ctx context.Context, slug string) (ca
 	var row catalogFermentableRow
 	if err := r.db.GetContext(ctx, &row, selectFermentable+" WHERE f.slug = $1", slug); err != nil {
 		return catalog.Fermentable{}, fmt.Errorf("select fermentable: %w", notFound(err))
+	}
+
+	return row.toDomain(), nil
+}
+
+// ListYeasts returns the yeasts that match the filter, ordered by
+// laboratory, product, name, then slug. The search matches part of the name
+// or of the product code, ignoring case; laboratory and type are matched by
+// name.
+func (r *CatalogRepository) ListYeasts(ctx context.Context, filter catalog.YeastFilter) ([]catalog.Yeast, error) {
+	var rows []catalogYeastRow
+	if err := r.db.SelectContext(ctx, &rows, selectYeast+`
+WHERE ($1 = '' OR y.name ILIKE $2 OR y.product ILIKE $2)
+  AND ($3 = '' OR yl.name = $3)
+  AND ($4 = '' OR yt.name = $4)
+  AND ($5 = '' OR y.form = $5)
+ORDER BY yl.name, y.product, y.name, y.slug`,
+		filter.Search, likePattern(filter.Search), filter.Laboratory, filter.Type, string(filter.Form)); err != nil {
+		return nil, fmt.Errorf("select yeasts: %w", err)
+	}
+
+	yeasts := make([]catalog.Yeast, len(rows))
+	for i, row := range rows {
+		yeasts[i] = row.toDomain()
+	}
+
+	return yeasts, nil
+}
+
+// GetYeast returns the yeast with the slug, or an error wrapping
+// [usecase.ErrNotFound].
+func (r *CatalogRepository) GetYeast(ctx context.Context, slug string) (catalog.Yeast, error) {
+	var row catalogYeastRow
+	if err := r.db.GetContext(ctx, &row, selectYeast+" WHERE y.slug = $1", slug); err != nil {
+		return catalog.Yeast{}, fmt.Errorf("select yeast: %w", notFound(err))
 	}
 
 	return row.toDomain(), nil

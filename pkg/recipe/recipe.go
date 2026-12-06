@@ -53,6 +53,9 @@ type (
 
 	// Yeast is the named yeast of a recipe, with the product it is sold as.
 	Yeast struct {
+		// Slug is the catalog entry the yeast came from; empty for a custom
+		// one. Name and values are the recipe's own copy.
+		Slug       string
 		Name       string
 		Laboratory string
 		Product    string
@@ -302,7 +305,8 @@ func validateYeast(y Yeast, invalid reporter) {
 	}
 
 	switch y.Flocculation {
-	case yeast.LowFlocculation, yeast.MediumFlocculation, yeast.HighFlocculation, yeast.VeryHighFlocculation:
+	case yeast.LowFlocculation, yeast.MediumLowFlocculation, yeast.MediumFlocculation,
+		yeast.MediumHighFlocculation, yeast.HighFlocculation, yeast.VeryHighFlocculation:
 	default:
 		invalid("yeast %s: unknown flocculation %q", y.Name, y.Flocculation)
 	}

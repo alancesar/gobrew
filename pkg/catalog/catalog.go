@@ -1,10 +1,11 @@
 // Package catalog holds the read-only catalog entries a recipe is built from:
-// beer styles, hops, fermentables and glassware.
+// beer styles, hops, fermentables, yeasts and glassware.
 package catalog
 
 import (
 	"gobrew/pkg/measure/color"
 	"gobrew/pkg/recipe/style"
+	"gobrew/pkg/recipe/yeast"
 )
 
 type (
@@ -78,6 +79,33 @@ type (
 		Mashed bool
 	}
 
+	// Yeast is a yeast strain, or a blend of strains and bacteria, as a
+	// laboratory sells it. Empty strings mean unknown.
+	Yeast struct {
+		Slug       string
+		Name       string
+		Laboratory string
+		// Brand is the range the laboratory sells it under (LalBrew, Safale).
+		Brand string
+		// Product is the code the laboratory sells it as (WLP001).
+		Product string
+		// Type is Ale, Lager, Wheat, Brett & Bacteria or Wine & Cider.
+		Type string
+		Form yeast.Form
+		// Temperature and Attenuation are nil when unknown.
+		Temperature  *yeast.TemperatureRange
+		Attenuation  *yeast.AttenuationRange
+		Flocculation yeast.Flocculation
+		// AlcoholTolerance is a level: low, medium, high or very high.
+		AlcoholTolerance string
+		// AlcoholToleranceABV is the tolerance as a decimal fraction of
+		// alcohol by volume (0.1 means 10%); nil when unknown.
+		AlcoholToleranceABV *float64
+		Description         string
+		// BestFor names the styles it suits, as free text.
+		BestFor string
+	}
+
 	// StyleFilter selects styles. Zero fields match every style. Search is a
 	// case-insensitive part of the name, or the BJCP code ("18b").
 	StyleFilter struct {
@@ -100,5 +128,14 @@ type (
 		Search   string
 		Category string
 		Type     string
+	}
+
+	// YeastFilter selects yeasts. Zero fields match every yeast. Search is a
+	// case-insensitive part of the name or of the product code.
+	YeastFilter struct {
+		Search     string
+		Laboratory string
+		Type       string
+		Form       yeast.Form
 	}
 )
