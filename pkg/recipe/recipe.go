@@ -305,7 +305,8 @@ func validateYeast(y Yeast, invalid reporter) {
 	}
 
 	switch y.Flocculation {
-	case yeast.LowFlocculation, yeast.MediumFlocculation, yeast.HighFlocculation, yeast.VeryHighFlocculation:
+	case yeast.LowFlocculation, yeast.MediumLowFlocculation, yeast.MediumFlocculation,
+		yeast.MediumHighFlocculation, yeast.HighFlocculation, yeast.VeryHighFlocculation:
 	default:
 		invalid("yeast %s: unknown flocculation %q", y.Name, y.Flocculation)
 	}

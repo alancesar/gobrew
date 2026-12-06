@@ -13,10 +13,12 @@ const (
 	DryForm    Form = "dry"
 	LiquidForm Form = "liquid"
 
-	LowFlocculation      Flocculation = "low"
-	MediumFlocculation   Flocculation = "medium"
-	HighFlocculation     Flocculation = "high"
-	VeryHighFlocculation Flocculation = "very high"
+	LowFlocculation        Flocculation = "low"
+	MediumLowFlocculation  Flocculation = "medium low"
+	MediumFlocculation     Flocculation = "medium"
+	MediumHighFlocculation Flocculation = "medium high"
+	HighFlocculation       Flocculation = "high"
+	VeryHighFlocculation   Flocculation = "very high"
 )
 
 type (
