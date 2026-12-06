@@ -4,7 +4,8 @@ gobrew is a homebrewing calculator library in Go (module `gobrew`, Go 1.27):
 immutable measurement types with unit conversions, and brewing formulas
 (IBU, gravity, color, alcohol, priming). It also ships the PostgreSQL seed for
 the ingredient and style catalogs, the schema for recipes and batches, and
-use cases that store recipes, equipment profiles and batches there. There is
+use cases that read the catalogs and store recipes, equipment profiles and
+batches there. There is
 no HTTP API or app yet.
 
 ## Commands
@@ -49,6 +50,9 @@ database.
   never stored; dates are days at midnight UTC (`batch.Date`). Its pre-brew
   checklist (`Batch.Checklist`) is derived from the recipe and the marks the
   batch stores (ingredients bought, starter ready, estimated cost in cents).
+- `pkg/catalog`: the read-only catalog entries (`Style`, the BJCP sheet
+  around a `style.Style`; `Hop`; `Fermentable`; `Glassware`) and the filters
+  their lists take.
 - `pkg/numeric`: float formatting, rounding and comparison helpers.
 - `internal/layout`, `cmd/layout`: the analyzer for the parts of the
   file layout (see Conventions) that golangci-lint does not check.
@@ -57,7 +61,9 @@ database.
   `Recipe.ListVersions`), the repository interfaces, `ErrNotFound` and
   `ErrInUse`. A recipe with batches is not changed or deleted: `Update`
   stores it as its next version (`Recipe.Version`, `Recipe.Origin`), and
-  `List` shows the latest version of each recipe.
+  `List` shows the latest version of each recipe. `Catalog` only reads:
+  `List*` with a filter (search by name, trimmed) and `Get*` by slug for
+  styles, hops and fermentables, and `ListGlassware`.
 - `internal/repository/postgres`: the repositories, with sqlx on the pgx
   `database/sql` driver. Values are stored in liters, grams, °C and °L;
   zero optional values (post-boil volume, yeast amount, starter, maltster,
@@ -67,7 +73,10 @@ database.
   copied from. A batch's number is the next of its recipe, computed in its
   `INSERT`; zero dates are NULL. Each recipe version is its own `recipe`
   row: `origin_id` is NULL in version 1 and read back as
-  `COALESCE(origin_id, id)`.
+  `COALESCE(origin_id, id)`. `CatalogRepository` reads the seeded catalogs;
+  lists inside an entry (tags, purposes, substitutes) are `ARRAY(...)`
+  subqueries scanned by `textArray`, and searches are `ILIKE` patterns from
+  `likePattern`, which escapes the wildcards.
 - `docker-compose.yml`: PostgreSQL 17; the `seed/` files are mounted in
   `/docker-entrypoint-initdb.d` with numeric prefixes that set their order.
 - `seed/`: `*_schema.sql` and `*_insert.sql` for styles, hops, fermentables

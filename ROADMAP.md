@@ -11,9 +11,9 @@ The wireframes are these screens:
 
 They describe a full brewing logbook app. Today gobrew is only a calculation
 library (`pkg/measure`, `pkg/recipe`, `pkg/numeric`), plus the PostgreSQL seed
-for the catalogs in `seed/` (styles, hops, fermentables, glassware) and the
-storage of recipes, equipment profiles and batches (`pkg/usecase`,
-`internal/repository/postgres`). The HTTP API was removed in `ac630c0`. There is
+for the catalogs in `seed/` (styles, hops, fermentables, glassware), read with
+`usecase.Catalog`, and the storage of recipes, equipment profiles and
+batches (`pkg/usecase`, `internal/repository/postgres`). The HTTP API was removed in `ac630c0`. There is
 no app and no logbook yet.
 
 Legend: ✅ exists · 🟡 partial · ❌ missing. The number in brackets is the
@@ -83,10 +83,16 @@ screen.
   the starter is "dispensado" for a dry yeast or a recipe without one: both
   come from the recipe. The batch stores only what is marked by hand
   (`IngredientsBought`, `StarterReady`) and `EstimatedCost`, in cents.
-- ❌ **Catalogs** (sidebar "Catálogos"): styles, hops, fermentables and
-  glassware are seeded in SQL, with no Go access. The fermentable catalog
-  has no maltster column (it is in the name; seed/TODO.md). There is no
-  yeast catalog and no search (01 "Buscar receita, estilo ou ingrediente").
+- 🟡 **Catalogs** (sidebar "Catálogos"): styles, hops, fermentables and
+  glassware are read, never written, with `usecase.Catalog` in
+  `postgres.CatalogRepository`, as the types of `pkg/catalog`. Each catalog
+  is listed with a search by name (styles also by BJCP code) and filters
+  (style category and tag, hop purpose and characteristic, fermentable
+  category and type), and read by slug; a style comes with its whole BJCP
+  sheet, tags, commercial examples and glass. Missing: the maltster column
+  of the fermentable catalog (it is in the name; seed/TODO.md), a yeast
+  catalog, and the search of screen 01 across recipes, styles and
+  ingredients at once ("Buscar receita, estilo ou ingrediente").
 - ❌ **Glassware per style** (09): `style.glassware_id` is seeded. The default
   glass for the 66 styles without one is not modeled.
 
@@ -152,8 +158,8 @@ screen.
 2. Domain model and persistence: ✅ recipe, equipment and batch (create,
    read, update, delete: types, schema, use cases and PostgreSQL
    repositories), recipe versions once a batch uses it, the pre-brew
-   checklist and estimated cost; measurements,
-   events, incidents, tasting.
+   checklist and estimated cost; 🟡 read-only catalogs (styles, hops,
+   fermentables, glassware); measurements, events, incidents, tasting.
 3. API, then the web and mobile app.
 
 ## Code review: what can be fixed in code
