@@ -307,6 +307,10 @@ func TestRecipeRepository_Update(t *testing.T) {
 			got.Name, got.Notes, got.Style.Slug, got.Equipment.Efficiency, want.Name, want.Notes)
 	}
 
+	if got.Origin != created.ID || got.Version != 1 {
+		t.Errorf("Get() origin, version = %d, %d; want %d, 1", got.Origin, got.Version, created.ID)
+	}
+
 	assertIngredients(t, got, want)
 }
 
@@ -597,6 +601,125 @@ func TestRecipeRepository_DeleteWithBatches(t *testing.T) {
 	}
 }
 
+func TestRecipeRepository_Versions(t *testing.T) {
+	t.Parallel()
+
+	db := open(t)
+	ctx := t.Context()
+	repository := postgres.NewRecipeRepository(db)
+	recipes := usecase.NewRecipe(repository)
+	batches := usecase.NewBatch(postgres.NewBatchRepository(db))
+	first, b := usedRecipe(t, recipes, batches)
+
+	changed := first
+	changed.Name = "Pale do Quintal v2"
+	changed.Hops = first.Hops[:1]
+
+	if err := repository.Update(ctx, changed); !errors.Is(err, usecase.ErrInUse) {
+		t.Errorf("repository Update(recipe with a batch) error = %v, want %v", err, usecase.ErrInUse)
+	}
+
+	second, err := recipes.Update(ctx, changed)
+	if err != nil {
+		t.Fatalf("Update(recipe with a batch) error = %v", err)
+	}
+
+	if second.ID == first.ID || second.Origin != first.ID || second.Version != 2 || second.Name != changed.Name {
+		t.Errorf("Update() = ID %d, origin %d, version %d, %q; want a new ID, origin %d, version 2, %q",
+			second.ID, second.Origin, second.Version, second.Name, first.ID, changed.Name)
+	}
+
+	assertIngredients(t, second, changed)
+
+	got, err := recipes.Get(ctx, first.ID)
+	if err != nil {
+		t.Fatalf("Get(version 1) error = %v", err)
+	}
+
+	if got.Name != first.Name || got.Version != 1 {
+		t.Errorf("Get(version 1) = %q version %d, want %q version 1", got.Name, got.Version, first.Name)
+	}
+
+	assertIngredients(t, got, first)
+
+	if got, _ := batches.Get(ctx, b.ID); got.RecipeID != first.ID {
+		t.Errorf("batch recipe = %d, want version 1 (%d)", got.RecipeID, first.ID)
+	}
+
+	if _, _, err := repository.CreateVersion(ctx, recipe.Recipe{ID: -1}); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("CreateVersion(ID -1) error = %v, want %v", err, usecase.ErrNotFound)
+	}
+}
+
+func TestRecipeRepository_ListVersions(t *testing.T) {
+	t.Parallel()
+
+	db := open(t)
+	ctx := t.Context()
+	recipes := usecase.NewRecipe(postgres.NewRecipeRepository(db))
+	batches := usecase.NewBatch(postgres.NewBatchRepository(db))
+	first, b := usedRecipe(t, recipes, batches)
+
+	// Both updates start from version 1: the second one becomes version 3.
+	ids := []int64{first.ID}
+
+	for range 2 {
+		next, err := recipes.Update(ctx, first)
+		if err != nil {
+			t.Fatalf("Update(recipe with a batch) error = %v", err)
+		}
+
+		ids = append(ids, next.ID)
+	}
+
+	list, err := recipes.List(ctx)
+	if err != nil {
+		t.Fatalf("List() error = %v", err)
+	}
+
+	var listed []int64
+
+	for _, r := range list {
+		if slices.Contains(ids, r.ID) {
+			listed = append(listed, r.ID)
+		}
+	}
+
+	if !slices.Equal(listed, ids[2:]) {
+		t.Errorf("List() has versions %v of %v, want only the last", listed, ids)
+	}
+
+	versions, err := recipes.ListVersions(ctx, ids[1])
+	if err != nil {
+		t.Fatalf("ListVersions() error = %v", err)
+	}
+
+	got := make([]int64, len(versions))
+	for i, v := range versions {
+		got[i] = v.ID
+	}
+
+	if !slices.Equal(got, ids) {
+		t.Errorf("ListVersions() IDs = %v, want %v", got, ids)
+	}
+
+	if _, err := recipes.ListVersions(ctx, -1); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("ListVersions(-1) error = %v, want %v", err, usecase.ErrNotFound)
+	}
+
+	if err := batches.Delete(ctx, b.ID); err != nil {
+		t.Fatalf("Delete(batch) error = %v", err)
+	}
+
+	if err := recipes.Delete(ctx, first.ID); !errors.Is(err, usecase.ErrInUse) {
+		t.Errorf("Delete(version 1 with later versions) error = %v, want %v", err, usecase.ErrInUse)
+	}
+
+	if err := recipes.Delete(ctx, ids[2]); err != nil {
+		t.Errorf("Delete(version 3) error = %v", err)
+	}
+}
+
 // open connects to DATABASE_URL (make db-up). It skips the test when
 // DATABASE_URL is not set. Tests only add rows and look up the ones they
 // added, so they run in parallel and leave existing data alone.
@@ -770,6 +893,23 @@ func assertIngredients(t *testing.T, got, want recipe.Recipe) {
 	if !reflect.DeepEqual(got.Yeast, want.Yeast) {
 		t.Errorf("yeast = %+v, want %+v", got.Yeast, want.Yeast)
 	}
+}
+
+// usedRecipe stores a recipe and a batch of it.
+func usedRecipe(t *testing.T, recipes *usecase.Recipe, batches *usecase.Batch) (recipe.Recipe, batch.Batch) {
+	t.Helper()
+
+	rec, err := recipes.Create(t.Context(), paleDoQuintal(biab()))
+	if err != nil {
+		t.Fatalf("Create(recipe) error = %v", err)
+	}
+
+	b, err := batches.Create(t.Context(), batch.Batch{RecipeID: rec.ID})
+	if err != nil {
+		t.Fatalf("Create(batch) error = %v", err)
+	}
+
+	return rec, b
 }
 
 // stored returns the ingredients of r in grams, liters and °C, rounded to

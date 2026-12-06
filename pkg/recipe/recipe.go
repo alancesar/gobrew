@@ -61,8 +61,15 @@ type (
 	// Recipe is a beer recipe.
 	Recipe struct {
 		// ID identifies a stored recipe; zero means not stored yet.
-		ID   int64
-		Name string
+		ID int64
+		// Origin is the ID of the recipe's first version: its own ID in
+		// version 1, zero when not stored.
+		Origin int64
+		// Version counts the versions of the recipe from 1; zero when not
+		// stored. A version used by a batch is not changed: an update makes
+		// the next one.
+		Version int
+		Name    string
 		// Style is the target style. The zero value means no style: every
 		// verdict of [Stats.Style] is [style.Unknown].
 		Style style.Style
