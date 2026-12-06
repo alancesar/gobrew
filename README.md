@@ -40,7 +40,7 @@ run `npx skills install` after cloning to restore them into
 | `internal/repository/postgres` | PostgreSQL repositories for the use cases, with sqlx and the pgx driver.                        |
 | `seed/`           | PostgreSQL schema and data for the style, hop, fermentable, yeast and glassware catalogs, and the schema for equipment profiles, recipes and batches. |
 | `cmd/stylegen`    | Generator of `seed/style_insert.sql` from the BJCP guidelines (see its doc comment).                    |
-| `cmd/yeastgen`    | Generator of `seed/yeast_insert.sql` from BrewUnited's yeast database (see its doc comment).            |
+| `cmd/yeastgen`    | Generator of `seed/yeast_insert.sql` from beer-analytics' yeast data and BrewUnited's descriptions (see its doc comment). |
 | `internal/layout`, `cmd/layout` | Analyzer for the file layout golangci-lint does not check: declaration order, constructor names and entities in `entity.go` (run by `make lint`). |
 
 ## Gravity
@@ -467,7 +467,8 @@ growth phase.
 ## Yeast
 
 `yeast.Yeast` describes a strain: laboratory, product, form (dry or liquid),
-attenuation range, fermentation temperature range and flocculation.
+attenuation range, fermentation temperature range and flocculation (low,
+medium low, medium, medium high, high or very high).
 `ExpectedAttenuation` is the midpoint of the attenuation range, ready to feed
 the fermentable gravity estimate; `InTemperatureRange` checks a fermentation
 temperature.
@@ -522,6 +523,10 @@ on the source or instrument, not on the system, and are left out.
   [PDF](https://www.bjcp.org/wp-content/uploads/2025/02/2021_Guidelines_Beer_1.25.pdf).
   Source of the style catalog in `seed/` (descriptions, vital statistics,
   commercial examples, entry instructions and tags).
+- Christian Scheb, *Beer Analytics*, `recipe_db/data/yeasts.csv`
+  (<https://github.com/scheb/beer-analytics>), the data of
+  <https://www.beer-analytics.com/yeasts/>. Source of the yeast catalog in
+  `seed/`.
 - BrewUnited, *Yeast Database*
   (<https://www.brewunited.com/yeast_database.php>), much of it from
-  BeerSmith. Source of the yeast catalog in `seed/`.
+  BeerSmith. Source of the yeast descriptions in `seed/`.

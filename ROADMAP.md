@@ -90,9 +90,10 @@ screen.
   product code) and filters (style category and tag, hop purpose and
   characteristic, fermentable category and type, yeast laboratory, type and
   form), and read by slug; a style comes with its whole BJCP sheet, tags,
-  commercial examples and glass. The yeasts come from BrewUnited's yeast
-  database (`cmd/yeastgen`), which is dated and gives one attenuation value
-  (seed/TODO.md); a recipe's yeast refers to its entry by slug. Missing: the
+  commercial examples and glass. The 707 yeasts come from beer-analytics'
+  `yeasts.csv`, with descriptions from BrewUnited for 153 of them
+  (`cmd/yeastgen`); both give one attenuation value (seed/TODO.md). A
+  recipe's yeast refers to its entry by slug. Missing: the
   maltster column of the fermentable catalog (it is in the name;
   seed/TODO.md), and the search of screen 01 across recipes, styles and
   ingredients at once ("Buscar receita, estilo ou ingrediente").
