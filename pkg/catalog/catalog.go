@@ -12,6 +12,9 @@ type (
 	Glassware struct {
 		Slug string
 		Name string
+		// Default marks the glass served when the style recommends none, or
+		// there is no style.
+		Default bool
 	}
 
 	// Style is a BJCP 2021 style sheet: its vital statistics and its
@@ -23,7 +26,8 @@ type (
 		SuggestedCategory string
 		// Country is the country of origin, ISO 3166-1 alpha-3.
 		Country string
-		// Glassware is the recommended glass; nil when there is none.
+		// Glassware is the recommended glass, or the default glass when the
+		// style recommends none; never nil when read from the catalog.
 		Glassware          *Glassware
 		Tags               []string
 		CommercialExamples []string

@@ -167,6 +167,7 @@ type (
 		Country           sql.NullString `db:"country"`
 		GlasswareSlug     sql.NullString `db:"glassware_slug"`
 		GlasswareName     sql.NullString `db:"glassware_name"`
+		GlasswareDefault  sql.NullBool   `db:"glassware_default"`
 		Tags              textArray      `db:"tags"`
 		Examples          textArray      `db:"commercial_examples"`
 
@@ -210,8 +211,9 @@ type (
 	}
 
 	glasswareRow struct {
-		Slug string `db:"slug"`
-		Name string `db:"name"`
+		Slug    string `db:"slug"`
+		Name    string `db:"name"`
+		Default bool   `db:"is_default"`
 	}
 )
 
@@ -506,7 +508,11 @@ func (r catalogStyleRow) toDomain() catalog.Style {
 	}
 
 	if r.GlasswareSlug.Valid {
-		s.Glassware = &catalog.Glassware{Slug: r.GlasswareSlug.String, Name: r.GlasswareName.String}
+		s.Glassware = &catalog.Glassware{
+			Slug:    r.GlasswareSlug.String,
+			Name:    r.GlasswareName.String,
+			Default: r.GlasswareDefault.Bool,
+		}
 	}
 
 	return s
@@ -540,5 +546,5 @@ func (r catalogFermentableRow) toDomain() catalog.Fermentable {
 }
 
 func (r glasswareRow) toDomain() catalog.Glassware {
-	return catalog.Glassware{Slug: r.Slug, Name: r.Name}
+	return catalog.Glassware{Slug: r.Slug, Name: r.Name, Default: r.Default}
 }
