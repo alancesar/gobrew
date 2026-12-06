@@ -808,7 +808,7 @@ func paleDoQuintal(profile equipment.Profile) recipe.Recipe {
 	magnum.Slug = "magnum"
 
 	dryHop := addition("Cascade", "USA", 50, 0.055, hop.DryHoppingApplication, 4)
-	dryHop.Slug = "cascade-us"
+	dryHop.Slug = "cascade"
 
 	return recipe.Recipe{
 		Name:         "Pale do Quintal",

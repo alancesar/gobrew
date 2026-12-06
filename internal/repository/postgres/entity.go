@@ -188,17 +188,21 @@ type (
 	}
 
 	catalogHopRow struct {
-		Slug            string          `db:"slug"`
-		Name            string          `db:"name"`
-		Country         sql.NullString  `db:"country"`
-		AlphaAcidsMin   sql.NullFloat64 `db:"alpha_acids_min"`
-		AlphaAcidsMax   sql.NullFloat64 `db:"alpha_acids_max"`
-		BetaAcidsMin    sql.NullFloat64 `db:"beta_acids_min"`
-		BetaAcidsMax    sql.NullFloat64 `db:"beta_acids_max"`
-		Description     string          `db:"description"`
-		Purposes        textArray       `db:"purposes"`
-		Characteristics textArray       `db:"characteristics"`
-		Substitutes     textArray       `db:"substitutes"`
+		Slug             string          `db:"slug"`
+		Name             string          `db:"name"`
+		Country          sql.NullString  `db:"country"`
+		AltNames         textArray       `db:"alt_names"`
+		AlphaLevel       sql.NullString  `db:"alpha_level"`
+		AlphaAcidsMin    sql.NullFloat64 `db:"alpha_acids_min"`
+		AlphaAcidsMax    sql.NullFloat64 `db:"alpha_acids_max"`
+		BetaAcidsMin     sql.NullFloat64 `db:"beta_acids_min"`
+		BetaAcidsMax     sql.NullFloat64 `db:"beta_acids_max"`
+		Description      sql.NullString  `db:"description"`
+		Purposes         textArray       `db:"purposes"`
+		Flavors          textArray       `db:"flavors"`
+		FlavorCategories textArray       `db:"flavor_categories"`
+		Substitutes      textArray       `db:"substitutes"`
+		Pairings         textArray       `db:"pairings"`
 	}
 
 	catalogFermentableRow struct {
@@ -541,16 +545,24 @@ func (r catalogStyleRow) toDomain() catalog.Style {
 }
 
 func (r catalogHopRow) toDomain() catalog.Hop {
+	flavors := make([]catalog.Flavor, len(r.Flavors))
+	for i, name := range r.Flavors {
+		flavors[i] = catalog.Flavor{Name: name, Category: r.FlavorCategories[i]}
+	}
+
 	return catalog.Hop{
-		Slug:            r.Slug,
-		Name:            r.Name,
-		Country:         r.Country.String,
-		AlphaAcids:      rangeOf(r.AlphaAcidsMin, r.AlphaAcidsMax),
-		BetaAcids:       rangeOf(r.BetaAcidsMin, r.BetaAcidsMax),
-		Description:     r.Description,
-		Purposes:        r.Purposes,
-		Characteristics: r.Characteristics,
-		Substitutes:     r.Substitutes,
+		Slug:        r.Slug,
+		Name:        r.Name,
+		Country:     r.Country.String,
+		AltNames:    r.AltNames,
+		AlphaLevel:  r.AlphaLevel.String,
+		AlphaAcids:  rangeOf(r.AlphaAcidsMin, r.AlphaAcidsMax),
+		BetaAcids:   rangeOf(r.BetaAcidsMin, r.BetaAcidsMax),
+		Description: r.Description.String,
+		Purposes:    r.Purposes,
+		Flavors:     flavors,
+		Substitutes: r.Substitutes,
+		Pairings:    r.Pairings,
 	}
 }
 

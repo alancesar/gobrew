@@ -1,19 +1,19 @@
-// Command hopgen generates seed/hop_insert.sql from seed/hop_base.csv, the
-// earlier hop catalog, and hops.csv of beer-analytics, with the acids and
-// profiles of the site's hop pages.
+// Command hopgen generates seed/hop_insert.sql from beer-analytics: the
+// site's hop pages, extracted into seed/hop_pages.csv, with the countries of
+// hops.csv and the flavor categories of flavors.csv.
 //
-// Save hops.csv and the pages first:
+// To take a new snapshot of the pages, save them and extract them:
 //
-//	curl -LO https://raw.githubusercontent.com/scheb/beer-analytics/main/recipe_db/data/hops.csv
 //	mkdir pages && curl -s https://www.beer-analytics.com/sitemap.xml |
 //	  grep -oE 'https://www.beer-analytics.com/hops/(aroma|bittering|dual-purpose)/[^/<]+/' |
 //	  while read -r u; do curl -s "$u" -o "pages/$(basename "$u").html"; sleep 1; done
+//	go run ./cmd/hopgen extract -pages pages
 //
-// Then run, from the repository root:
+// Then, with hops.csv and flavors.csv saved, run from the repository root:
 //
-//	go run ./cmd/hopgen -csv hops.csv -pages pages
-//
-// Without -pages, the new hops have no acids or description.
+//	curl -LO https://raw.githubusercontent.com/scheb/beer-analytics/main/recipe_db/data/hops.csv
+//	curl -LO https://raw.githubusercontent.com/scheb/beer-analytics/main/recipe_db/data/flavors.csv
+//	go run ./cmd/hopgen -csv hops.csv -flavors flavors.csv
 package main
 
 import (
@@ -21,77 +21,109 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"maps"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 )
 
 func main() {
-	csvPath := flag.String("csv", "", "hops.csv of beer-analytics")
-	basePath := flag.String("base", "seed/hop_base.csv", "the hops kept from the earlier catalog")
-	pagesDir := flag.String("pages", "", "directory of the saved hop pages, for acids and profiles")
-	out := flag.String("out", "seed/hop_insert.sql", "SQL file to write")
-	flag.Parse()
-
-	if *csvPath == "" {
-		flag.Usage()
-		os.Exit(2)
+	var err error
+	if len(os.Args) > 1 && os.Args[1] == "extract" {
+		err = extract(os.Args[2:])
+	} else {
+		err = generate(os.Args[1:])
 	}
 
-	if err := run(*csvPath, *basePath, *pagesDir, *out); err != nil {
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "hopgen:", err)
 		os.Exit(1)
 	}
 }
 
-func run(csvPath, basePath, pagesDir, outPath string) error {
-	rows, err := parseFile(csvPath, ParseCSV)
+// extract parses the saved pages into seed/hop_pages.csv.
+func extract(args []string) error {
+	fs := flag.NewFlagSet("extract", flag.ExitOnError)
+	dir := fs.String("pages", "", "directory of the saved hop pages")
+	out := fs.String("out", "seed/hop_pages.csv", "CSV file to write")
+	_ = fs.Parse(args)
+
+	if *dir == "" {
+		fs.Usage()
+		os.Exit(2)
+	}
+
+	pages, err := readPages(*dir)
 	if err != nil {
 		return err
 	}
 
-	pages, err := readPages(pagesDir)
+	var buf bytes.Buffer
+	if err := WritePages(&buf, pages); err != nil {
+		return err
+	}
+
+	fmt.Fprintf(os.Stderr, "hopgen: %d pages\n", len(pages))
+
+	return os.WriteFile(*out, buf.Bytes(), 0o644) // #nosec G306 -- a seed file in the repository
+}
+
+// generate writes seed/hop_insert.sql.
+func generate(args []string) error {
+	fs := flag.NewFlagSet("hopgen", flag.ExitOnError)
+	csvPath := fs.String("csv", "", "hops.csv of beer-analytics, for the countries")
+	flavorsPath := fs.String("flavors", "", "flavors.csv of beer-analytics, for the flavor categories")
+	pagesPath := fs.String("pages", "seed/hop_pages.csv", "the hop pages, extracted")
+	out := fs.String("out", "seed/hop_insert.sql", "SQL file to write")
+	_ = fs.Parse(args)
+
+	if *csvPath == "" || *flavorsPath == "" {
+		fs.Usage()
+		os.Exit(2)
+	}
+
+	origin, err := parseFile(*csvPath, ParseCSV)
 	if err != nil {
 		return err
 	}
 
-	for _, name := range AttachPages(rows, pages) {
-		fmt.Fprintln(os.Stderr, "hopgen: page of no hops.csv row:", name)
-	}
-
-	base, err := parseFile(basePath, ParseBase)
+	flavors, err := parseFile(*flavorsPath, ParseFlavors)
 	if err != nil {
 		return err
 	}
 
-	c, err := Build(base, rows)
+	pages, err := parseFile(*pagesPath, ParsePages)
 	if err != nil {
 		return err
 	}
 
-	report(c, len(base))
+	c, err := Build(pages, origin, flavors)
+	if err != nil {
+		return err
+	}
+
+	report(c)
 
 	var buf bytes.Buffer
 	if err := WriteSQL(&buf, c); err != nil {
 		return err
 	}
 
-	return os.WriteFile(outPath, buf.Bytes(), 0o644) // #nosec G306 -- a seed file in the repository
+	return os.WriteFile(*out, buf.Bytes(), 0o644) // #nosec G306 -- a seed file in the repository
 }
 
-func parseFile[T any](path string, parse func(io.Reader) ([]T, error)) ([]T, error) {
+func parseFile[T any](path string, parse func(io.Reader) (T, error)) (T, error) {
+	var zero T
+
 	f, err := os.Open(path) // #nosec G304 -- path given by the user
 	if err != nil {
-		return nil, err
+		return zero, err
 	}
 
 	defer func() { _ = f.Close() }()
 
 	values, err := parse(f)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
+		return zero, fmt.Errorf("%s: %w", path, err)
 	}
 
 	return values, nil
@@ -99,10 +131,6 @@ func parseFile[T any](path string, parse func(io.Reader) ([]T, error)) ([]T, err
 
 // readPages parses the .html files of the directory.
 func readPages(dir string) ([]Page, error) {
-	if dir == "" {
-		return nil, nil
-	}
-
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, err
@@ -131,35 +159,34 @@ func readPages(dir string) ([]Page, error) {
 	return pages, nil
 }
 
-func report(c Catalog, base int) {
-	for _, s := range c.Matched {
-		fmt.Fprintln(os.Stderr, "hopgen: matched", s)
+func report(c Catalog) {
+	if len(c.SelfLinks) > 0 {
+		fmt.Fprintf(os.Stderr, "hopgen: links to the page itself left out: %s\n", strings.Join(c.SelfLinks, ", "))
 	}
 
-	for _, s := range c.Conflicts {
-		fmt.Fprintln(os.Stderr, "hopgen: left out", s)
-	}
-
-	for _, s := range c.Unresolved {
-		fmt.Fprintln(os.Stderr, "hopgen: unresolved substitute", s)
-	}
-
-	terms := slices.Sorted(maps.Keys(c.Unmapped))
-	fmt.Fprintf(os.Stderr, "hopgen: unmapped aromas: %s\n", strings.Join(terms, ", "))
-
-	alpha, described := 0, 0
+	var alpha, beta, described, aliased, pairings int
 
 	for _, h := range c.Hops {
 		if h.AlphaAcids.Valid {
 			alpha++
 		}
 
+		if h.BetaAcids.Valid {
+			beta++
+		}
+
 		if h.Description != "" {
 			described++
 		}
+
+		if len(h.AltNames) > 0 {
+			aliased++
+		}
+
+		pairings += len(h.Pairings)
 	}
 
-	fmt.Fprintf(os.Stderr, "hopgen: %d hops, %d from the base catalog, %d added; %d with alpha acids, "+
-		"%d with a description; %d unresolved substitutes\n",
-		len(c.Hops), base, c.Added, alpha, described, len(c.Unresolved))
+	fmt.Fprintf(os.Stderr, "hopgen: %d hops, %d flavors; %d with alpha acids, %d with beta acids, "+
+		"%d with a description, %d with alternative names; %d pairings\n",
+		len(c.Hops), len(c.Flavors), alpha, beta, described, aliased, pairings)
 }

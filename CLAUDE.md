@@ -74,8 +74,8 @@ database.
   deletes the steps, hop additions and measurements of a batch, and
   `Logbook.Report` builds its report with the recipe version it brews.
   `Catalog` only reads:
-  `List*` with a filter (search by name, trimmed; yeasts also by product
-  code) and `Get*` by slug for styles, hops, fermentables and yeasts,
+  `List*` with a filter (search by name, trimmed; hops also by alternative
+  name, yeasts by product code) and `Get*` by slug for styles, hops, fermentables and yeasts,
   `ListGlassware` and `DefaultGlassware`
   (the glass of a recipe without a style).
 - `internal/repository/postgres`: the repositories, with sqlx on the pgx
@@ -90,8 +90,9 @@ database.
   the batch; a measurement value not measured is NULL (0 °C is a value). Each recipe version is its own `recipe`
   row: `origin_id` is NULL in version 1 and read back as
   `COALESCE(origin_id, id)`. `CatalogRepository` reads the seeded catalogs;
-  lists inside an entry (tags, purposes, substitutes) are `ARRAY(...)`
-  subqueries scanned by `textArray`; a style without a recommended glass
+  lists inside an entry (tags, purposes, flavors, substitutes, pairings)
+  are `ARRAY(...)` subqueries scanned by `textArray`, and a hop's
+  alternative names a `TEXT[]` column searched with `unnest`; a style without a recommended glass
   (`glassware_id` NULL) reads the default one (`glassware.is_default`, the
   Shaker); and searches are `ILIKE` patterns from
   `likePattern`, which escapes the wildcards.
@@ -104,9 +105,10 @@ database.
   guidelines and `style_overrides.csv`, `yeast_insert.sql` by
   `cmd/yeastgen` from beer-analytics' `yeasts.csv`, with the descriptions
   of BrewUnited's yeast database page, and `hop_insert.sql` by
-  `cmd/hopgen` from `hop_base.csv` (the earlier catalog) and
-  beer-analytics' `hops.csv`, with the acids and profiles of its hop
-  pages (do not edit any of them by hand).
+  `cmd/hopgen` from beer-analytics only: `hop_pages.csv` (extracted from
+  the site's hop pages by `hopgen extract`), with the countries of
+  `hops.csv` and the flavor categories of `flavors.csv` (do not edit any
+  of them by hand).
 
 ## Formulas: decided rules
 

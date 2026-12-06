@@ -82,7 +82,7 @@ func TestCatalog_Get(t *testing.T) {
 	ctx := t.Context()
 	repo := &catalogs{
 		styles:       map[string]catalog.Style{"american-pale-ale": {Style: style.Style{ID: "18B", Slug: "american-pale-ale"}}},
-		hops:         map[string]catalog.Hop{"cascade-us": {Slug: "cascade-us"}},
+		hops:         map[string]catalog.Hop{"cascade": {Slug: "cascade"}},
 		fermentables: map[string]catalog.Fermentable{"pilsner": {Slug: "pilsner"}},
 		yeasts:       map[string]catalog.Yeast{"us-05": {Slug: "us-05"}},
 	}
@@ -93,8 +93,8 @@ func TestCatalog_Get(t *testing.T) {
 		t.Errorf("GetStyle() = %+v, %v, want 18B", s.Style, err)
 	}
 
-	if h, err := uc.GetHop(ctx, "cascade-us"); err != nil || h.Slug != "cascade-us" {
-		t.Errorf("GetHop() = %+v, %v, want cascade-us", h, err)
+	if h, err := uc.GetHop(ctx, "cascade"); err != nil || h.Slug != "cascade" {
+		t.Errorf("GetHop() = %+v, %v, want cascade", h, err)
 	}
 
 	if f, err := uc.GetFermentable(ctx, "pilsner"); err != nil || f.Slug != "pilsner" {
