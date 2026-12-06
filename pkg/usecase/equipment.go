@@ -17,9 +17,15 @@ type (
 		Get(ctx context.Context, id int64) (equipment.Profile, error)
 		// List returns every profile, ordered by ID.
 		List(ctx context.Context) ([]equipment.Profile, error)
+		// Update replaces the profile with the ID of profile, or returns an
+		// error wrapping [ErrNotFound].
+		Update(ctx context.Context, profile equipment.Profile) error
+		// Delete removes the profile with the ID, or returns an error wrapping
+		// [ErrNotFound]. Recipes copied from it keep their own values.
+		Delete(ctx context.Context, id int64) error
 	}
 
-	// Equipment creates and reads equipment profiles.
+	// Equipment creates, reads, updates and deletes equipment profiles.
 	Equipment struct {
 		repository EquipmentRepository
 	}
@@ -65,4 +71,34 @@ func (e *Equipment) List(ctx context.Context) ([]equipment.Profile, error) {
 	}
 
 	return profiles, nil
+}
+
+// Update validates the profile and replaces the stored one with its ID. It
+// returns the profile, the error of [equipment.Profile.Validate], or an
+// error wrapping [ErrNotFound] when no profile has the ID (or the ID is
+// zero). Recipes copied from the profile do not change.
+func (e *Equipment) Update(ctx context.Context, profile equipment.Profile) (equipment.Profile, error) {
+	if err := profile.Validate(); err != nil {
+		return equipment.Profile{}, err
+	}
+
+	if profile.ID == 0 {
+		return equipment.Profile{}, fmt.Errorf("update equipment profile: no ID: %w", ErrNotFound)
+	}
+
+	if err := e.repository.Update(ctx, profile); err != nil {
+		return equipment.Profile{}, fmt.Errorf("update equipment profile %d: %w", profile.ID, err)
+	}
+
+	return profile, nil
+}
+
+// Delete removes the profile with the ID, or returns an error wrapping
+// [ErrNotFound]. Recipes copied from it keep their own values.
+func (e *Equipment) Delete(ctx context.Context, id int64) error {
+	if err := e.repository.Delete(ctx, id); err != nil {
+		return fmt.Errorf("delete equipment profile %d: %w", id, err)
+	}
+
+	return nil
 }

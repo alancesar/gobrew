@@ -56,8 +56,9 @@ screen.
 - ✅ **Equipment profile** (02 "Trocar perfil"): `equipment.Profile` with
   final, pre-boil and end-of-boil volumes, efficiency, boil time, IBU
   formula and elevation. Schema in `seed/equipment_schema.sql`. Stored
-  with `usecase.Equipment` (create, get, list) in
-  `postgres.EquipmentRepository`. Missing: update and delete.
+  with `usecase.Equipment` (create, get, list, update, delete) in
+  `postgres.EquipmentRepository`. A recipe keeps its copy of the values when
+  the profile changes or is deleted; on delete it loses the reference.
 - ❌ **Batch** (#07): number, status (Planejado, Brassagem hoje,
   Fermentando · Dn, Condicionando, Concluído · nota), dates.
 - ❌ **Pre-brew checklist** (02 "Antes da brassagem") and estimated cost.
@@ -127,10 +128,9 @@ screen.
    pre-boil refractometer reading, a `Style` type with range checks, a
    `yeast` package, the fermentation projection (04), unit systems
    (metric / US). Nothing open in the library.
-2. Domain model and persistence: ✅ recipe (create, read, update,
-   delete) and equipment (types, schema, use cases and PostgreSQL
-   repositories); equipment update and delete; batch, measurements, events,
-   incidents, tasting.
+2. Domain model and persistence: ✅ recipe and equipment (create, read,
+   update, delete: types, schema, use cases and PostgreSQL repositories);
+   batch, measurements, events, incidents, tasting.
 3. API, then the web and mobile app.
 
 ## Code review: what can be fixed in code

@@ -45,8 +45,8 @@ database.
 - `pkg/numeric`: float formatting, rounding and comparison helpers.
 - `internal/layout`, `cmd/layout`: the analyzer for the parts of the
   file layout (see Conventions) that golangci-lint does not check.
-- `pkg/usecase`: `Equipment` and `Recipe` use cases (Create validates and
-  stores, Get, List; Update and Delete for recipes), the repository
+- `pkg/usecase`: `Equipment` and `Recipe` use cases (Create and Update
+  validate and store, Get, List, Delete), the repository
   interfaces and `ErrNotFound`.
 - `internal/repository/postgres`: the repositories, with sqlx on the pgx
   `database/sql` driver. Values are stored in liters, grams, °C and °L;
@@ -142,5 +142,11 @@ Paper MCP tools to read them when a feature depends on a screen.
 
   `decorder`, `grouper` and `funcorder` (golangci-lint) and `layout`
   check all of it but the blank lines between constant groups.
+- **SQL in repositories:** a query shared by several methods is a
+  constant, and each method appends its own clause (`selectProfile +
+  " WHERE id = $1"` in `Get`, `+ " ORDER BY id"` in `List`), so they read
+  the same columns into the same row struct. A query used by one method
+  (`INSERT`, `UPDATE`, `DELETE`) stays inline in it, next to the struct
+  whose named parameters it binds.
 - Code, comments and docs are in English. Commits follow Conventional
   Commits (`feat:`, `fix:`, `docs:`, `chore:`, `test:`).
