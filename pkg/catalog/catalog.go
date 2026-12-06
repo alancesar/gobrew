@@ -52,16 +52,31 @@ type (
 		Slug    string
 		Name    string
 		Country string
+		// AltNames are other names of the hop, such as its experimental code.
+		AltNames []string
+		// AlphaLevel is Low, Moderate, High or Super High; empty when unknown.
+		AlphaLevel string
 		// AlphaAcids and BetaAcids are decimal fractions (0.125 means 12.5%);
 		// nil when unknown.
-		AlphaAcids      *style.Range[float64]
-		BetaAcids       *style.Range[float64]
-		Description     string
-		Purposes        []string
-		Characteristics []string
+		AlphaAcids  *style.Range[float64]
+		BetaAcids   *style.Range[float64]
+		Description string
+		Purposes    []string
+		// Flavors are ordered by name.
+		Flavors []Flavor
 		// Substitutes are the slugs of the hops that can replace this one.
 		// B listed for A does not make A a substitute for B.
 		Substitutes []string
+		// Pairings are the slugs of the hops most used with this one, the
+		// most used first.
+		Pairings []string
+	}
+
+	// Flavor is a flavor or aroma of a hop and the category it belongs to
+	// (Citrus, Earthy & Woody).
+	Flavor struct {
+		Name     string
+		Category string
 	}
 
 	// Fermentable is a malt, sugar, extract or other fermentable ingredient.
@@ -115,11 +130,13 @@ type (
 	}
 
 	// HopFilter selects hops. Zero fields match every hop. Search is a
-	// case-insensitive part of the name.
+	// case-insensitive part of the name or of an alternative name.
 	HopFilter struct {
 		Search         string
 		Purpose        string
-		Characteristic string
+		Flavor         string
+		FlavorCategory string
+		AlphaLevel     string
 	}
 
 	// FermentableFilter selects fermentables. Zero fields match every

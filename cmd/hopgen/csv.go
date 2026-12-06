@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"slices"
-	"strconv"
 	"strings"
 )
 
@@ -13,88 +12,119 @@ var (
 	// csvHeader is the header of beer-analytics' hops.csv.
 	csvHeader = []string{"name", "use", "origin", "substitutes", "aromas", "alt_names", "alt_names_extra"}
 
-	// baseHeader is the header of seed/hop_base.csv.
-	baseHeader = []string{
-		"slug", "name", "country", "alpha_acids_min", "alpha_acids_max", "beta_acids_min",
-		"beta_acids_max", "purposes", "characteristics", "substitutes", "description",
+	// flavorsHeader is the header of beer-analytics' flavors.csv.
+	flavorsHeader = []string{"name", "category"}
+
+	// pagesHeader is the header of seed/hop_pages.csv.
+	pagesHeader = []string{
+		"slug", "use", "name", "purpose", "alpha_level", "alpha_acid_min", "alpha_acid_max",
+		"beta_acid_min", "beta_acid_max", "alt_names", "substitutes", "pairings", "flavors", "description",
 	}
 )
 
 type (
-	// CSVRow is one row of hops.csv, its fields trimmed.
-	CSVRow struct {
-		Name string
-		// Use is aroma, bittering, dual-purpose or empty.
-		Use string
-		// Origin holds the countries as hops.csv spells them (GER, CZH).
-		Origin      []string
-		Substitutes []string
-		Aromas      []string
-		AltNames    []string
-		// Page is the hop's page, attached by AttachPages.
-		Page Page
+	// Origin is the origin of a hop in hops.csv: its countries, as hops.csv
+	// spells them (GER, CZH), by hop name.
+	Origin map[string][]string
+
+	// FlavorRow is one row of flavors.csv: a flavor and its category code
+	// (citrus, earthy-woody).
+	FlavorRow struct {
+		Name     string
+		Category string
 	}
 )
 
-// ParseCSV reads the rows of hops.csv, a ";"-separated file with a header.
-func ParseCSV(r io.Reader) ([]CSVRow, error) {
+// ParseCSV reads the origins of hops.csv, a ";"-separated file with a
+// header.
+func ParseCSV(r io.Reader) (Origin, error) {
 	records, err := readAll(r, ';', csvHeader)
 	if err != nil {
 		return nil, err
 	}
 
-	rows := make([]CSVRow, 0, len(records))
-
+	origin := make(Origin, len(records))
 	for _, rec := range records {
-		rows = append(rows, CSVRow{
-			Name:        rec[0],
-			Use:         rec[1],
-			Origin:      list(rec[2]),
-			Substitutes: list(rec[3]),
-			Aromas:      list(rec[4]),
-			AltNames:    list(rec[5], rec[6]),
-		})
+		origin[rec[0]] = list(rec[2])
+	}
+
+	return origin, nil
+}
+
+// ParseFlavors reads flavors.csv, a ";"-separated file with a header.
+func ParseFlavors(r io.Reader) ([]FlavorRow, error) {
+	records, err := readAll(r, ';', flavorsHeader)
+	if err != nil {
+		return nil, err
+	}
+
+	rows := make([]FlavorRow, len(records))
+	for i, rec := range records {
+		rows[i] = FlavorRow{Name: rec[0], Category: rec[1]}
 	}
 
 	return rows, nil
 }
 
-// ParseBase reads seed/hop_base.csv, the hops kept from the earlier catalog.
-// Its lists are comma-separated; acids are decimal fractions, empty when
-// unknown.
-func ParseBase(r io.Reader) ([]Hop, error) {
-	records, err := readAll(r, ',', baseHeader)
+// ParsePages reads seed/hop_pages.csv, written by WritePages.
+func ParsePages(r io.Reader) ([]Page, error) {
+	records, err := readAll(r, ',', pagesHeader)
 	if err != nil {
 		return nil, err
 	}
 
-	hops := make([]Hop, 0, len(records))
-
-	for _, rec := range records {
-		alpha, err := parseRange(rec[3], rec[4])
-		if err != nil {
-			return nil, fmt.Errorf("%s: alpha acids: %w", rec[0], err)
+	pages := make([]Page, len(records))
+	for i, rec := range records {
+		pages[i] = Page{
+			Slug:        rec[0],
+			Use:         rec[1],
+			Name:        rec[2],
+			Purpose:     rec[3],
+			AlphaLevel:  rec[4],
+			AlphaAcids:  PercentRange{Min: rec[5], Max: rec[6]},
+			BetaAcids:   PercentRange{Min: rec[7], Max: rec[8]},
+			AltNames:    list(rec[9]),
+			Substitutes: list(rec[10]),
+			Pairings:    list(rec[11]),
+			Flavors:     list(rec[12]),
+			Description: rec[13],
 		}
-
-		beta, err := parseRange(rec[5], rec[6])
-		if err != nil {
-			return nil, fmt.Errorf("%s: beta acids: %w", rec[0], err)
-		}
-
-		hops = append(hops, Hop{
-			Slug:            rec[0],
-			Name:            rec[1],
-			Country:         rec[2],
-			AlphaAcids:      alpha,
-			BetaAcids:       beta,
-			Purposes:        list(rec[7]),
-			Characteristics: list(rec[8]),
-			Substitutes:     list(rec[9]),
-			Description:     rec[10],
-		})
 	}
 
-	return hops, nil
+	return pages, nil
+}
+
+// WritePages writes the pages as seed/hop_pages.csv: one row per page,
+// sorted by slug, lists comma-separated.
+func WritePages(w io.Writer, pages []Page) error {
+	sorted := slices.Clone(pages)
+	slices.SortFunc(sorted, func(a, b Page) int { return strings.Compare(a.Slug, b.Slug) })
+
+	cw := csv.NewWriter(w)
+	if err := cw.Write(pagesHeader); err != nil {
+		return err
+	}
+
+	for _, p := range sorted {
+		for _, v := range slices.Concat(p.AltNames, p.Substitutes, p.Pairings, p.Flavors) {
+			if strings.Contains(v, ",") {
+				return fmt.Errorf("%s: %q has a comma, the list separator", p.Slug, v)
+			}
+		}
+
+		if err := cw.Write([]string{
+			p.Slug, p.Use, p.Name, p.Purpose, p.AlphaLevel, p.AlphaAcids.Min, p.AlphaAcids.Max,
+			p.BetaAcids.Min, p.BetaAcids.Max, strings.Join(p.AltNames, ", "),
+			strings.Join(p.Substitutes, ", "), strings.Join(p.Pairings, ", "),
+			strings.Join(p.Flavors, ", "), p.Description,
+		}); err != nil {
+			return err
+		}
+	}
+
+	cw.Flush()
+
+	return cw.Error()
 }
 
 // readAll reads the records after the header, trimmed.
@@ -119,28 +149,6 @@ func readAll(r io.Reader, comma rune, header []string) ([][]string, error) {
 	}
 
 	return records[1:], nil
-}
-
-func parseRange(low, high string) (Range, error) {
-	if low == "" && high == "" {
-		return Range{}, nil
-	}
-
-	lo, err := strconv.ParseFloat(low, 64)
-	if err != nil {
-		return Range{}, err
-	}
-
-	hi, err := strconv.ParseFloat(high, 64)
-	if err != nil {
-		return Range{}, err
-	}
-
-	if lo < 0 || hi > 1 || lo > hi {
-		return Range{}, fmt.Errorf("invalid range %s to %s", low, high)
-	}
-
-	return Range{Valid: true, Min: lo, Max: hi}, nil
 }
 
 // list splits comma-separated values, dropping empty ones.

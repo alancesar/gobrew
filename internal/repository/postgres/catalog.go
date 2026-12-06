@@ -30,15 +30,19 @@ LEFT JOIN glassware g
        ON g.id = COALESCE(s.glassware_id, (SELECT id FROM glassware WHERE is_default))`
 
 	selectHop = `
-SELECT h.slug, h.name, h.country, h.alpha_acids_min, h.alpha_acids_max,
+SELECT h.slug, h.name, h.country, h.alt_names, h.alpha_level, h.alpha_acids_min, h.alpha_acids_max,
        h.beta_acids_min, h.beta_acids_max, h.description,
        ARRAY(SELECT p.name FROM hop_purposes hp JOIN hop_purpose p ON p.id = hp.purpose_id
              WHERE hp.hop_id = h.id ORDER BY p.name) AS purposes,
-       ARRAY(SELECT c.name FROM hop_characteristics hc
-             JOIN hop_characteristic c ON c.id = hc.characteristic_id
-             WHERE hc.hop_id = h.id ORDER BY c.name) AS characteristics,
+       ARRAY(SELECT f.name FROM hop_flavors hf JOIN hop_flavor f ON f.id = hf.flavor_id
+             WHERE hf.hop_id = h.id ORDER BY f.name) AS flavors,
+       ARRAY(SELECT c.name FROM hop_flavors hf JOIN hop_flavor f ON f.id = hf.flavor_id
+             JOIN hop_flavor_category c ON c.id = f.category_id
+             WHERE hf.hop_id = h.id ORDER BY f.name) AS flavor_categories,
        ARRAY(SELECT sub.slug FROM hop_substitutes hs JOIN hop sub ON sub.id = hs.substitute_id
-             WHERE hs.hop_id = h.id ORDER BY sub.name, sub.slug) AS substitutes
+             WHERE hs.hop_id = h.id ORDER BY sub.name, sub.slug) AS substitutes,
+       ARRAY(SELECT p.slug FROM hop_pairings hp JOIN hop p ON p.id = hp.paired_id
+             WHERE hp.hop_id = h.id ORDER BY hp.rank) AS pairings
 FROM hop h`
 
 	selectFermentable = `
@@ -107,19 +111,24 @@ func (r *CatalogRepository) GetStyle(ctx context.Context, slug string) (catalog.
 }
 
 // ListHops returns the hops that match the filter, ordered by name, then
-// slug. The search matches part of the name, ignoring case; purpose and
-// characteristic are matched by name.
+// slug. The search matches part of the name or of an alternative name,
+// ignoring case; purpose, flavor, flavor category and alpha level are
+// matched by name.
 func (r *CatalogRepository) ListHops(ctx context.Context, filter catalog.HopFilter) ([]catalog.Hop, error) {
 	var rows []catalogHopRow
 	if err := r.db.SelectContext(ctx, &rows, selectHop+`
-WHERE ($1 = '' OR h.name ILIKE $2)
+WHERE ($1 = '' OR h.name ILIKE $2 OR EXISTS (SELECT 1 FROM unnest(h.alt_names) a WHERE a ILIKE $2))
   AND ($3 = '' OR EXISTS (SELECT 1 FROM hop_purposes hp JOIN hop_purpose p ON p.id = hp.purpose_id
                           WHERE hp.hop_id = h.id AND p.name = $3))
-  AND ($4 = '' OR EXISTS (SELECT 1 FROM hop_characteristics hc
-                          JOIN hop_characteristic c ON c.id = hc.characteristic_id
-                          WHERE hc.hop_id = h.id AND c.name = $4))
+  AND ($4 = '' OR EXISTS (SELECT 1 FROM hop_flavors hf JOIN hop_flavor f ON f.id = hf.flavor_id
+                          WHERE hf.hop_id = h.id AND f.name = $4))
+  AND ($5 = '' OR EXISTS (SELECT 1 FROM hop_flavors hf JOIN hop_flavor f ON f.id = hf.flavor_id
+                          JOIN hop_flavor_category c ON c.id = f.category_id
+                          WHERE hf.hop_id = h.id AND c.name = $5))
+  AND ($6 = '' OR h.alpha_level = $6)
 ORDER BY h.name, h.slug`,
-		filter.Search, likePattern(filter.Search), filter.Purpose, filter.Characteristic); err != nil {
+		filter.Search, likePattern(filter.Search), filter.Purpose, filter.Flavor, filter.FlavorCategory,
+		filter.AlphaLevel); err != nil {
 		return nil, fmt.Errorf("select hops: %w", err)
 	}
 

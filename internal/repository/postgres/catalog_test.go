@@ -96,17 +96,28 @@ func TestCatalogRepository_GetHop(t *testing.T) {
 	ctx := t.Context()
 	uc := usecase.NewCatalog(postgres.NewCatalogRepository(open(t)))
 
-	got, err := uc.GetHop(ctx, "cascade-us")
+	got, err := uc.GetHop(ctx, "cascade")
 	if err != nil {
 		t.Fatalf("GetHop() error = %v", err)
 	}
 
-	if got.Country != "USA" || got.AlphaAcids == nil || got.AlphaAcids.Min <= 0 || got.AlphaAcids.Max >= 1 {
-		t.Errorf("GetHop() country = %q, alpha acids = %v, want USA and a fraction", got.Country, got.AlphaAcids)
+	if got.Country != "USA" || got.AlphaLevel != "Moderate" || got.AlphaAcids == nil ||
+		got.AlphaAcids.Min <= 0 || got.AlphaAcids.Max >= 1 {
+		t.Errorf("GetHop() country = %q, alpha = %q %v, want USA, Moderate and a fraction",
+			got.Country, got.AlphaLevel, got.AlphaAcids)
 	}
 
-	if len(got.Purposes) == 0 || len(got.Substitutes) == 0 || got.Description == "" {
-		t.Errorf("GetHop() purposes = %v, substitutes = %v, want some", got.Purposes, got.Substitutes)
+	if !slices.Equal(got.Purposes, []string{"Aroma", "Bittering"}) || len(got.Substitutes) == 0 || got.Description == "" {
+		t.Errorf("GetHop() purposes = %v, substitutes = %v, want both and some", got.Purposes, got.Substitutes)
+	}
+
+	// The site's order: Centennial is the hop most used with Cascade.
+	if len(got.Pairings) == 0 || got.Pairings[0] != "centennial" {
+		t.Errorf("GetHop() pairings = %v, want centennial first", got.Pairings)
+	}
+
+	if !slices.Contains(got.Flavors, catalog.Flavor{Name: "Grapefruit", Category: "Citrus"}) {
+		t.Errorf("GetHop() flavors = %v, want Grapefruit (Citrus)", got.Flavors)
 	}
 
 	if _, err := uc.GetHop(ctx, "no-such-hop"); !errors.Is(err, usecase.ErrNotFound) {
@@ -120,33 +131,35 @@ func TestCatalogRepository_ListHops(t *testing.T) {
 	ctx := t.Context()
 	uc := usecase.NewCatalog(postgres.NewCatalogRepository(open(t)))
 
-	list, err := uc.ListHops(ctx, catalog.HopFilter{Search: "CASCADE"})
+	// An alternative name finds the hop.
+	list, err := uc.ListHops(ctx, catalog.HopFilter{Search: "hbc 692"})
 	if err != nil {
 		t.Fatalf("ListHops() error = %v", err)
 	}
 
-	for _, slug := range []string{"cascade-argentina", "cascade-australia", "cascade-new-zealand", "cascade-us"} {
-		if !slices.ContainsFunc(list, func(h catalog.Hop) bool { return h.Slug == slug }) {
-			t.Errorf("ListHops(cascade) has no %s", slug)
-		}
+	if len(list) != 1 || list[0].Slug != "talus" || !slices.Equal(list[0].AltNames, []string{"HBC 692"}) {
+		t.Errorf("ListHops(hbc 692) = %+v, want talus", list)
 	}
 
-	aroma, err := uc.ListHops(ctx, catalog.HopFilter{Purpose: "Aroma", Characteristic: "Citrus"})
+	filter := catalog.HopFilter{Purpose: "Aroma", Flavor: "Grapefruit", FlavorCategory: "Citrus", AlphaLevel: "High"}
+
+	hops, err := uc.ListHops(ctx, filter)
 	if err != nil {
-		t.Fatalf("ListHops(Aroma, Citrus) error = %v", err)
+		t.Fatalf("ListHops(%+v) error = %v", filter, err)
 	}
 
-	if len(aroma) == 0 {
-		t.Error("ListHops(Aroma, Citrus) is empty")
+	if len(hops) == 0 {
+		t.Errorf("ListHops(%+v) is empty", filter)
 	}
 
-	for _, h := range aroma {
-		if !slices.Contains(h.Purposes, "Aroma") || !slices.Contains(h.Characteristics, "Citrus") {
-			t.Errorf("ListHops(Aroma, Citrus) has %s: %v, %v", h.Slug, h.Purposes, h.Characteristics)
+	for _, h := range hops {
+		if !slices.Contains(h.Purposes, "Aroma") || h.AlphaLevel != "High" ||
+			!slices.Contains(h.Flavors, catalog.Flavor{Name: "Grapefruit", Category: "Citrus"}) {
+			t.Errorf("ListHops(%+v) has %s: %v, %s, %v", filter, h.Slug, h.Purposes, h.AlphaLevel, h.Flavors)
 		}
 	}
 
-	if !slices.IsSortedFunc(aroma, func(a, b catalog.Hop) int { return strings.Compare(a.Name, b.Name) }) {
+	if !slices.IsSortedFunc(hops, func(a, b catalog.Hop) int { return strings.Compare(a.Name, b.Name) }) {
 		t.Error("ListHops() is not ordered by name")
 	}
 }
