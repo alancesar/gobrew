@@ -24,7 +24,7 @@ type (
 		// returns an error wrapping [ErrNotFound].
 		Update(ctx context.Context, r recipe.Recipe) error
 		// Delete removes the recipe with the ID and its ingredients, or returns
-		// an error wrapping [ErrNotFound].
+		// an error wrapping [ErrNotFound], or [ErrInUse] when it has batches.
 		Delete(ctx context.Context, id int64) error
 	}
 
@@ -97,7 +97,7 @@ func (u *Recipe) Update(ctx context.Context, r recipe.Recipe) (recipe.Recipe, er
 }
 
 // Delete removes the recipe with the ID, or returns an error wrapping
-// [ErrNotFound].
+// [ErrNotFound], or [ErrInUse] when it has batches.
 func (u *Recipe) Delete(ctx context.Context, id int64) error {
 	if err := u.repository.Delete(ctx, id); err != nil {
 		return fmt.Errorf("delete recipe %d: %w", id, err)

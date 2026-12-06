@@ -9,6 +9,7 @@ import (
 	"github.com/jmoiron/sqlx"
 
 	"gobrew/pkg/recipe"
+	"gobrew/pkg/usecase"
 )
 
 const (
@@ -159,9 +160,14 @@ func (r *RecipeRepository) Update(ctx context.Context, rec recipe.Recipe) (err e
 }
 
 // Delete removes the recipe with the ID and, by cascade, its ingredients, or
-// returns an error wrapping [usecase.ErrNotFound].
+// returns an error wrapping [usecase.ErrNotFound], or [usecase.ErrInUse] when
+// it has batches.
 func (r *RecipeRepository) Delete(ctx context.Context, id int64) error {
 	result, err := r.db.ExecContext(ctx, "DELETE FROM recipe WHERE id = $1", id)
+	if isForeignKeyViolation(err) {
+		return fmt.Errorf("delete recipe: %w", usecase.ErrInUse)
+	}
+
 	if err != nil {
 		return fmt.Errorf("delete recipe: %w", err)
 	}

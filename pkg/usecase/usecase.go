@@ -1,5 +1,5 @@
-// Package usecase holds the application operations on recipes and equipment
-// profiles: it validates the domain values and stores them in a repository.
+// Package usecase holds the application operations on recipes, equipment
+// profiles and batches: it validates the domain values and stores them in a repository.
 package usecase
 
 import "errors"
@@ -7,4 +7,7 @@ import "errors"
 var (
 	// ErrNotFound is returned, wrapped, when no stored value has the given ID.
 	ErrNotFound = errors.New("not found")
+	// ErrInUse is returned, wrapped, when a value cannot be deleted because
+	// others refer to it, such as a recipe with batches.
+	ErrInUse = errors.New("in use")
 )
