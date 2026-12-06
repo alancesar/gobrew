@@ -11,7 +11,7 @@ The wireframes are these screens:
 
 They describe a full brewing logbook app. Today gobrew is only a calculation
 library (`pkg/measure`, `pkg/recipe`, `pkg/numeric`), plus the PostgreSQL seed
-for the catalogs in `seed/` (styles, hops, fermentables, glassware), read with
+for the catalogs in `seed/` (styles, hops, fermentables, yeasts, glassware), read with
 `usecase.Catalog`, and the storage of recipes, equipment profiles, batches
 and the brew-day logbook (`pkg/usecase`, `internal/repository/postgres`).
 The HTTP API was removed in `ac630c0`. There is no app yet.
@@ -51,8 +51,8 @@ screen.
   BU:GU, GU and % of grist, style verdicts). Schema in
   `seed/recipe_schema.sql`. Stored with `usecase.Recipe` (create, get,
   list, update, delete) in `postgres.RecipeRepository`; the style is
-  referenced by its slug and read back with its ranges, and each fermentable
-  and hop by the slug of its catalog entry (empty for a custom one).
+  referenced by its slug and read back with its ranges, and each fermentable,
+  hop and the yeast by the slug of its catalog entry (empty for a custom one).
 - ✅ **Equipment profile** (02 "Trocar perfil"): `equipment.Profile` with
   final, pre-boil and end-of-boil volumes, efficiency, boil time, IBU
   formula and elevation. Schema in `seed/equipment_schema.sql`. Stored
@@ -83,15 +83,18 @@ screen.
   the starter is "dispensado" for a dry yeast or a recipe without one: both
   come from the recipe. The batch stores only what is marked by hand
   (`IngredientsBought`, `StarterReady`) and `EstimatedCost`, in cents.
-- 🟡 **Catalogs** (sidebar "Catálogos"): styles, hops, fermentables and
-  glassware are read, never written, with `usecase.Catalog` in
+- 🟡 **Catalogs** (sidebar "Catálogos"): styles, hops, fermentables, yeasts
+  and glassware are read, never written, with `usecase.Catalog` in
   `postgres.CatalogRepository`, as the types of `pkg/catalog`. Each catalog
-  is listed with a search by name (styles also by BJCP code) and filters
-  (style category and tag, hop purpose and characteristic, fermentable
-  category and type), and read by slug; a style comes with its whole BJCP
-  sheet, tags, commercial examples and glass. Missing: the maltster column
-  of the fermentable catalog (it is in the name; seed/TODO.md), a yeast
-  catalog, and the search of screen 01 across recipes, styles and
+  is listed with a search by name (styles also by BJCP code, yeasts by
+  product code) and filters (style category and tag, hop purpose and
+  characteristic, fermentable category and type, yeast laboratory, type and
+  form), and read by slug; a style comes with its whole BJCP sheet, tags,
+  commercial examples and glass. The yeasts come from BrewUnited's yeast
+  database (`cmd/yeastgen`), which is dated and gives one attenuation value
+  (seed/TODO.md); a recipe's yeast refers to its entry by slug. Missing: the
+  maltster column of the fermentable catalog (it is in the name;
+  seed/TODO.md), and the search of screen 01 across recipes, styles and
   ingredients at once ("Buscar receita, estilo ou ingrediente").
 - ✅ **Glassware per style** (09): `style.glassware_id` is seeded for 61
   styles. The other 66, and a recipe without a style, are served in the
@@ -180,7 +183,8 @@ charts (TODO.md, item 17).
    repositories), recipe versions once a batch uses it, the pre-brew
    checklist and estimated cost, the brew-day logbook (steps, hop additions,
    measurements, planned vs. actual), glassware per style with a default
-   glass; 🟡 read-only catalogs (styles, hops, fermentables, glassware);
+   glass; 🟡 read-only catalogs (styles, hops, fermentables, yeasts,
+   glassware);
    fermentation events, incidents, packaging,
    tasting; "misc" recipe ingredients (Whirlfloc, nutrients).
 3. API, then the web and mobile app.

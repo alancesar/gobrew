@@ -38,8 +38,9 @@ run `npx skills install` after cloning to restore them into
 | `pkg/numeric`     | Float formatting, rounding and comparison helpers.                                                      |
 | `pkg/usecase`     | Use cases that validate and store recipes, equipment profiles and batches (create, get, list, update, delete), with the repository interfaces. A recipe used by a batch is not changed: an update stores its next version. |
 | `internal/repository/postgres` | PostgreSQL repositories for the use cases, with sqlx and the pgx driver.                        |
-| `seed/`           | PostgreSQL schema and data for the style, hop, fermentable and glassware catalogs, and the schema for equipment profiles, recipes and batches. |
+| `seed/`           | PostgreSQL schema and data for the style, hop, fermentable, yeast and glassware catalogs, and the schema for equipment profiles, recipes and batches. |
 | `cmd/stylegen`    | Generator of `seed/style_insert.sql` from the BJCP guidelines (see its doc comment).                    |
+| `cmd/yeastgen`    | Generator of `seed/yeast_insert.sql` from BrewUnited's yeast database (see its doc comment).            |
 | `internal/layout`, `cmd/layout` | Analyzer for the file layout golangci-lint does not check: declaration order, constructor names and entities in `entity.go` (run by `make lint`). |
 
 ## Gravity
@@ -521,3 +522,6 @@ on the source or instrument, not on the system, and are left out.
   [PDF](https://www.bjcp.org/wp-content/uploads/2025/02/2021_Guidelines_Beer_1.25.pdf).
   Source of the style catalog in `seed/` (descriptions, vital statistics,
   commercial examples, entry instructions and tags).
+- BrewUnited, *Yeast Database*
+  (<https://www.brewunited.com/yeast_database.php>), much of it from
+  BeerSmith. Source of the yeast catalog in `seed/`.
