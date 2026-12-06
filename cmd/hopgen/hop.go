@@ -154,7 +154,10 @@ type (
 )
 
 func newHop(row CSVRow, origin, use, chars []string, slugs map[string]int) Hop {
-	h := Hop{Name: row.Name, Purposes: slices.Clone(use), Characteristics: chars}
+	h := Hop{
+		Name: row.Name, AlphaAcids: row.Page.AlphaAcids, BetaAcids: row.Page.BetaAcids,
+		Purposes: slices.Clone(use), Characteristics: chars, Description: row.Page.Description,
+	}
 	if len(origin) > 0 {
 		h.Country = origin[0]
 	}
@@ -253,9 +256,9 @@ func (c *Catalog) mapAromas(terms []string) []string {
 }
 
 // Build merges hops.csv into the base catalog. A row that names a base hop
-// adds its aromas and substitutes, and its country and purposes when the
-// base hop has none; any other row is a new hop, without acids or
-// description.
+// adds its aromas and substitutes, and its country, purposes, acids and
+// description (from its page) when the base hop has none; any other row is
+// a new hop.
 func Build(base []Hop, rows []CSVRow) (Catalog, error) {
 	c := Catalog{Unmapped: map[string]int{}}
 
@@ -364,7 +367,7 @@ func mergeRows(c *Catalog, base []Hop, rows []CSVRow) ([]Hop, []string, error) {
 		}
 
 		rowSlugs[r] = slug
-		merge(&hops[slugs[slug]], origin, use, chars)
+		merge(&hops[slugs[slug]], row.Page, origin, use, chars)
 	}
 
 	return hops, rowSlugs, nil
@@ -381,7 +384,19 @@ func match(x *index, row CSVRow, origin []string) (string, bool) {
 	return "", false
 }
 
-func merge(h *Hop, origin, use, chars []string) {
+func merge(h *Hop, page Page, origin, use, chars []string) {
+	if !h.AlphaAcids.Valid {
+		h.AlphaAcids = page.AlphaAcids
+	}
+
+	if !h.BetaAcids.Valid {
+		h.BetaAcids = page.BetaAcids
+	}
+
+	if h.Description == "" {
+		h.Description = page.Description
+	}
+
 	if h.Country == "" && len(origin) > 0 {
 		h.Country = origin[0]
 	}

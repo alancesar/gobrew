@@ -31,6 +31,8 @@ type (
 		Substitutes []string
 		Aromas      []string
 		AltNames    []string
+		// Page is the hop's page, attached by AttachPages.
+		Page Page
 	}
 )
 

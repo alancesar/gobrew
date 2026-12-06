@@ -187,6 +187,88 @@ func TestBuild_Errors(t *testing.T) {
 	}
 }
 
+func TestParsePage(t *testing.T) {
+	t.Parallel()
+
+	p, err := ParsePage(samplePage("Strata", "10.0", "12.0", "17.0", "2.0", "6.0", "8.8",
+		"<p><em>Strata</em> hops, previously &quot;X-331&quot;,\n are new.</p>\n\n<p>Dank.</p>"))
+	if err != nil {
+		t.Fatalf("ParsePage() error = %v", err)
+	}
+
+	want := Page{
+		Name:        "Strata",
+		AlphaAcids:  Range{Valid: true, Min: 0.1, Max: 0.17},
+		BetaAcids:   Range{Valid: true, Min: 0.02, Max: 0.088},
+		Description: `Strata hops, previously "X-331", are new. Dank.`,
+	}
+	if p != want {
+		t.Errorf("ParsePage() = %+v, want %+v", p, want)
+	}
+
+	// A page without recipes shows no acids nor profile.
+	p, err = ParsePage("<title>Falconer&#x27;s Flight Hops: Flavor</title>")
+	if err != nil || p != (Page{Name: "Falconer's Flight"}) {
+		t.Errorf("ParsePage(empty) = %+v, %v", p, err)
+	}
+
+	if _, err := ParsePage("<title>Nothing</title>"); err == nil {
+		t.Error("ParsePage(no hop name) error = nil")
+	}
+
+	if _, err := ParsePage(samplePage("Bad", "9.0", "8.0", "7.0", "1.0", "1.0", "1.0", "")); err == nil {
+		t.Error("ParsePage(reversed range) error = nil")
+	}
+}
+
+func TestBuild_Pages(t *testing.T) {
+	t.Parallel()
+
+	base, err := ParseBase(strings.NewReader(sampleBase))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Summit lacks its beta acids and description.
+	i := slices.IndexFunc(base, func(h Hop) bool { return h.Slug == "summit" })
+	base[i].BetaAcids, base[i].Description = Range{}, ""
+
+	rows, err := ParseCSV(strings.NewReader(sampleCSV))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	pages := []Page{
+		{Name: "Strata", AlphaAcids: Range{Valid: true, Min: 0.1, Max: 0.17}, Description: "Dank."},
+		{
+			Name: "Summit", AlphaAcids: Range{Valid: true, Min: 0.1, Max: 0.2},
+			BetaAcids: Range{Valid: true, Min: 0.03, Max: 0.05}, Description: "From the recipes.",
+		},
+		{Name: "Nowhere"},
+	}
+
+	if unmatched := AttachPages(rows, pages); !slices.Equal(unmatched, []string{"Nowhere"}) {
+		t.Errorf("AttachPages() unmatched = %v, want Nowhere", unmatched)
+	}
+
+	c, err := Build(base, rows)
+	if err != nil {
+		t.Fatalf("Build() error = %v", err)
+	}
+
+	// A new hop takes everything from its page.
+	if s := find(t, c, "strata"); s.AlphaAcids != pages[0].AlphaAcids || s.BetaAcids.Valid || s.Description != "Dank." {
+		t.Errorf("Build() strata = %+v", s)
+	}
+
+	// A base hop keeps its values and fills the missing ones.
+	s := find(t, c, "summit")
+	if s.AlphaAcids != (Range{Valid: true, Min: 0.16, Max: 0.19}) || s.BetaAcids != pages[1].BetaAcids ||
+		s.Description != "From the recipes." {
+		t.Errorf("Build() summit = %+v", s)
+	}
+}
+
 func TestWriteSQL(t *testing.T) {
 	t.Parallel()
 
@@ -252,6 +334,23 @@ func build(t *testing.T) Catalog {
 	}
 
 	return c
+}
+
+// samplePage mimics a hop page of beer-analytics: its title, the acid cards
+// (minimum, mean, maximum in percent) and the profile.
+func samplePage(name, aMin, aMean, aMax, bMin, bMean, bMax, profile string) string {
+	card := func(acid, lo, mean, hi string) string {
+		return `<div class="card-header"><h3 class="h5 mb-0">` + acid + ` Acid</h3></div>
+                    <div class="card-body">
+                        ` + lo + `
+                        &lt; <strong>` + mean + `</strong>
+                        &lt; ` + hi + ` <small class="text-muted">%</small>
+                    </div>`
+	}
+
+	return "<title>" + name + " Hops: Flavor, Pairings</title>\n" +
+		`<div class="detail-long-description">` + profile + "</div>\n" +
+		card("Alpha", aMin, aMean, aMax) + "\n" + card("Beta", bMin, bMean, bMax)
 }
 
 // nulls returns n NULL values, each followed by a comma.
