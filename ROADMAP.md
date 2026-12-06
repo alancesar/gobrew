@@ -12,9 +12,9 @@ The wireframes are these screens:
 They describe a full brewing logbook app. Today gobrew is only a calculation
 library (`pkg/measure`, `pkg/recipe`, `pkg/numeric`), plus the PostgreSQL seed
 for the catalogs in `seed/` (styles, hops, fermentables, glassware), read with
-`usecase.Catalog`, and the storage of recipes, equipment profiles and
-batches (`pkg/usecase`, `internal/repository/postgres`). The HTTP API was removed in `ac630c0`. There is
-no app and no logbook yet.
+`usecase.Catalog`, and the storage of recipes, equipment profiles, batches
+and the brew-day logbook (`pkg/usecase`, `internal/repository/postgres`).
+The HTTP API was removed in `ac630c0`. There is no app yet.
 
 Legend: ✅ exists · 🟡 partial · ❌ missing. The number in brackets is the
 screen.
@@ -98,16 +98,32 @@ screen.
 
 ## 3. Batch logbook (all ❌ unless noted)
 
+The backend stores what was recorded and derives every comparison with the
+recipe (`batch.NewReport`); the app owns the timer, the formatting and the
+charts (TODO.md, item 17).
+
 ### Brew day (03, 08)
 
-- The 7 steps, Preparação to Inoculação, each with a time and a status.
-- Boil timer with pause and "Concluir etapa", and the additions by minute
-  (hops, Whirlfloc, chiller) with the time each one was added.
-- **Measurements** ("Registros do dia", "Nova medição"): time, step and value
-  (volume, temperature, pH, gravity), recorded in any order.
-- **Planned vs. actual**: pre-boil volume and gravity, OG, fermenter volume.
-- "A registrar depois": post-boil volume, real OG, yeast and pitch.
-- **Incidents** ("Registrar ocorrência ou foto").
+- ✅ The 7 steps, Preparação to Inoculação, each with a start and a
+  completion time (`batch.StepLog`); the status, "4/7" and the time
+  elapsed are derived (`BrewReport.Steps`, `StepsDone`, `Elapsed`).
+- 🟡 Boil schedule: the time each boil hop of the recipe was added
+  (`batch.HopAddition`, `BrewReport.Boil`). The timer, pause and "Concluir
+  etapa" belong to the app. Missing: kettle finings, nutrients and other
+  "misc" ingredients (Whirlfloc), which the recipe does not have yet.
+- ✅ **Measurements** ("Registros do dia", "Nova medição"):
+  `batch.Measurement`, with a time, a step, a description and any of a
+  volume, temperature, pH and gravity (SG or refractometer Brix), recorded in
+  any order.
+- ✅ **Planned vs. actual**: pre-boil volume and gravity, post-boil volume,
+  OG and fermenter volume, from the measurements marked with a `Point`, and
+  the efficiency so far (`batch.BrewReport`). The refractometer WCF is
+  `Batch.WortCorrection`.
+- 🟡 "A registrar depois": the points not measured yet (`BrewReport.Pending`).
+  Missing: the yeast and pitch details (amount, generation, hydration), part
+  of the pitching event (fermentation, below).
+- **Incidents** ("Registrar ocorrência ou foto"): with the fermentation
+  incidents, below.
 
 ### Fermentation and maturation (04)
 
@@ -158,8 +174,10 @@ screen.
 2. Domain model and persistence: ✅ recipe, equipment and batch (create,
    read, update, delete: types, schema, use cases and PostgreSQL
    repositories), recipe versions once a batch uses it, the pre-brew
-   checklist and estimated cost; 🟡 read-only catalogs (styles, hops,
-   fermentables, glassware); measurements, events, incidents, tasting.
+   checklist and estimated cost, the brew-day logbook (steps, hop additions,
+   measurements, planned vs. actual); 🟡 read-only catalogs (styles, hops,
+   fermentables, glassware); fermentation events, incidents, packaging,
+   tasting; "misc" recipe ingredients (Whirlfloc, nutrients).
 3. API, then the web and mobile app.
 
 ## Code review: what can be fixed in code

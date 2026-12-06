@@ -533,3 +533,36 @@ edition); the changes, and what was applied to the data, are in
   repeated spaces.
 - **Code:** `style.Style` is unchanged; only its doc comments name the
   2021 edition. No formula depends on the guidelines.
+
+## 17. Batch logbook: brew day — **decided**
+
+What the brew day records (screens 03 and 08) and how it is compared with
+the recipe. The logbook stores only what was recorded; every comparison is
+derived.
+
+- **Comparisons in the backend:** `batch.NewReport` joins `Recipe.Stats`
+  with the log, like `Recipe.Stats` does for the recipe: planned vs. actual
+  (pre-boil volume and gravity, post-boil volume, OG, fermenter volume),
+  brewhouse efficiency so far, and the points still to record. The app only
+  formats: deltas, colors, the timer and the chart. Nothing derived is
+  stored.
+- **One measurements table:** a measurement has a time, a stage (a brew-day
+  step, or fermentation, maturation, conditioning) and any of a volume, a
+  temperature, a pH and a gravity, so "28,4 L · 1.041" is one row. A
+  *point* (pre-boil, post-boil, original, fermenter, final), at most one
+  per batch, makes it the actual value of a planned one. Fermentation
+  readings will be measurements of the fermentation stage.
+- **Instrument from the unit:** a gravity in Brix is a refractometer
+  reading, in SG a hydrometer reading, as in `RefractometerCorrection`. The
+  wort correction factor is stored on the batch (`Batch.WortCorrection`):
+  it belongs to the refractometer used, not to the recipe.
+- **Efficiency so far:** from the end-of-boil gravity (the post-boil point,
+  else the OG) and the post-boil volume, with `Recipe.Efficiency`; before
+  that, from the pre-boil point with `Recipe.PreBoilEfficiency`.
+- **Boil schedule: hops only.** The batch records when each boil hop of
+  the recipe went in, by its index in the recipe version it brews. Kettle
+  finings, nutrients and other "misc" ingredients are not in the recipe
+  yet (ROADMAP).
+- **Steps:** the seven brew-day steps store a start and a completion time;
+  the status (pending, current, done), the count done and the time elapsed
+  are derived.
