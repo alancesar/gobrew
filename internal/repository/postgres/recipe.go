@@ -14,7 +14,7 @@ import (
 
 const (
 	selectRecipe = `
-SELECT r.id, r.name, r.notes, r.style_id, r.equipment_profile_id,
+SELECT r.id, COALESCE(r.origin_id, r.id) AS origin_id, r.version, r.name, r.notes, r.style_id, r.equipment_profile_id,
        ep.name AS equipment_profile_name,
        r.batch_size_l, r.pre_boil_volume_l, r.post_boil_volume_l, r.efficiency,
        r.boil_time_min, r.bitterness_method, r.elevation_m,
@@ -26,6 +26,11 @@ FROM recipe r
 LEFT JOIN equipment_profile ep ON ep.id = r.equipment_profile_id
 LEFT JOIN style s ON s.id = r.style_id
 LEFT JOIN style_category sc ON sc.id = s.category_id`
+
+	// latestVersion keeps the latest version of each recipe.
+	latestVersion = `
+NOT EXISTS (SELECT 1 FROM recipe n
+            WHERE COALESCE(n.origin_id, n.id) = COALESCE(r.origin_id, r.id) AND n.version > r.version)`
 )
 
 // Errors returned, wrapped, by [RecipeRepository.Create] and
@@ -50,12 +55,12 @@ func NewRecipeRepository(db *sqlx.DB) *RecipeRepository {
 	return &RecipeRepository{db: db}
 }
 
-// Create stores the recipe and its ingredients in one transaction, ignoring
-// its ID, and returns the new ID. The style, fermentables and hops are
-// looked up by their slug (an error wrapping [ErrUnknownStyle],
-// [ErrUnknownFermentable] or [ErrUnknownHop] if missing); an empty slug
-// stores none. Equipment.ID, when not zero, is the profile the recipe came
-// from.
+// Create stores the recipe as version 1 and its ingredients in one
+// transaction, ignoring its ID, and returns the new ID. The style,
+// fermentables and hops are looked up by their slug (an error wrapping
+// [ErrUnknownStyle], [ErrUnknownFermentable] or [ErrUnknownHop] if missing);
+// an empty slug stores none. Equipment.ID, when not zero, is the profile the
+// recipe came from.
 func (r *RecipeRepository) Create(ctx context.Context, rec recipe.Recipe) (id int64, err error) {
 	tx, err := r.db.BeginTxx(ctx, nil)
 	if err != nil {
@@ -68,30 +73,7 @@ func (r *RecipeRepository) Create(ctx context.Context, rec recipe.Recipe) (id in
 		}
 	}()
 
-	styleID, err := lookupStyleID(ctx, tx, rec.Style.Slug)
-	if err != nil {
-		return 0, err
-	}
-
-	row := newRecipeRow(rec, styleID)
-
-	query, args, err := tx.BindNamed(`
-		INSERT INTO recipe (name, style_id, equipment_profile_id, batch_size_l, pre_boil_volume_l,
-		                    post_boil_volume_l, efficiency, boil_time_min, bitterness_method,
-		                    elevation_m, notes)
-		VALUES (:name, :style_id, :equipment_profile_id, :batch_size_l, :pre_boil_volume_l,
-		        :post_boil_volume_l, :efficiency, :boil_time_min, :bitterness_method,
-		        :elevation_m, :notes)
-		RETURNING id`, row)
-	if err != nil {
-		return 0, fmt.Errorf("bind recipe: %w", err)
-	}
-
-	if err = tx.GetContext(ctx, &id, query, args...); err != nil {
-		return 0, fmt.Errorf("insert recipe: %w", err)
-	}
-
-	if err = insertIngredients(ctx, tx, id, rec); err != nil {
+	if id, err = insertRecipe(ctx, tx, rec, sql.NullInt64{}, 1); err != nil {
 		return 0, err
 	}
 
@@ -102,9 +84,54 @@ func (r *RecipeRepository) Create(ctx context.Context, rec recipe.Recipe) (id in
 	return id, nil
 }
 
+// CreateVersion stores the recipe and its ingredients in one transaction as
+// the next version of the recipe with the ID of rec, and returns the new ID
+// and version, or an error wrapping [usecase.ErrNotFound]. Slugs are looked
+// up as in [RecipeRepository.Create]. Two versions of the same recipe
+// created at once may compute the same number: the unique (origin, version)
+// key then rejects the second.
+func (r *RecipeRepository) CreateVersion(ctx context.Context, rec recipe.Recipe) (id int64, version int, err error) {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return 0, 0, fmt.Errorf("begin: %w", err)
+	}
+
+	defer func() {
+		if err != nil {
+			_ = tx.Rollback()
+		}
+	}()
+
+	var next struct {
+		Origin  int64 `db:"origin_id"`
+		Version int   `db:"version"`
+	}
+
+	if err = tx.GetContext(ctx, &next, `
+		SELECT o.origin_id, MAX(v.version) + 1 AS version
+		FROM (SELECT COALESCE(origin_id, id) AS origin_id FROM recipe WHERE id = $1) o
+		JOIN recipe v ON COALESCE(v.origin_id, v.id) = o.origin_id
+		GROUP BY o.origin_id`, rec.ID); err != nil {
+		return 0, 0, fmt.Errorf("select version: %w", notFound(err))
+	}
+
+	origin := sql.NullInt64{Int64: next.Origin, Valid: true}
+	if id, err = insertRecipe(ctx, tx, rec, origin, next.Version); err != nil {
+		return 0, 0, err
+	}
+
+	if err = tx.Commit(); err != nil {
+		return 0, 0, fmt.Errorf("commit: %w", err)
+	}
+
+	return id, next.Version, nil
+}
+
 // Update replaces the recipe with the ID of rec and its ingredients in one
-// transaction, or returns an error wrapping [usecase.ErrNotFound]. Slugs are
-// looked up as in [RecipeRepository.Create].
+// transaction, or returns an error wrapping [usecase.ErrNotFound], or
+// [usecase.ErrInUse] when it has batches. Slugs are looked up as in
+// [RecipeRepository.Create]. The recipe row stays locked until the end, so
+// no batch of it is created in between.
 func (r *RecipeRepository) Update(ctx context.Context, rec recipe.Recipe) (err error) {
 	tx, err := r.db.BeginTxx(ctx, nil)
 	if err != nil {
@@ -116,6 +143,17 @@ func (r *RecipeRepository) Update(ctx context.Context, rec recipe.Recipe) (err e
 			_ = tx.Rollback()
 		}
 	}()
+
+	var used bool
+	if err = tx.GetContext(ctx, &used, `
+		SELECT EXISTS (SELECT 1 FROM batch WHERE recipe_id = r.id)
+		FROM recipe r WHERE r.id = $1 FOR UPDATE`, rec.ID); err != nil {
+		return fmt.Errorf("select recipe: %w", notFound(err))
+	}
+
+	if used {
+		return fmt.Errorf("update recipe: %w", usecase.ErrInUse)
+	}
 
 	styleID, err := lookupStyleID(ctx, tx, rec.Style.Slug)
 	if err != nil {
@@ -161,7 +199,7 @@ func (r *RecipeRepository) Update(ctx context.Context, rec recipe.Recipe) (err e
 
 // Delete removes the recipe with the ID and, by cascade, its ingredients, or
 // returns an error wrapping [usecase.ErrNotFound], or [usecase.ErrInUse] when
-// it has batches.
+// it has batches or, as a first version, later versions.
 func (r *RecipeRepository) Delete(ctx context.Context, id int64) error {
 	result, err := r.db.ExecContext(ctx, "DELETE FROM recipe WHERE id = $1", id)
 	if isForeignKeyViolation(err) {
@@ -195,11 +233,29 @@ func (r *RecipeRepository) Get(ctx context.Context, id int64) (recipe.Recipe, er
 	return recipes[0], nil
 }
 
-// List returns every recipe, ordered by ID.
+// List returns the latest version of every recipe, ordered by origin.
 func (r *RecipeRepository) List(ctx context.Context) ([]recipe.Recipe, error) {
 	var rows []recipeRow
-	if err := r.db.SelectContext(ctx, &rows, selectRecipe+" ORDER BY r.id"); err != nil {
+	if err := r.db.SelectContext(ctx, &rows,
+		selectRecipe+" WHERE "+latestVersion+" ORDER BY COALESCE(r.origin_id, r.id)"); err != nil {
 		return nil, fmt.Errorf("select recipes: %w", err)
+	}
+
+	return r.load(ctx, rows)
+}
+
+// ListVersions returns every version of the recipe with the ID, ordered by
+// version, or an error wrapping [usecase.ErrNotFound].
+func (r *RecipeRepository) ListVersions(ctx context.Context, id int64) ([]recipe.Recipe, error) {
+	var rows []recipeRow
+	if err := r.db.SelectContext(ctx, &rows, selectRecipe+`
+		WHERE COALESCE(r.origin_id, r.id) = (SELECT COALESCE(origin_id, id) FROM recipe WHERE id = $1)
+		ORDER BY r.version`, id); err != nil {
+		return nil, fmt.Errorf("select versions: %w", err)
+	}
+
+	if len(rows) == 0 {
+		return nil, fmt.Errorf("select versions: %w", usecase.ErrNotFound)
 	}
 
 	return r.load(ctx, rows)
@@ -218,6 +274,8 @@ func (r *RecipeRepository) load(ctx context.Context, rows []recipeRow) ([]recipe
 	for i, row := range rows {
 		recipes[i] = recipe.Recipe{
 			ID:        row.ID,
+			Origin:    row.OriginID.Int64,
+			Version:   row.Version,
 			Name:      row.Name,
 			Style:     row.styleRow.toDomain(),
 			Equipment: row.equipmentRow.toDomain(row.ProfileID.Int64, row.ProfileName.String),
@@ -330,6 +388,41 @@ func catalogID(ids map[string]int64, slug string) sql.NullInt64 {
 	id, ok := ids[slug]
 
 	return sql.NullInt64{Int64: id, Valid: ok}
+}
+
+// insertRecipe inserts the recipe and its ingredients as the version of
+// origin (NULL for version 1), and returns the new ID.
+func insertRecipe(ctx context.Context, tx *sqlx.Tx, rec recipe.Recipe, origin sql.NullInt64, version int) (int64, error) {
+	styleID, err := lookupStyleID(ctx, tx, rec.Style.Slug)
+	if err != nil {
+		return 0, err
+	}
+
+	row := newRecipeRow(rec, styleID)
+	row.OriginID, row.Version = origin, version
+
+	query, args, err := tx.BindNamed(`
+		INSERT INTO recipe (origin_id, version, name, style_id, equipment_profile_id, batch_size_l,
+		                    pre_boil_volume_l, post_boil_volume_l, efficiency, boil_time_min,
+		                    bitterness_method, elevation_m, notes)
+		VALUES (:origin_id, :version, :name, :style_id, :equipment_profile_id, :batch_size_l,
+		        :pre_boil_volume_l, :post_boil_volume_l, :efficiency, :boil_time_min,
+		        :bitterness_method, :elevation_m, :notes)
+		RETURNING id`, row)
+	if err != nil {
+		return 0, fmt.Errorf("bind recipe: %w", err)
+	}
+
+	var id int64
+	if err = tx.GetContext(ctx, &id, query, args...); err != nil {
+		return 0, fmt.Errorf("insert recipe: %w", err)
+	}
+
+	if err = insertIngredients(ctx, tx, id, rec); err != nil {
+		return 0, err
+	}
+
+	return id, nil
 }
 
 func insertIngredients(ctx context.Context, tx *sqlx.Tx, id int64, rec recipe.Recipe) error {

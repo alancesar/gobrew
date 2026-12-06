@@ -35,7 +35,11 @@ type (
 	}
 
 	recipeRow struct {
-		ID          int64          `db:"id"`
+		ID int64 `db:"id"`
+		// OriginID is NULL in version 1 when inserted, and read as the
+		// first version's ID.
+		OriginID    sql.NullInt64  `db:"origin_id"`
+		Version     int            `db:"version"`
 		Name        string         `db:"name"`
 		Notes       string         `db:"notes"`
 		StyleID     sql.NullInt64  `db:"style_id"`

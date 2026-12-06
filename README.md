@@ -36,7 +36,7 @@ run `npx skills install` after cloning to restore them into
 | `pkg/recipe/...`  | Brewing formulas: alcohol, equipment profile, fermentables (gravity, color), fermentation projection, hops (IBU), priming, styles (BJCP range check), yeast. |
 | `pkg/batch`       | The batch: one brew of a recipe, with its number and dates; its status (planned, brew day, fermenting, conditioning, completed) and day Dn come from the dates. |
 | `pkg/numeric`     | Float formatting, rounding and comparison helpers.                                                      |
-| `pkg/usecase`     | Use cases that validate and store recipes, equipment profiles and batches (create, get, list, update, delete), with the repository interfaces. |
+| `pkg/usecase`     | Use cases that validate and store recipes, equipment profiles and batches (create, get, list, update, delete), with the repository interfaces. A recipe used by a batch is not changed: an update stores its next version. |
 | `internal/repository/postgres` | PostgreSQL repositories for the use cases, with sqlx and the pgx driver.                        |
 | `seed/`           | PostgreSQL schema and data for the style, hop, fermentable and glassware catalogs, and the schema for equipment profiles, recipes and batches. |
 | `cmd/stylegen`    | Generator of `seed/style_insert.sql` from the BJCP guidelines (see its doc comment).                    |

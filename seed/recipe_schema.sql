@@ -21,6 +21,11 @@
 -- catalog entry they came from, if any (the Go code refers to it by its
 -- slug). position keeps the order of the list. Updating a recipe replaces
 -- its ingredient rows; deleting it removes them.
+--
+-- A recipe used by a batch is not changed or deleted: an update stores it as
+-- a new version, a recipe row of its own with its own ingredients. origin_id
+-- points to the first version (NULL in the first version itself) and version
+-- counts from 1 within it; batches keep pointing to the version they brewed.
 -- Volumes are in liters, masses in grams, temperatures in °C, fractions are
 -- decimal (0.055 means 5.5%).
 
@@ -28,6 +33,8 @@ BEGIN;
 
 CREATE TABLE recipe (
     id                   BIGINT       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    origin_id            BIGINT       REFERENCES recipe (id) ON DELETE RESTRICT,
+    version              INTEGER      NOT NULL DEFAULT 1 CHECK (version > 0),
     name                 TEXT         NOT NULL CHECK (name <> ''),
     style_id             BIGINT       REFERENCES style (id),
     equipment_profile_id BIGINT       REFERENCES equipment_profile (id) ON DELETE SET NULL,
@@ -41,7 +48,8 @@ CREATE TABLE recipe (
     elevation_m          NUMERIC(6,1) NOT NULL DEFAULT 0,
     notes                TEXT         NOT NULL DEFAULT '',
     created_at           TIMESTAMPTZ  NOT NULL DEFAULT now(),
-    updated_at           TIMESTAMPTZ  NOT NULL DEFAULT now()
+    updated_at           TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    CHECK ((origin_id IS NULL) = (version = 1))
 );
 
 CREATE TABLE recipe_fermentable (
@@ -91,11 +99,14 @@ CREATE TABLE recipe_yeast (
     CHECK (temperature_min_c <= temperature_max_c)
 );
 
+CREATE UNIQUE INDEX recipe_origin_version_idx      ON recipe (COALESCE(origin_id, id), version);
 CREATE INDEX recipe_style_id_idx                   ON recipe (style_id);
 CREATE INDEX recipe_equipment_profile_id_idx       ON recipe (equipment_profile_id);
 CREATE INDEX recipe_fermentable_fermentable_id_idx ON recipe_fermentable (fermentable_id);
 CREATE INDEX recipe_hop_hop_id_idx                 ON recipe_hop (hop_id);
 
+COMMENT ON COLUMN recipe.origin_id            IS 'First version of the recipe; NULL in the first version itself';
+COMMENT ON COLUMN recipe.version              IS 'Version of the recipe, from 1; a version used by a batch is not changed';
 COMMENT ON COLUMN recipe.style_id             IS 'Target style; NULL for a recipe without one';
 COMMENT ON COLUMN recipe.equipment_profile_id IS 'Profile the batch values were copied from; changing them does not change the profile';
 COMMENT ON COLUMN recipe.post_boil_volume_l   IS 'Volume in the kettle at the end of the boil, in liters; NULL means the batch size';

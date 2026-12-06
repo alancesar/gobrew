@@ -34,10 +34,21 @@ type (
 	batches struct {
 		memory[batch.Batch]
 	}
+
+	// recipes is an in-memory recipe repository with versions; used holds
+	// the IDs of the recipes that have batches.
+	recipes struct {
+		memory[recipe.Recipe]
+		used map[int64]bool
+	}
 )
 
 func newMemory[T any](id func(T) int64) *memory[T] {
 	return &memory[T]{items: map[int64]T{}, id: id}
+}
+
+func newRecipes() *recipes {
+	return &recipes{memory: *newMemory(func(r recipe.Recipe) int64 { return r.ID }), used: map[int64]bool{}}
 }
 
 func (m *memory[T]) Create(_ context.Context, item T) (int64, error) {
@@ -126,6 +137,96 @@ func (m *batches) Update(ctx context.Context, b batch.Batch) error {
 	b.RecipeID, b.Number = stored.RecipeID, stored.Number
 
 	return m.memory.Update(ctx, b)
+}
+
+func (m *recipes) Create(ctx context.Context, r recipe.Recipe) (int64, error) {
+	id, err := m.memory.Create(ctx, r)
+	if err != nil {
+		return 0, err
+	}
+
+	r.ID, r.Origin, r.Version = id, id, 1
+	m.items[id] = r
+
+	return id, nil
+}
+
+func (m *recipes) CreateVersion(ctx context.Context, r recipe.Recipe) (int64, int, error) {
+	versions, err := m.ListVersions(ctx, r.ID)
+	if err != nil {
+		return 0, 0, err
+	}
+
+	id, err := m.memory.Create(ctx, r)
+	if err != nil {
+		return 0, 0, err
+	}
+
+	r.ID, r.Origin, r.Version = id, versions[0].ID, versions[len(versions)-1].Version+1
+	m.items[id] = r
+
+	return id, r.Version, nil
+}
+
+func (m *recipes) List(ctx context.Context) ([]recipe.Recipe, error) {
+	all, err := m.memory.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	latest := map[int64]recipe.Recipe{}
+	for _, r := range all {
+		if r.Version > latest[r.Origin].Version {
+			latest[r.Origin] = r
+		}
+	}
+
+	list := make([]recipe.Recipe, 0, len(latest))
+	for _, origin := range slices.Sorted(maps.Keys(latest)) {
+		list = append(list, latest[origin])
+	}
+
+	return list, nil
+}
+
+func (m *recipes) ListVersions(ctx context.Context, id int64) ([]recipe.Recipe, error) {
+	r, err := m.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+
+	all, err := m.memory.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	versions := slices.DeleteFunc(all, func(v recipe.Recipe) bool { return v.Origin != r.Origin })
+	slices.SortFunc(versions, func(a, b recipe.Recipe) int { return a.Version - b.Version })
+
+	return versions, nil
+}
+
+func (m *recipes) Update(ctx context.Context, r recipe.Recipe) error {
+	stored, err := m.Get(ctx, r.ID)
+	if err != nil {
+		return err
+	}
+
+	if m.used[r.ID] {
+		return fmt.Errorf("id %d: %w", r.ID, usecase.ErrInUse)
+	}
+
+	r.Origin, r.Version = stored.Origin, stored.Version
+
+	return m.memory.Update(ctx, r)
+}
+
+func (m *recipes) Delete(ctx context.Context, id int64) error {
+	if m.used[id] {
+		return fmt.Errorf("id %d: %w", id, usecase.ErrInUse)
+	}
+
+	return m.memory.Delete(ctx, id)
 }
 
 func TestEquipment(t *testing.T) {
@@ -230,7 +331,7 @@ func TestRecipe(t *testing.T) {
 	t.Parallel()
 
 	ctx := t.Context()
-	repository := newMemory(func(r recipe.Recipe) int64 { return r.ID })
+	repository := newRecipes()
 	uc := usecase.NewRecipe(repository)
 
 	created, err := uc.Create(ctx, smash())
@@ -280,7 +381,7 @@ func TestRecipe_UpdateDelete(t *testing.T) {
 	t.Parallel()
 
 	ctx := t.Context()
-	repository := newMemory(func(r recipe.Recipe) int64 { return r.ID })
+	repository := newRecipes()
 	uc := usecase.NewRecipe(repository)
 
 	created, err := uc.Create(ctx, smash())
@@ -329,6 +430,98 @@ func TestRecipe_UpdateDelete(t *testing.T) {
 
 	if err := uc.Delete(ctx, created.ID); !errors.Is(err, usecase.ErrNotFound) {
 		t.Errorf("Delete() twice error = %v, want %v", err, usecase.ErrNotFound)
+	}
+}
+
+func TestRecipe_UpdateUsed(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	repository := newRecipes()
+	uc := usecase.NewRecipe(repository)
+
+	first, err := uc.Create(ctx, smash())
+	if err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+
+	if first.Origin != first.ID || first.Version != 1 {
+		t.Errorf("Create() origin, version = %d, %d; want %d, 1", first.Origin, first.Version, first.ID)
+	}
+
+	unused := first
+	unused.Notes = "unused"
+
+	if got, err := uc.Update(ctx, unused); err != nil || got.ID != first.ID || got.Version != 1 {
+		t.Errorf("Update(unused) = ID %d, version %d, %v; want ID %d, version 1, nil", got.ID, got.Version, err, first.ID)
+	}
+
+	repository.used[first.ID] = true
+
+	changed := first
+	changed.Name = "SMaSH Maris Otter"
+
+	second, err := uc.Update(ctx, changed)
+	if err != nil {
+		t.Fatalf("Update(used) error = %v", err)
+	}
+
+	if second.ID == first.ID || second.Origin != first.ID || second.Version != 2 || second.Name != changed.Name {
+		t.Errorf("Update(used) = ID %d, origin %d, version %d, %q; want a new ID, origin %d, version 2, %q",
+			second.ID, second.Origin, second.Version, second.Name, first.ID, changed.Name)
+	}
+
+	if got, _ := uc.Get(ctx, first.ID); got.Name != "SMaSH" || got.Notes != "unused" {
+		t.Errorf("Get(used) = %q, %q; want version 1 unchanged", got.Name, got.Notes)
+	}
+
+	if err := uc.Delete(ctx, first.ID); !errors.Is(err, usecase.ErrInUse) {
+		t.Errorf("Delete(used) error = %v, want %v", err, usecase.ErrInUse)
+	}
+}
+
+func TestRecipe_ListVersions(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	repository := newRecipes()
+	uc := usecase.NewRecipe(repository)
+
+	first, err := uc.Create(ctx, smash())
+	if err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+
+	repository.used[first.ID] = true
+
+	// Both updates start from version 1: the second one becomes version 3.
+	var last recipe.Recipe
+	for range 2 {
+		if last, err = uc.Update(ctx, first); err != nil {
+			t.Fatalf("Update(used) error = %v", err)
+		}
+	}
+
+	if list, err := uc.List(ctx); err != nil || len(list) != 1 || list[0].ID != last.ID {
+		t.Errorf("List() = %v, %v; want only the latest version", list, err)
+	}
+
+	versions, err := uc.ListVersions(ctx, last.ID)
+	if err != nil {
+		t.Fatalf("ListVersions() error = %v", err)
+	}
+
+	got := make([]int, len(versions))
+	for i, v := range versions {
+		got[i] = v.Version
+	}
+
+	if !slices.Equal(got, []int{1, 2, 3}) {
+		t.Errorf("ListVersions() versions = %v, want [1 2 3]", got)
+	}
+
+	if _, err := uc.ListVersions(ctx, 99); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("ListVersions(99) error = %v, want %v", err, usecase.ErrNotFound)
 	}
 }
 
