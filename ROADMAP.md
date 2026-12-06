@@ -77,7 +77,12 @@ screen.
   keep the version they brewed. `List` shows the latest version of each
   recipe, `ListVersions` all of them. A first version with later versions
   cannot be deleted (`usecase.ErrInUse`).
-- ❌ **Pre-brew checklist** (02 "Antes da brassagem") and estimated cost.
+- ✅ **Pre-brew checklist** (02 "Antes da brassagem") and estimated cost:
+  `Batch.Checklist(recipe)` gives the four items and `Checklist.Done` the
+  "3 de 4". "Receita e metas definidas" is a valid recipe with a style, and
+  the starter is "dispensado" for a dry yeast or a recipe without one: both
+  come from the recipe. The batch stores only what is marked by hand
+  (`IngredientsBought`, `StarterReady`) and `EstimatedCost`, in cents.
 - ❌ **Catalogs** (sidebar "Catálogos"): styles, hops, fermentables and
   glassware are seeded in SQL, with no Go access. The fermentable catalog
   has no maltster column (it is in the name; seed/TODO.md). There is no
@@ -146,7 +151,8 @@ screen.
    (metric / US). Nothing open in the library.
 2. Domain model and persistence: ✅ recipe, equipment and batch (create,
    read, update, delete: types, schema, use cases and PostgreSQL
-   repositories), recipe versions once a batch uses it; measurements,
+   repositories), recipe versions once a batch uses it, the pre-brew
+   checklist and estimated cost; measurements,
    events, incidents, tasting.
 3. API, then the web and mobile app.
 
