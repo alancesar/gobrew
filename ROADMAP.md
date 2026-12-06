@@ -68,13 +68,15 @@ screen.
   Stored with `usecase.Batch` (create, get, list, list by recipe, update,
   delete) in `postgres.BatchRepository`; the number is the next of its
   recipe. A recipe with batches cannot be deleted (`usecase.ErrInUse`).
-- **Recipe vs. batch:** the recipe is the plan (ingredients and estimates)
-  and tends to be immutable; the batch is what happened, checked by
-  measurement. A batch keeps no copy of the recipe: its expected values come
-  from `Recipe.Stats`. Open: `usecase.Recipe.Update` still changes a recipe
-  that has batches, and with it their expected values. Decide between
-  blocking the update (a variant is a "Duplicar", 02) and versioning the
-  recipe.
+- ✅ **Recipe vs. batch:** the recipe is the plan (ingredients and
+  estimates); the batch is what happened, checked by measurement. A batch
+  keeps no copy of the recipe: its expected values come from
+  `Recipe.Stats`. So a recipe is edited or deleted only while no batch uses
+  it: `usecase.Recipe.Update` on a recipe with batches stores a new version
+  (`Recipe.Version`, `Recipe.Origin`), a recipe of its own, and the batches
+  keep the version they brewed. `List` shows the latest version of each
+  recipe, `ListVersions` all of them. A first version with later versions
+  cannot be deleted (`usecase.ErrInUse`).
 - ❌ **Pre-brew checklist** (02 "Antes da brassagem") and estimated cost.
 - ❌ **Catalogs** (sidebar "Catálogos"): styles, hops, fermentables and
   glassware are seeded in SQL, with no Go access. The fermentable catalog
@@ -144,8 +146,8 @@ screen.
    (metric / US). Nothing open in the library.
 2. Domain model and persistence: ✅ recipe, equipment and batch (create,
    read, update, delete: types, schema, use cases and PostgreSQL
-   repositories); measurements, events, incidents, tasting; recipe updates
-   once it has batches.
+   repositories), recipe versions once a batch uses it; measurements,
+   events, incidents, tasting.
 3. API, then the web and mobile app.
 
 ## Code review: what can be fixed in code

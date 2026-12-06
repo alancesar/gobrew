@@ -51,9 +51,11 @@ database.
 - `internal/layout`, `cmd/layout`: the analyzer for the parts of the
   file layout (see Conventions) that golangci-lint does not check.
 - `pkg/usecase`: `Equipment`, `Recipe` and `Batch` use cases (Create and
-  Update validate and store, Get, List, Delete; `Batch.ListByRecipe`), the
-  repository interfaces, `ErrNotFound` and `ErrInUse` (a recipe with
-  batches cannot be deleted).
+  Update validate and store, Get, List, Delete; `Batch.ListByRecipe`,
+  `Recipe.ListVersions`), the repository interfaces, `ErrNotFound` and
+  `ErrInUse`. A recipe with batches is not changed or deleted: `Update`
+  stores it as its next version (`Recipe.Version`, `Recipe.Origin`), and
+  `List` shows the latest version of each recipe.
 - `internal/repository/postgres`: the repositories, with sqlx on the pgx
   `database/sql` driver. Values are stored in liters, grams, °C and °L;
   zero optional values (post-boil volume, yeast amount, starter, maltster,
@@ -61,7 +63,9 @@ database.
   reads the style's ranges back; fermentables and hops refer to their
   catalog entry by `Slug` (empty for a custom one); `Recipe.Equipment.ID` is the profile it was
   copied from. A batch's number is the next of its recipe, computed in its
-  `INSERT`; zero dates are NULL.
+  `INSERT`; zero dates are NULL. Each recipe version is its own `recipe`
+  row: `origin_id` is NULL in version 1 and read back as
+  `COALESCE(origin_id, id)`.
 - `docker-compose.yml`: PostgreSQL 17; the `seed/` files are mounted in
   `/docker-entrypoint-initdb.d` with numeric prefixes that set their order.
 - `seed/`: `*_schema.sql` and `*_insert.sql` for styles, hops, fermentables
