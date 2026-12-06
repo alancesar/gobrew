@@ -4,6 +4,7 @@ import (
 	"database/sql"
 
 	"gobrew/pkg/batch"
+	"gobrew/pkg/catalog"
 	"gobrew/pkg/measure/color"
 	"gobrew/pkg/measure/density"
 	"gobrew/pkg/measure/mass"
@@ -123,6 +124,61 @@ type (
 		IngredientsBought bool          `db:"ingredients_bought"`
 		StarterReady      bool          `db:"starter_ready"`
 		EstimatedCost     sql.NullInt64 `db:"estimated_cost_cents"`
+	}
+
+	// catalogStyleRow is a row of the style catalog, with its ranges in the
+	// columns of styleRow.
+	catalogStyleRow struct {
+		styleRow
+		SuggestedCategory sql.NullString `db:"suggested_category"`
+		Country           sql.NullString `db:"country"`
+		GlasswareSlug     sql.NullString `db:"glassware_slug"`
+		GlasswareName     sql.NullString `db:"glassware_name"`
+		Tags              textArray      `db:"tags"`
+		Examples          textArray      `db:"commercial_examples"`
+
+		VitalStatisticsNotes      sql.NullString `db:"vital_statistics_notes"`
+		OverallImpression         string         `db:"overall_impression"`
+		Aroma                     string         `db:"aroma"`
+		Appearance                string         `db:"appearance"`
+		Flavor                    string         `db:"flavor"`
+		Mouthfeel                 string         `db:"mouthfeel"`
+		Comments                  sql.NullString `db:"comments"`
+		History                   sql.NullString `db:"history"`
+		CharacteristicIngredients sql.NullString `db:"characteristic_ingredients"`
+		StyleComparison           sql.NullString `db:"style_comparison"`
+		Introduction              sql.NullString `db:"introduction"`
+		EntryInstructions         sql.NullString `db:"entry_instructions"`
+	}
+
+	catalogHopRow struct {
+		Slug            string          `db:"slug"`
+		Name            string          `db:"name"`
+		Country         sql.NullString  `db:"country"`
+		AlphaAcidsMin   sql.NullFloat64 `db:"alpha_acids_min"`
+		AlphaAcidsMax   sql.NullFloat64 `db:"alpha_acids_max"`
+		BetaAcidsMin    sql.NullFloat64 `db:"beta_acids_min"`
+		BetaAcidsMax    sql.NullFloat64 `db:"beta_acids_max"`
+		Description     string          `db:"description"`
+		Purposes        textArray       `db:"purposes"`
+		Characteristics textArray       `db:"characteristics"`
+		Substitutes     textArray       `db:"substitutes"`
+	}
+
+	catalogFermentableRow struct {
+		Slug     string         `db:"slug"`
+		Name     string         `db:"name"`
+		Category string         `db:"category"`
+		Type     string         `db:"type"`
+		Country  sql.NullString `db:"country"`
+		Color    float64        `db:"color"`
+		PPG      float64        `db:"ppg"`
+		Mashed   bool           `db:"mashed"`
+	}
+
+	glasswareRow struct {
+		Slug string `db:"slug"`
+		Name string `db:"name"`
 	}
 )
 
@@ -290,4 +346,64 @@ func (r batchRow) toDomain() batch.Batch {
 		StarterReady:      r.StarterReady,
 		EstimatedCost:     r.EstimatedCost.Int64,
 	}
+}
+
+func (r catalogStyleRow) toDomain() catalog.Style {
+	s := catalog.Style{
+		Style:              r.styleRow.toDomain(),
+		SuggestedCategory:  r.SuggestedCategory.String,
+		Country:            r.Country.String,
+		Tags:               r.Tags,
+		CommercialExamples: r.Examples,
+
+		VitalStatisticsNotes:      r.VitalStatisticsNotes.String,
+		OverallImpression:         r.OverallImpression,
+		Aroma:                     r.Aroma,
+		Appearance:                r.Appearance,
+		Flavor:                    r.Flavor,
+		Mouthfeel:                 r.Mouthfeel,
+		Comments:                  r.Comments.String,
+		History:                   r.History.String,
+		CharacteristicIngredients: r.CharacteristicIngredients.String,
+		StyleComparison:           r.StyleComparison.String,
+		Introduction:              r.Introduction.String,
+		EntryInstructions:         r.EntryInstructions.String,
+	}
+
+	if r.GlasswareSlug.Valid {
+		s.Glassware = &catalog.Glassware{Slug: r.GlasswareSlug.String, Name: r.GlasswareName.String}
+	}
+
+	return s
+}
+
+func (r catalogHopRow) toDomain() catalog.Hop {
+	return catalog.Hop{
+		Slug:            r.Slug,
+		Name:            r.Name,
+		Country:         r.Country.String,
+		AlphaAcids:      rangeOf(r.AlphaAcidsMin, r.AlphaAcidsMax),
+		BetaAcids:       rangeOf(r.BetaAcidsMin, r.BetaAcidsMax),
+		Description:     r.Description,
+		Purposes:        r.Purposes,
+		Characteristics: r.Characteristics,
+		Substitutes:     r.Substitutes,
+	}
+}
+
+func (r catalogFermentableRow) toDomain() catalog.Fermentable {
+	return catalog.Fermentable{
+		Slug:     r.Slug,
+		Name:     r.Name,
+		Category: r.Category,
+		Type:     r.Type,
+		Country:  r.Country.String,
+		Color:    color.NewInLovibond(r.Color),
+		PPG:      r.PPG,
+		Mashed:   r.Mashed,
+	}
+}
+
+func (r glasswareRow) toDomain() catalog.Glassware {
+	return catalog.Glassware{Slug: r.Slug, Name: r.Name}
 }

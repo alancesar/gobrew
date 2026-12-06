@@ -1,6 +1,7 @@
 // Package postgres stores recipes, equipment profiles and batches in
 // PostgreSQL, with the schema in seed/equipment_schema.sql,
-// seed/recipe_schema.sql and seed/batch_schema.sql.
+// seed/recipe_schema.sql and seed/batch_schema.sql, and reads the catalogs of
+// seed/style_schema.sql, seed/hop_schema.sql and seed/fermentable_schema.sql.
 package postgres
 
 import (
@@ -8,16 +9,36 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
+
 	// Registers the "pgx" database/sql driver.
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/jmoiron/sqlx"
 
 	"gobrew/pkg/batch"
+	"gobrew/pkg/recipe/style"
 	"gobrew/pkg/usecase"
 )
+
+var (
+	// likeEscaper escapes the ILIKE wildcards with the default escape
+	// character, the backslash.
+	likeEscaper = strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`)
+)
+
+type (
+	// textArray scans a PostgreSQL text[] column.
+	textArray []string
+)
+
+// Scan reads a text[] value; NULL gives nil.
+func (a *textArray) Scan(src any) error {
+	return pgtype.NewMap().SQLScanner((*[]string)(a)).Scan(src)
+}
 
 // Open connects to the database at url
 // ("postgres://user:password@host:5432/db?sslmode=disable") and checks the
@@ -94,4 +115,20 @@ func dateOf(t sql.NullTime) time.Time {
 	}
 
 	return batch.Date(t.Time)
+}
+
+// rangeOf returns the range from minimum to maximum, or nil when either is
+// NULL.
+func rangeOf(minimum, maximum sql.NullFloat64) *style.Range[float64] {
+	if !minimum.Valid || !maximum.Valid {
+		return nil
+	}
+
+	return &style.Range[float64]{Min: minimum.Float64, Max: maximum.Float64}
+}
+
+// likePattern returns an ILIKE pattern that matches s anywhere, with the
+// wildcards and the escape character in s taken literally.
+func likePattern(s string) string {
+	return "%" + likeEscaper.Replace(s) + "%"
 }
