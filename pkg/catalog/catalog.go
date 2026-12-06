@@ -1,0 +1,100 @@
+// Package catalog holds the read-only catalog entries a recipe is built from:
+// beer styles, hops, fermentables and glassware.
+package catalog
+
+import (
+	"gobrew/pkg/measure/color"
+	"gobrew/pkg/recipe/style"
+)
+
+type (
+	// Glassware is a kind of glass a style is served in.
+	Glassware struct {
+		Slug string
+		Name string
+	}
+
+	// Style is a BJCP 2021 style sheet: its vital statistics and its
+	// description. Empty strings mean the guidelines give no text.
+	Style struct {
+		style.Style
+		// SuggestedCategory is the category a local style (X1–X5) is entered
+		// in; empty for the other styles.
+		SuggestedCategory string
+		// Country is the country of origin, ISO 3166-1 alpha-3.
+		Country string
+		// Glassware is the recommended glass; nil when there is none.
+		Glassware          *Glassware
+		Tags               []string
+		CommercialExamples []string
+
+		VitalStatisticsNotes      string
+		OverallImpression         string
+		Aroma                     string
+		Appearance                string
+		Flavor                    string
+		Mouthfeel                 string
+		Comments                  string
+		History                   string
+		CharacteristicIngredients string
+		StyleComparison           string
+		Introduction              string
+		EntryInstructions         string
+	}
+
+	// Hop is a hop variety.
+	Hop struct {
+		Slug    string
+		Name    string
+		Country string
+		// AlphaAcids and BetaAcids are decimal fractions (0.125 means 12.5%);
+		// nil when unknown.
+		AlphaAcids      *style.Range[float64]
+		BetaAcids       *style.Range[float64]
+		Description     string
+		Purposes        []string
+		Characteristics []string
+		// Substitutes are the slugs of the hops that can replace this one.
+		// B listed for A does not make A a substitute for B.
+		Substitutes []string
+	}
+
+	// Fermentable is a malt, sugar, extract or other fermentable ingredient.
+	Fermentable struct {
+		Slug     string
+		Name     string
+		Category string
+		Type     string
+		Country  string
+		// Color is the malt color rating, in °L.
+		Color color.Color
+		// PPG is the gravity points per pound per US gallon.
+		PPG float64
+		// Mashed reports whether the ingredient goes through the mash.
+		Mashed bool
+	}
+
+	// StyleFilter selects styles. Zero fields match every style. Search is a
+	// case-insensitive part of the name, or the BJCP code ("18b").
+	StyleFilter struct {
+		Search   string
+		Category string
+		Tag      string
+	}
+
+	// HopFilter selects hops. Zero fields match every hop. Search is a
+	// case-insensitive part of the name.
+	HopFilter struct {
+		Search         string
+		Purpose        string
+		Characteristic string
+	}
+
+	// FermentableFilter selects fermentables. Zero fields match every
+	// fermentable. Search is a case-insensitive part of the name.
+	FermentableFilter struct {
+		Search   string
+		Category string
+		Type     string
+	}
+)
