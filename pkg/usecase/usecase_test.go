@@ -118,6 +118,64 @@ func TestEquipment(t *testing.T) {
 	}
 }
 
+func TestEquipment_UpdateDelete(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	repository := newMemory(func(p equipment.Profile) int64 { return p.ID })
+	uc := usecase.NewEquipment(repository)
+
+	created, err := uc.Create(ctx, biab())
+	if err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+
+	changed := created
+	changed.Name = "Panela única 40 L · BIAB · 75%"
+	changed.Efficiency = 0.75
+
+	if _, err := uc.Update(ctx, changed); err != nil {
+		t.Fatalf("Update() error = %v", err)
+	}
+
+	if got, _ := uc.Get(ctx, created.ID); got.Name != changed.Name {
+		t.Errorf("Get() after Update() = %q, want %q", got.Name, changed.Name)
+	}
+
+	invalid := changed
+	invalid.Efficiency = 0
+
+	if _, err := uc.Update(ctx, invalid); !errors.Is(err, equipment.ErrInvalidProfile) {
+		t.Errorf("Update(invalid) error = %v, want %v", err, equipment.ErrInvalidProfile)
+	}
+
+	if got, _ := uc.Get(ctx, created.ID); got.Efficiency != changed.Efficiency {
+		t.Errorf("Get() after Update(invalid) efficiency = %v, want %v: an invalid profile was stored",
+			got.Efficiency, changed.Efficiency)
+	}
+
+	for _, id := range []int64{0, 99} {
+		p := changed
+		p.ID = id
+
+		if _, err := uc.Update(ctx, p); !errors.Is(err, usecase.ErrNotFound) {
+			t.Errorf("Update(ID %d) error = %v, want %v", id, err, usecase.ErrNotFound)
+		}
+	}
+
+	if err := uc.Delete(ctx, created.ID); err != nil {
+		t.Fatalf("Delete() error = %v", err)
+	}
+
+	if _, err := uc.Get(ctx, created.ID); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("Get() after Delete() error = %v, want %v", err, usecase.ErrNotFound)
+	}
+
+	if err := uc.Delete(ctx, created.ID); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("Delete() twice error = %v, want %v", err, usecase.ErrNotFound)
+	}
+}
+
 func TestRecipe(t *testing.T) {
 	t.Parallel()
 

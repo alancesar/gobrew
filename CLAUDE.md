@@ -45,8 +45,8 @@ database.
 - `pkg/numeric`: float formatting, rounding and comparison helpers.
 - `internal/layout`, `cmd/layout`: the analyzer for the parts of the
   file layout (see Conventions) that golangci-lint does not check.
-- `pkg/usecase`: `Equipment` and `Recipe` use cases (Create validates and
-  stores, Get, List; Update and Delete for recipes), the repository
+- `pkg/usecase`: `Equipment` and `Recipe` use cases (Create and Update
+  validate and store, Get, List, Delete), the repository
   interfaces and `ErrNotFound`.
 - `internal/repository/postgres`: the repositories, with sqlx on the pgx
   `database/sql` driver. Values are stored in liters, grams, °C and °L;

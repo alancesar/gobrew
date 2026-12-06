@@ -76,3 +76,42 @@ func (r *EquipmentRepository) List(ctx context.Context) ([]equipment.Profile, er
 
 	return profiles, nil
 }
+
+// Update replaces the profile with the ID of p, or returns an error wrapping
+// [usecase.ErrNotFound]. Recipes copied from it keep their own values.
+func (r *EquipmentRepository) Update(ctx context.Context, p equipment.Profile) error {
+	row := profileRow{ID: p.ID, Name: p.Name, equipmentRow: newEquipmentRow(p)}
+
+	result, err := r.db.NamedExecContext(ctx, `
+		UPDATE equipment_profile
+		SET name = :name, batch_size_l = :batch_size_l, pre_boil_volume_l = :pre_boil_volume_l,
+		    post_boil_volume_l = :post_boil_volume_l, efficiency = :efficiency,
+		    boil_time_min = :boil_time_min, bitterness_method = :bitterness_method,
+		    elevation_m = :elevation_m
+		WHERE id = :id`, row)
+	if err != nil {
+		return fmt.Errorf("update equipment profile: %w", err)
+	}
+
+	if err := affected(result); err != nil {
+		return fmt.Errorf("update equipment profile: %w", err)
+	}
+
+	return nil
+}
+
+// Delete removes the profile with the ID, or returns an error wrapping
+// [usecase.ErrNotFound]. Recipes copied from it keep their values and lose
+// the reference (equipment_profile_id becomes NULL).
+func (r *EquipmentRepository) Delete(ctx context.Context, id int64) error {
+	result, err := r.db.ExecContext(ctx, "DELETE FROM equipment_profile WHERE id = $1", id)
+	if err != nil {
+		return fmt.Errorf("delete equipment profile: %w", err)
+	}
+
+	if err := affected(result); err != nil {
+		return fmt.Errorf("delete equipment profile: %w", err)
+	}
+
+	return nil
+}

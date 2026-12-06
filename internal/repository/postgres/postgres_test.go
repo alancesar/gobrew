@@ -73,6 +73,108 @@ func TestEquipmentRepository(t *testing.T) {
 	}
 }
 
+func TestEquipmentRepository_Update(t *testing.T) {
+	t.Parallel()
+
+	db := open(t)
+	ctx := t.Context()
+	uc := usecase.NewEquipment(postgres.NewEquipmentRepository(db))
+
+	created, err := uc.Create(ctx, biab())
+	if err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+
+	recipes := usecase.NewRecipe(postgres.NewRecipeRepository(db))
+
+	copied, err := recipes.Create(ctx, paleDoQuintal(created))
+	if err != nil {
+		t.Fatalf("Create(recipe) error = %v", err)
+	}
+
+	want := created
+	want.Name = "Panela única 40 L · BIAB · Tinseth"
+	want.PostBoilVolume = volume.Volume{}
+	want.Efficiency = 0.75
+	want.BoilTime = 90
+	want.BitternessMethod = hop.TinsethMethod
+	want.ElevationInMeters = 0
+
+	if _, err := uc.Update(ctx, want); err != nil {
+		t.Fatalf("Update() error = %v", err)
+	}
+
+	got, err := uc.Get(ctx, created.ID)
+	if err != nil {
+		t.Fatalf("Get() error = %v", err)
+	}
+
+	assertProfile(t, got, want)
+
+	// The recipe keeps the values it copied; only the name, read from the
+	// profile, follows it.
+	r, err := recipes.Get(ctx, copied.ID)
+	if err != nil {
+		t.Fatalf("Get(recipe) error = %v", err)
+	}
+
+	kept := created
+	kept.Name = want.Name
+
+	assertProfile(t, r.Equipment, kept)
+
+	missing := want
+	missing.ID = -1
+
+	if _, err := uc.Update(ctx, missing); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("Update(-1) error = %v, want %v", err, usecase.ErrNotFound)
+	}
+}
+
+func TestEquipmentRepository_Delete(t *testing.T) {
+	t.Parallel()
+
+	db := open(t)
+	ctx := t.Context()
+	uc := usecase.NewEquipment(postgres.NewEquipmentRepository(db))
+
+	created, err := uc.Create(ctx, biab())
+	if err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+
+	recipes := usecase.NewRecipe(postgres.NewRecipeRepository(db))
+
+	copied, err := recipes.Create(ctx, paleDoQuintal(created))
+	if err != nil {
+		t.Fatalf("Create(recipe) error = %v", err)
+	}
+
+	if err := uc.Delete(ctx, created.ID); err != nil {
+		t.Fatalf("Delete() error = %v", err)
+	}
+
+	if _, err := uc.Get(ctx, created.ID); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("Get() after Delete() error = %v, want %v", err, usecase.ErrNotFound)
+	}
+
+	// The recipe stays, with its values and no source profile.
+	r, err := recipes.Get(ctx, copied.ID)
+	if err != nil {
+		t.Fatalf("Get(recipe) after Delete() error = %v", err)
+	}
+
+	kept := created
+	kept.ID = 0
+	kept.Name = ""
+
+	assertProfile(t, r.Equipment, kept)
+
+	if err := uc.Delete(ctx, created.ID); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("Delete() twice error = %v, want %v", err, usecase.ErrNotFound)
+	}
+}
+
 // TestRecipeRepository_Get checks the round trip of a recipe with a style
 // and a source profile, down to its statistics.
 func TestRecipeRepository_Get(t *testing.T) {
