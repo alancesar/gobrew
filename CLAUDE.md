@@ -17,7 +17,13 @@ make fmt     # golangci-lint fmt ./...
 make db-up   # docker compose up: PostgreSQL loaded with seed/ (empty volume only)
 make test-integration  # repository tests against it, via DATABASE_URL
 make db-down # docker compose down -v
+npx skills install  # restore the agent skills pinned in skills-lock.json
 ```
+
+The agent skills are not committed: `npx skills install` restores them into
+`.agents/skills/` and links them into `.claude/skills/`; run it after
+cloning. To add or update one, use `npx skills add` or `npx skills update`
+and commit the new `skills-lock.json`.
 
 `make test` skips the repository tests when `DATABASE_URL` is unset. They
 only add rows and look up their own, so they run in parallel on a shared
