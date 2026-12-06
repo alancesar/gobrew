@@ -35,11 +35,12 @@ NOT EXISTS (SELECT 1 FROM recipe n
 
 // Errors returned, wrapped, by [RecipeRepository.Create] and
 // [RecipeRepository.Update] when no catalog entry has the slug of the
-// recipe's style, fermentable or hop.
+// recipe's style, fermentable, hop or yeast.
 var (
 	ErrUnknownStyle       = errors.New("unknown style")
 	ErrUnknownFermentable = errors.New("unknown fermentable")
 	ErrUnknownHop         = errors.New("unknown hop")
+	ErrUnknownYeast       = errors.New("unknown yeast")
 )
 
 type (
@@ -57,8 +58,9 @@ func NewRecipeRepository(db *sqlx.DB) *RecipeRepository {
 
 // Create stores the recipe as version 1 and its ingredients in one
 // transaction, ignoring its ID, and returns the new ID. The style,
-// fermentables and hops are looked up by their slug (an error wrapping
-// [ErrUnknownStyle], [ErrUnknownFermentable] or [ErrUnknownHop] if missing);
+// fermentables, hops and yeast are looked up by their slug (an error wrapping
+// [ErrUnknownStyle], [ErrUnknownFermentable], [ErrUnknownHop] or
+// [ErrUnknownYeast] if missing);
 // an empty slug stores none. Equipment.ID, when not zero, is the profile the
 // recipe came from.
 func (r *RecipeRepository) Create(ctx context.Context, rec recipe.Recipe) (id int64, err error) {
@@ -317,9 +319,12 @@ func (r *RecipeRepository) load(ctx context.Context, rows []recipeRow) ([]recipe
 
 	var yeasts []yeastRow
 	if err := r.selectIn(ctx, &yeasts, `
-		SELECT recipe_id, name, laboratory, product, quantity_g, starter_volume_l, form,
-		       attenuation_min, attenuation_max, temperature_min_c, temperature_max_c, flocculation
-		FROM recipe_yeast WHERE recipe_id IN (?)`, ids); err != nil {
+		SELECT ry.recipe_id, y.slug, ry.name, ry.laboratory, ry.product, ry.quantity_g,
+		       ry.starter_volume_l, ry.form, ry.attenuation_min, ry.attenuation_max,
+		       ry.temperature_min_c, ry.temperature_max_c, ry.flocculation
+		FROM recipe_yeast ry
+		LEFT JOIN yeast y ON y.id = ry.yeast_id
+		WHERE ry.recipe_id IN (?)`, ids); err != nil {
 		return nil, fmt.Errorf("select yeasts: %w", err)
 	}
 
@@ -500,14 +505,21 @@ func insertIngredients(ctx context.Context, tx *sqlx.Tx, id int64, rec recipe.Re
 	}
 
 	y := rec.Yeast
+
+	yeasts, err := catalogIDs(ctx, tx, "yeast", []string{y.Slug}, ErrUnknownYeast)
+	if err != nil {
+		return err
+	}
+
 	if _, err := tx.NamedExecContext(ctx, `
-		INSERT INTO recipe_yeast (recipe_id, name, laboratory, product, quantity_g, starter_volume_l,
-		                          form, attenuation_min, attenuation_max,
+		INSERT INTO recipe_yeast (recipe_id, yeast_id, name, laboratory, product, quantity_g,
+		                          starter_volume_l, form, attenuation_min, attenuation_max,
 		                          temperature_min_c, temperature_max_c, flocculation)
-		VALUES (:recipe_id, :name, :laboratory, :product, :quantity_g, :starter_volume_l,
-		        :form, :attenuation_min, :attenuation_max,
+		VALUES (:recipe_id, :yeast_id, :name, :laboratory, :product, :quantity_g,
+		        :starter_volume_l, :form, :attenuation_min, :attenuation_max,
 		        :temperature_min_c, :temperature_max_c, :flocculation)`, yeastRow{
 		RecipeID:       id,
+		YeastID:        catalogID(yeasts, y.Slug),
 		Name:           y.Name,
 		Laboratory:     y.Laboratory,
 		Product:        y.Product,

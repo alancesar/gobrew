@@ -383,6 +383,11 @@ func TestRecipeRepository_errors(t *testing.T) {
 			edit: func(r *recipe.Recipe) { r.Hops[1].Slug = "no-such-hop" },
 			want: postgres.ErrUnknownHop,
 		},
+		{
+			name: "unknown yeast",
+			edit: func(r *recipe.Recipe) { r.Yeast.Slug = "no-such-yeast" },
+			want: postgres.ErrUnknownYeast,
+		},
 	}
 
 	for _, tt := range tests {
@@ -816,6 +821,7 @@ func paleDoQuintal(profile equipment.Profile) recipe.Recipe {
 			dryHop,
 		},
 		Yeast: recipe.Yeast{
+			Slug:         "dcl-fermentis-us-05-safale-american",
 			Name:         "SafAle American Ale",
 			Laboratory:   "Fermentis",
 			Product:      "US-05",

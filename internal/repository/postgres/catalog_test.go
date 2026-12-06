@@ -2,12 +2,15 @@ package postgres_test
 
 import (
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
 	"gobrew/internal/repository/postgres"
 	"gobrew/pkg/catalog"
+	"gobrew/pkg/measure/temperature"
+	"gobrew/pkg/recipe/yeast"
 	"gobrew/pkg/usecase"
 )
 
@@ -180,6 +183,79 @@ func TestCatalogRepository_Fermentables(t *testing.T) {
 
 	if _, err := uc.GetFermentable(ctx, "no-such-fermentable"); !errors.Is(err, usecase.ErrNotFound) {
 		t.Errorf("GetFermentable(no-such-fermentable) error = %v, want %v", err, usecase.ErrNotFound)
+	}
+}
+
+func TestCatalogRepository_GetYeast(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	uc := usecase.NewCatalog(postgres.NewCatalogRepository(open(t)))
+
+	got, err := uc.GetYeast(ctx, "white-labs-wlp001-california-ale")
+	if err != nil {
+		t.Fatalf("GetYeast() error = %v", err)
+	}
+
+	if got.Description == "" || got.BestFor == "" {
+		t.Errorf("GetYeast() description %q, best for %q, want both", got.Description, got.BestFor)
+	}
+
+	got.Description, got.BestFor = "", ""
+	want := catalog.Yeast{
+		Slug: "white-labs-wlp001-california-ale", Name: "California Ale", Laboratory: "White Labs",
+		Product: "WLP001", Type: "Ale", Form: yeast.LiquidForm, Flocculation: yeast.HighFlocculation,
+		Temperature: &yeast.TemperatureRange{Min: temperature.NewInCelsius(20), Max: temperature.NewInCelsius(22.8)},
+		Attenuation: &yeast.AttenuationRange{Min: 0.765, Max: 0.765},
+	}
+
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("GetYeast() = %+v, want %+v", got, want)
+	}
+
+	// A placeholder temperature range and no flocculation in the source.
+	unknown, err := uc.GetYeast(ctx, "white-labs-nottingham-ale-yeast")
+	if err != nil {
+		t.Fatalf("GetYeast() error = %v", err)
+	}
+
+	if unknown.Temperature != nil || unknown.Flocculation != "" || unknown.Product != "" {
+		t.Errorf("GetYeast() = %+v, want no temperature, flocculation or product", unknown)
+	}
+
+	if _, err := uc.GetYeast(ctx, "no-such-yeast"); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("GetYeast(no-such-yeast) error = %v, want %v", err, usecase.ErrNotFound)
+	}
+}
+
+func TestCatalogRepository_ListYeasts(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	uc := usecase.NewCatalog(postgres.NewCatalogRepository(open(t)))
+
+	byProduct, err := uc.ListYeasts(ctx, catalog.YeastFilter{Search: "us-05", Form: yeast.DryForm})
+	if err != nil {
+		t.Fatalf("ListYeasts() error = %v", err)
+	}
+
+	if len(byProduct) != 1 || byProduct[0].Slug != "dcl-fermentis-us-05-safale-american" {
+		t.Errorf("ListYeasts(us-05, dry) = %+v, want US-05", byProduct)
+	}
+
+	lagers, err := uc.ListYeasts(ctx, catalog.YeastFilter{Laboratory: "Wyeast", Type: "Lager"})
+	if err != nil {
+		t.Fatalf("ListYeasts() error = %v", err)
+	}
+
+	if len(lagers) == 0 {
+		t.Error("ListYeasts(Wyeast, Lager) is empty")
+	}
+
+	for _, y := range lagers {
+		if y.Laboratory != "Wyeast" || y.Type != "Lager" {
+			t.Errorf("ListYeasts(Wyeast, Lager) has %s, %s", y.Laboratory, y.Type)
+		}
 	}
 }
 

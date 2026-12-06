@@ -99,6 +99,8 @@ type (
 
 	yeastRow struct {
 		RecipeID       int64           `db:"recipe_id"`
+		YeastID        sql.NullInt64   `db:"yeast_id"`
+		Slug           sql.NullString  `db:"slug"`
 		Name           string          `db:"name"`
 		Laboratory     string          `db:"laboratory"`
 		Product        string          `db:"product"`
@@ -208,6 +210,22 @@ type (
 		Color    float64        `db:"color"`
 		PPG      float64        `db:"ppg"`
 		Mashed   bool           `db:"mashed"`
+	}
+
+	catalogYeastRow struct {
+		Slug           string          `db:"slug"`
+		Name           string          `db:"name"`
+		Laboratory     string          `db:"laboratory"`
+		Product        sql.NullString  `db:"product"`
+		Type           string          `db:"type"`
+		Form           string          `db:"form"`
+		TemperatureMin sql.NullFloat64 `db:"temperature_min_c"`
+		TemperatureMax sql.NullFloat64 `db:"temperature_max_c"`
+		AttenuationMin sql.NullFloat64 `db:"attenuation_min"`
+		AttenuationMax sql.NullFloat64 `db:"attenuation_max"`
+		Flocculation   sql.NullString  `db:"flocculation"`
+		Description    sql.NullString  `db:"description"`
+		BestFor        sql.NullString  `db:"best_for"`
 	}
 
 	glasswareRow struct {
@@ -394,6 +412,7 @@ func (r hopRow) toDomain() recipe.Hop {
 
 func (r yeastRow) toDomain() recipe.Yeast {
 	y := recipe.Yeast{
+		Slug:        r.Slug.String,
 		Name:        r.Name,
 		Laboratory:  r.Laboratory,
 		Product:     r.Product,
@@ -543,6 +562,33 @@ func (r catalogFermentableRow) toDomain() catalog.Fermentable {
 		PPG:      r.PPG,
 		Mashed:   r.Mashed,
 	}
+}
+
+func (r catalogYeastRow) toDomain() catalog.Yeast {
+	y := catalog.Yeast{
+		Slug:         r.Slug,
+		Name:         r.Name,
+		Laboratory:   r.Laboratory,
+		Product:      r.Product.String,
+		Type:         r.Type,
+		Form:         yeast.Form(r.Form),
+		Flocculation: yeast.Flocculation(r.Flocculation.String),
+		Description:  r.Description.String,
+		BestFor:      r.BestFor.String,
+	}
+
+	if r.TemperatureMin.Valid && r.TemperatureMax.Valid {
+		y.Temperature = &yeast.TemperatureRange{
+			Min: temperature.NewInCelsius(r.TemperatureMin.Float64),
+			Max: temperature.NewInCelsius(r.TemperatureMax.Float64),
+		}
+	}
+
+	if r.AttenuationMin.Valid && r.AttenuationMax.Valid {
+		y.Attenuation = &yeast.AttenuationRange{Min: r.AttenuationMin.Float64, Max: r.AttenuationMax.Float64}
+	}
+
+	return y
 }
 
 func (r glasswareRow) toDomain() catalog.Glassware {

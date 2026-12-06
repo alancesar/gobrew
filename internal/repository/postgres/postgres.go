@@ -1,8 +1,8 @@
 // Package postgres stores recipes, equipment profiles, batches and their
 // logbooks in PostgreSQL, with the schema in seed/equipment_schema.sql,
 // seed/recipe_schema.sql, seed/batch_schema.sql and seed/logbook_schema.sql,
-// and reads the catalogs of seed/style_schema.sql, seed/hop_schema.sql and
-// seed/fermentable_schema.sql.
+// and reads the catalogs of seed/style_schema.sql, seed/hop_schema.sql,
+// seed/fermentable_schema.sql and seed/yeast_schema.sql.
 package postgres
 
 import (

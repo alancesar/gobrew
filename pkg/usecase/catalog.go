@@ -9,8 +9,8 @@ import (
 )
 
 type (
-	// CatalogRepository reads the style, hop, fermentable and glassware
-	// catalogs.
+	// CatalogRepository reads the style, hop, fermentable, yeast and
+	// glassware catalogs.
 	CatalogRepository interface {
 		// ListStyles returns the styles that match the filter, ordered by
 		// BJCP code, then name.
@@ -30,6 +30,12 @@ type (
 		// GetFermentable returns the fermentable with the slug, or an error
 		// wrapping [ErrNotFound].
 		GetFermentable(ctx context.Context, slug string) (catalog.Fermentable, error)
+		// ListYeasts returns the yeasts that match the filter, ordered by
+		// laboratory, product, name, then slug.
+		ListYeasts(ctx context.Context, filter catalog.YeastFilter) ([]catalog.Yeast, error)
+		// GetYeast returns the yeast with the slug, or an error wrapping
+		// [ErrNotFound].
+		GetYeast(ctx context.Context, slug string) (catalog.Yeast, error)
 		// ListGlassware returns every glass, ordered by name.
 		ListGlassware(ctx context.Context) ([]catalog.Glassware, error)
 		// DefaultGlassware returns the glass served when the style
@@ -38,7 +44,8 @@ type (
 		DefaultGlassware(ctx context.Context) (catalog.Glassware, error)
 	}
 
-	// Catalog reads the style, hop, fermentable and glassware catalogs.
+	// Catalog reads the style, hop, fermentable, yeast and glassware
+	// catalogs.
 	Catalog struct {
 		repository CatalogRepository
 	}
@@ -118,6 +125,30 @@ func (c *Catalog) GetFermentable(ctx context.Context, slug string) (catalog.Ferm
 	}
 
 	return f, nil
+}
+
+// ListYeasts returns the yeasts that match the filter, ordered by laboratory,
+// product, name, then slug. Spaces around the search are ignored.
+func (c *Catalog) ListYeasts(ctx context.Context, filter catalog.YeastFilter) ([]catalog.Yeast, error) {
+	filter.Search = strings.TrimSpace(filter.Search)
+
+	yeasts, err := c.repository.ListYeasts(ctx, filter)
+	if err != nil {
+		return nil, fmt.Errorf("list yeasts: %w", err)
+	}
+
+	return yeasts, nil
+}
+
+// GetYeast returns the yeast with the slug, or an error wrapping
+// [ErrNotFound].
+func (c *Catalog) GetYeast(ctx context.Context, slug string) (catalog.Yeast, error) {
+	y, err := c.repository.GetYeast(ctx, slug)
+	if err != nil {
+		return catalog.Yeast{}, fmt.Errorf("get yeast %q: %w", slug, err)
+	}
+
+	return y, nil
 }
 
 // ListGlassware returns every glass, ordered by name.
