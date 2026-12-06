@@ -33,6 +33,10 @@ go.work.sum
 .claude/settings.local.json
 .claude/worktrees/
 
+# Agent skills, restored from skills-lock.json with `npx skills install`
+.agents/
+.claude/skills/
+
 # Environment files
 .env
 .env.local
