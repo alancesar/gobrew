@@ -20,9 +20,9 @@ type (
 		List(ctx context.Context) ([]batch.Batch, error)
 		// ListByRecipe returns the batches of the recipe, ordered by number.
 		ListByRecipe(ctx context.Context, recipeID int64) ([]batch.Batch, error)
-		// Update replaces the dates and notes of the batch with the ID of b,
-		// or returns an error wrapping [ErrNotFound]. The recipe and number
-		// do not change.
+		// Update replaces the dates, notes, checklist and cost of the batch
+		// with the ID of b, or returns an error wrapping [ErrNotFound]. The
+		// recipe and number do not change.
 		Update(ctx context.Context, b batch.Batch) error
 		// Delete removes the batch with the ID, or returns an error wrapping
 		// [ErrNotFound].
@@ -87,10 +87,10 @@ func (u *Batch) ListByRecipe(ctx context.Context, recipeID int64) ([]batch.Batch
 	return batches, nil
 }
 
-// Update validates the batch and replaces the dates and notes of the stored
-// one with its ID; the recipe and number do not change. It returns the
-// stored batch, the error of [batch.Batch.Validate], or an error wrapping
-// [ErrNotFound] when no batch has the ID (or the ID is zero).
+// Update validates the batch and replaces the dates, notes, checklist and
+// cost of the stored one with its ID; the recipe and number do not change. It
+// returns the stored batch, the error of [batch.Batch.Validate], or an error
+// wrapping [ErrNotFound] when no batch has the ID (or the ID is zero).
 func (u *Batch) Update(ctx context.Context, b batch.Batch) (batch.Batch, error) {
 	if err := b.Validate(); err != nil {
 		return batch.Batch{}, err

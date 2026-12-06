@@ -458,6 +458,10 @@ func TestBatchRepository(t *testing.T) {
 		PackagedOn:  date(2026, time.December, 12),
 		CompletedOn: date(2027, time.January, 2),
 		Notes:       "Dry hop no D5.",
+
+		IngredientsBought: true,
+		StarterReady:      true,
+		EstimatedCost:     18640,
 	})
 	if err != nil {
 		t.Fatalf("Create() error = %v", err)
@@ -549,6 +553,8 @@ func TestBatchRepository_Update(t *testing.T) {
 	brewed.PlannedOn = time.Time{}
 	brewed.BrewedOn = date(2026, time.December, 15)
 	brewed.Notes = "Brassado um dia depois."
+	brewed.IngredientsBought = true
+	brewed.EstimatedCost = 18640
 
 	got, err := uc.Update(ctx, brewed)
 	if err != nil {
@@ -947,7 +953,8 @@ func assertBatch(t *testing.T, got, want batch.Batch) {
 	if got.ID != want.ID || got.RecipeID != want.RecipeID || got.Number != want.Number ||
 		!got.PlannedOn.Equal(want.PlannedOn) || !got.BrewedOn.Equal(want.BrewedOn) ||
 		!got.PackagedOn.Equal(want.PackagedOn) || !got.CompletedOn.Equal(want.CompletedOn) ||
-		got.Notes != want.Notes {
+		got.Notes != want.Notes || got.IngredientsBought != want.IngredientsBought ||
+		got.StarterReady != want.StarterReady || got.EstimatedCost != want.EstimatedCost {
 		t.Errorf("batch = %+v, want %+v", got, want)
 	}
 }
