@@ -621,3 +621,26 @@ and reported by `batch.NewReport` (`FermentationReport.Events`).
   temperature ±1 °C (`TargetEvent` names it). A planned event that has not
   started does not change it: the target follows what was done. The 1 °C
   tolerance is a choice, not a source.
+
+## 20. Batch logbook: end of fermentation — **decided**
+
+The "Confirmar o fim da fermentação" card of screen 05, derived by
+`batch.NewReport` (`FermentationReport.Stability`, `FinalGravity`). Nothing
+new is stored.
+
+- **Equal readings:** two corrected gravities within half a point
+  (0.0005 SG), the same reading at three decimals. A hydrometer reading is
+  typed at three decimals, so it must match exactly; a refractometer reading
+  through Terrill's formula never repeats exactly. Readings are compared
+  corrected, so the two instruments can be mixed.
+- **Two to three days apart:** at least two calendar days (`batch.Date`)
+  between the readings, with no upper limit. The latest fermentation reading
+  (or the final-gravity point) is compared with the most recent reading
+  taken that far back. A reading in between, one day before, is skipped,
+  but a later reading still two days back is used, so a beer still dropping
+  is not stable. The OG point is never compared.
+- **Final gravity:** a measurement with the final point, at any stage (the
+  fermentation, or maturation after racking), corrected like a reading
+  (Terrill against the OG for Brix). It joins the readings and is compared
+  with the recipe's FG. It is not held back until the readings are stable:
+  the app suggests it.

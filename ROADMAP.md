@@ -182,8 +182,10 @@ charts (TODO.md, item 17).
 
 ### Packaging and tasting (05)
 
-- End of fermentation: two equal readings 2 to 3 days apart mark it
-  "Estável", then the FG is recorded.
+- ✅ **End of fermentation**: two readings within half a point, at least
+  two days apart, mark it "Estável" (`FermentationReport.Stability`). The FG
+  is a measurement with the final `Point`, corrected like a reading and
+  compared with the recipe's (`FermentationReport.FinalGravity`).
 - 🟡 Carbonation: the calculation exists (section 1). Missing: the step itself,
   keg or bottles, and the style's target vol CO₂.
 - **Packaging**: date, keg volume, bottles × size, losses, batch label.
@@ -219,7 +221,8 @@ charts (TODO.md, item 17).
    glassware), the recipe search of screen 01, the fermentation readings,
    summary and projection, the fermentation events, the incidents with
    their photos in object storage, the "misc" recipe ingredients (Whirlfloc,
-   nutrients) and their boil additions; ❌ packaging, tasting.
+   nutrients) and their boil additions, the end of fermentation and the
+   final gravity; ❌ packaging, tasting.
 3. API, then the web and mobile app.
 
 ## Code review: what can be fixed in code

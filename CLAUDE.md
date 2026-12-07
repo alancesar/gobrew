@@ -69,7 +69,10 @@ database and bucket.
   fermentation readings corrected, attenuation and ABV so far, temperature
   against the yeast's range or the target of an event in progress, the
   projection with `fermentation.Fit`, the events' status and days, the
-  incidents' days); none of it is stored.
+  incidents' days, the end of fermentation (`Stability`: the latest
+  reading against the most recent one at least two days before, within
+  half a point) and the final gravity (the final point, corrected)); none
+  of it is stored.
 - `pkg/catalog`: the read-only catalog entries (`Style`, the BJCP sheet
   around a `style.Style`; `Hop`; `Fermentable`; `Yeast`, with its
   product code, alternative names, alcohol tolerance and `yeast` ranges,
