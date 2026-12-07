@@ -45,7 +45,7 @@ var (
 
 type (
 	// RecipeRepository stores recipes in the recipe, recipe_fermentable,
-	// recipe_hop and recipe_yeast tables.
+	// recipe_hop, recipe_misc and recipe_yeast tables.
 	RecipeRepository struct {
 		db *sqlx.DB
 	}
@@ -182,7 +182,7 @@ func (r *RecipeRepository) Update(ctx context.Context, rec recipe.Recipe) (err e
 		return fmt.Errorf("update recipe: %w", err)
 	}
 
-	for _, table := range []string{"recipe_fermentable", "recipe_hop", "recipe_yeast"} {
+	for _, table := range []string{"recipe_fermentable", "recipe_hop", "recipe_misc", "recipe_yeast"} {
 		if _, err = tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE recipe_id = $1", rec.ID); err != nil {
 			return fmt.Errorf("delete %s: %w", table, err)
 		}
@@ -237,7 +237,7 @@ func (r *RecipeRepository) Get(ctx context.Context, id int64) (recipe.Recipe, er
 
 // List returns the latest version of every recipe that matches the filter,
 // ordered by origin. The search matches part of the recipe's name, of its
-// style's name, of the name of a fermentable, hop or yeast or of the yeast's
+// style's name, of the name of a fermentable, hop, misc or yeast or of the yeast's
 // product code, or the whole BJCP code, ignoring case; the style is matched
 // by slug. Only the latest version is matched: a recipe is not listed for
 // what an older version had.
@@ -247,6 +247,7 @@ func (r *RecipeRepository) List(ctx context.Context, filter recipe.Filter) ([]re
   AND ($1 = '' OR r.name ILIKE $2 OR s.name ILIKE $2 OR s.bjcp_id = upper($1)
        OR EXISTS (SELECT 1 FROM recipe_fermentable rf WHERE rf.recipe_id = r.id AND rf.name ILIKE $2)
        OR EXISTS (SELECT 1 FROM recipe_hop rh WHERE rh.recipe_id = r.id AND rh.name ILIKE $2)
+       OR EXISTS (SELECT 1 FROM recipe_misc rm WHERE rm.recipe_id = r.id AND rm.name ILIKE $2)
        OR EXISTS (SELECT 1 FROM recipe_yeast ry WHERE ry.recipe_id = r.id
                   AND (ry.name ILIKE $2 OR ry.product ILIKE $2)))
   AND ($3 = '' OR s.slug = $3)
@@ -327,6 +328,19 @@ func (r *RecipeRepository) load(ctx context.Context, rows []recipeRow) ([]recipe
 	for _, h := range hops {
 		rec := index[h.RecipeID]
 		rec.Hops = append(rec.Hops, h.toDomain())
+	}
+
+	var misc []miscRow
+	if err := r.selectIn(ctx, &misc, `
+		SELECT recipe_id, position, name, type, use, amount, unit, duration, notes
+		FROM recipe_misc
+		WHERE recipe_id IN (?) ORDER BY recipe_id, position`, ids); err != nil {
+		return nil, fmt.Errorf("select misc: %w", err)
+	}
+
+	for _, m := range misc {
+		rec := index[m.RecipeID]
+		rec.Misc = append(rec.Misc, m.toDomain())
 	}
 
 	var yeasts []yeastRow
@@ -516,6 +530,10 @@ func insertIngredients(ctx context.Context, tx *sqlx.Tx, id int64, rec recipe.Re
 		}
 	}
 
+	if err := insertMisc(ctx, tx, id, rec.Misc); err != nil {
+		return err
+	}
+
 	y := rec.Yeast
 
 	yeasts, err := catalogIDs(ctx, tx, "yeast", []string{y.Slug}, ErrUnknownYeast)
@@ -545,6 +563,27 @@ func insertIngredients(ctx context.Context, tx *sqlx.Tx, id int64, rec recipe.Re
 		Flocculation:   string(y.Flocculation),
 	}); err != nil {
 		return fmt.Errorf("insert yeast: %w", err)
+	}
+
+	return nil
+}
+
+// insertMisc stores the misc ingredients of the recipe with the ID, in
+// order.
+func insertMisc(ctx context.Context, tx *sqlx.Tx, id int64, misc []recipe.Misc) error {
+	if len(misc) == 0 {
+		return nil
+	}
+
+	rows := make([]miscRow, len(misc))
+	for i, m := range misc {
+		rows[i] = newMiscRow(id, i+1, m)
+	}
+
+	if _, err := tx.NamedExecContext(ctx, `
+		INSERT INTO recipe_misc (recipe_id, position, name, type, use, amount, unit, duration, notes)
+		VALUES (:recipe_id, :position, :name, :type, :use, :amount, :unit, :duration, :notes)`, rows); err != nil {
+		return fmt.Errorf("insert misc: %w", err)
 	}
 
 	return nil

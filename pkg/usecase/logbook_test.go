@@ -56,11 +56,12 @@ func (l *logs) Get(ctx context.Context, batchID int64) (batch.Log, error) {
 	}
 
 	return batch.Log{
-		Steps:        slices.Clone(log.Steps),
-		HopAdditions: slices.Clone(log.HopAdditions),
-		Measurements: slices.Clone(log.Measurements),
-		Events:       slices.Clone(log.Events),
-		Incidents:    incidents,
+		Steps:         slices.Clone(log.Steps),
+		HopAdditions:  slices.Clone(log.HopAdditions),
+		MiscAdditions: slices.Clone(log.MiscAdditions),
+		Measurements:  slices.Clone(log.Measurements),
+		Events:        slices.Clone(log.Events),
+		Incidents:     incidents,
 	}, nil
 }
 
@@ -109,6 +110,31 @@ func (l *logs) DeleteHopAddition(ctx context.Context, batchID int64, hopIndex in
 	n := len(log.HopAdditions)
 	if log.HopAdditions = slices.DeleteFunc(log.HopAdditions, func(x batch.HopAddition) bool { return x.Hop == hopIndex }); len(log.HopAdditions) == n {
 		return fmt.Errorf("hop %d: %w", hopIndex, usecase.ErrNotFound)
+	}
+
+	return nil
+}
+
+func (l *logs) SaveMiscAddition(ctx context.Context, batchID int64, a batch.MiscAddition) error {
+	log, err := l.log(ctx, batchID)
+	if err != nil {
+		return err
+	}
+
+	log.MiscAdditions = append(slices.DeleteFunc(log.MiscAdditions, func(x batch.MiscAddition) bool { return x.Misc == a.Misc }), a)
+
+	return nil
+}
+
+func (l *logs) DeleteMiscAddition(ctx context.Context, batchID int64, miscIndex int) error {
+	log, err := l.log(ctx, batchID)
+	if err != nil {
+		return err
+	}
+
+	n := len(log.MiscAdditions)
+	if log.MiscAdditions = slices.DeleteFunc(log.MiscAdditions, func(x batch.MiscAddition) bool { return x.Misc == miscIndex }); len(log.MiscAdditions) == n {
+		return fmt.Errorf("misc %d: %w", miscIndex, usecase.ErrNotFound)
 	}
 
 	return nil
@@ -380,6 +406,42 @@ func TestLogbook(t *testing.T) {
 	}
 }
 
+func TestLogbook_MiscAddition(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	uc, b, _ := logbook(t)
+
+	if err := uc.SaveMiscAddition(ctx, b.ID, batch.MiscAddition{Misc: 0, AddedAt: brewDay(11, 0)}); err != nil {
+		t.Fatalf("SaveMiscAddition() error = %v", err)
+	}
+
+	if err := uc.SaveMiscAddition(ctx, b.ID, batch.MiscAddition{Misc: 1, AddedAt: brewDay(8, 0)}); !errors.Is(err, batch.ErrInvalidLog) {
+		t.Errorf("SaveMiscAddition(mash misc) error = %v, want %v", err, batch.ErrInvalidLog)
+	}
+
+	if err := uc.SaveMiscAddition(ctx, -1, batch.MiscAddition{Misc: 0, AddedAt: brewDay(11, 0)}); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("SaveMiscAddition(unknown batch) error = %v, want %v", err, usecase.ErrNotFound)
+	}
+
+	log, err := uc.Get(ctx, b.ID)
+	if err != nil {
+		t.Fatalf("Get() error = %v", err)
+	}
+
+	if len(log.MiscAdditions) != 1 || log.MiscAdditions[0].Misc != 0 {
+		t.Errorf("Get().MiscAdditions = %+v, want misc 0", log.MiscAdditions)
+	}
+
+	if err := uc.DeleteMiscAddition(ctx, b.ID, 0); err != nil {
+		t.Errorf("DeleteMiscAddition() error = %v", err)
+	}
+
+	if err := uc.DeleteMiscAddition(ctx, b.ID, 0); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("DeleteMiscAddition(again) error = %v, want %v", err, usecase.ErrNotFound)
+	}
+}
+
 func TestLogbook_Report(t *testing.T) {
 	t.Parallel()
 
@@ -450,6 +512,10 @@ func TestLogbook_Measurement(t *testing.T) {
 
 	if err := uc.DeleteHopAddition(ctx, b.ID, 0); !errors.Is(err, usecase.ErrNotFound) {
 		t.Errorf("DeleteHopAddition(not added) error = %v, want %v", err, usecase.ErrNotFound)
+	}
+
+	if err := uc.DeleteMiscAddition(ctx, b.ID, 0); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("DeleteMiscAddition(not added) error = %v, want %v", err, usecase.ErrNotFound)
 	}
 }
 
@@ -525,6 +591,10 @@ func logbook(t *testing.T) (*usecase.Logbook, batch.Batch, *photos) {
 		{Name: "Cascade",
 			Quantity: mass.NewInGram(50), AlphaAcids: 0.06, Form: hop.PelletHopForm,
 			Application: hop.Application{Type: hop.DryHoppingApplication, Duration: 4}},
+	}
+	rec.Misc = []recipe.Misc{
+		{Name: "Whirlfloc", Type: recipe.FiningMisc, Use: recipe.BoilMisc, Amount: 1, Unit: recipe.ItemMisc, Time: 15},
+		{Name: "Gypsum", Type: recipe.WaterAgentMisc, Use: recipe.MashMisc, Amount: 5, Unit: recipe.GramMisc, Time: 60},
 	}
 
 	stored, err := usecase.NewRecipe(recipeRepository).Create(ctx, rec)

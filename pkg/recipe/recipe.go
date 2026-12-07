@@ -17,6 +17,39 @@ import (
 	"gobrew/pkg/recipe/yeast"
 )
 
+const (
+	// SpiceMisc is a spice.
+	SpiceMisc MiscType = "spice"
+	// FiningMisc is a fining or clarifier, such as Whirlfloc.
+	FiningMisc MiscType = "fining"
+	// WaterAgentMisc is a water salt or acid.
+	WaterAgentMisc MiscType = "water_agent"
+	// HerbMisc is a herb.
+	HerbMisc MiscType = "herb"
+	// FlavorMisc is a flavoring, such as fruit, coffee or vanilla.
+	FlavorMisc MiscType = "flavor"
+	// OtherMisc is any other ingredient, such as a yeast nutrient.
+	OtherMisc MiscType = "other"
+
+	// MashMisc goes in the mash; its time is in minutes.
+	MashMisc MiscUse = "mash"
+	// BoilMisc goes in the boil; its time is the boil time left, in minutes.
+	BoilMisc MiscUse = "boil"
+	// PrimaryMisc goes in the primary fermenter; its time is in days.
+	PrimaryMisc MiscUse = "primary"
+	// SecondaryMisc goes in maturation; its time is in days.
+	SecondaryMisc MiscUse = "secondary"
+	// BottlingMisc goes in at packaging; it has no time.
+	BottlingMisc MiscUse = "bottling"
+
+	// GramMisc measures the amount in grams.
+	GramMisc MiscUnit = "g"
+	// MilliliterMisc measures the amount in milliliters.
+	MilliliterMisc MiscUnit = "ml"
+	// ItemMisc counts the amount in items, such as tablets.
+	ItemMisc MiscUnit = "item"
+)
+
 var (
 	// ErrInvalidRecipe is returned, wrapped, by [Recipe.Validate] for each
 	// invalid field.
@@ -62,6 +95,31 @@ type (
 		yeast.Yeast
 	}
 
+	// Misc is an ingredient of a recipe that is not a fermentable, hop or
+	// yeast: a fining, a water agent, a nutrient, a spice. It plays no part
+	// in the statistics.
+	Misc struct {
+		Name string
+		Type MiscType
+		Use  MiscUse
+		// Amount is in Unit.
+		Amount float64
+		Unit   MiscUnit
+		// Time is in minutes for the mash and the boil (the boil time left
+		// when it goes in), in days for the fermenters, zero at bottling.
+		Time  int
+		Notes string
+	}
+
+	// MiscType is the kind of a misc ingredient.
+	MiscType string
+
+	// MiscUse is when a misc ingredient goes in.
+	MiscUse string
+
+	// MiscUnit is the unit of the amount of a misc ingredient.
+	MiscUnit string
+
 	// Recipe is a beer recipe.
 	Recipe struct {
 		// ID identifies a stored recipe; zero means not stored yet.
@@ -83,6 +141,7 @@ type (
 		Equipment    equipment.Profile
 		Fermentables []Fermentable
 		Hops         []Hop
+		Misc         []Misc
 		Yeast        Yeast
 		Notes        string
 	}
@@ -90,7 +149,7 @@ type (
 	// Filter selects recipes. Zero fields match every recipe. Search is a
 	// case-insensitive part of the recipe's name, of its style's name, the
 	// style's BJCP code ("18b"), or a part of the name of a fermentable,
-	// hop or yeast, or of the yeast's product code. Style is the slug of
+	// hop, misc or yeast, or of the yeast's product code. Style is the slug of
 	// the style.
 	Filter struct {
 		Search string
@@ -206,6 +265,10 @@ func (r Recipe) Validate() error {
 		validateHop(i, h, r.Equipment.BoilTime, invalid)
 	}
 
+	for i, m := range r.Misc {
+		validateMisc(i, m, r.Equipment.BoilTime, invalid)
+	}
+
 	validateYeast(r.Yeast, invalid)
 
 	return errors.Join(errs...)
@@ -298,6 +361,46 @@ func validateHop(i int, h Hop, boilTime int, invalid reporter) {
 	case hop.DryHoppingApplication:
 	default:
 		invalid("hop %d (%s): unknown application %q", i, h.Name, h.Application.Type)
+	}
+}
+
+func validateMisc(i int, m Misc, boilTime int, invalid reporter) {
+	if m.Name == "" {
+		invalid("misc %d: name is empty", i)
+	}
+
+	switch m.Type {
+	case SpiceMisc, FiningMisc, WaterAgentMisc, HerbMisc, FlavorMisc, OtherMisc:
+	default:
+		invalid("misc %d (%s): unknown type %q", i, m.Name, m.Type)
+	}
+
+	switch m.Unit {
+	case GramMisc, MilliliterMisc, ItemMisc:
+	default:
+		invalid("misc %d (%s): unknown unit %q", i, m.Name, m.Unit)
+	}
+
+	if m.Amount <= 0 {
+		invalid("misc %d (%s): amount must be positive, got %v", i, m.Name, m.Amount)
+	}
+
+	if m.Time < 0 {
+		invalid("misc %d (%s): time must not be negative, got %d", i, m.Name, m.Time)
+	}
+
+	switch m.Use {
+	case BoilMisc:
+		if boilTime > 0 && m.Time > boilTime {
+			invalid("misc %d (%s): boiled %d min, longer than the %d min boil", i, m.Name, m.Time, boilTime)
+		}
+	case BottlingMisc:
+		if m.Time != 0 {
+			invalid("misc %d (%s): a bottling addition has no time, got %d", i, m.Name, m.Time)
+		}
+	case MashMisc, PrimaryMisc, SecondaryMisc:
+	default:
+		invalid("misc %d (%s): unknown use %q", i, m.Name, m.Use)
 	}
 }
 

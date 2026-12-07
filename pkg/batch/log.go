@@ -92,6 +92,9 @@ type (
 		Steps []StepLog
 		// HopAdditions holds the boil additions made, at most one per hop.
 		HopAdditions []HopAddition
+		// MiscAdditions holds the boil misc additions made, at most one per
+		// misc.
+		MiscAdditions []MiscAddition
 		// Measurements is ordered by the time they were taken.
 		Measurements []Measurement
 		// Events is ordered by their planned start day.
@@ -112,6 +115,14 @@ type (
 	HopAddition struct {
 		// Hop is the index of the hop in [recipe.Recipe.Hops].
 		Hop     int
+		AddedAt time.Time
+	}
+
+	// MiscAddition records when a boil misc ingredient of the recipe, such
+	// as a fining, was added.
+	MiscAddition struct {
+		// Misc is the index of the ingredient in [recipe.Recipe.Misc].
+		Misc    int
 		AddedAt time.Time
 	}
 
@@ -223,6 +234,27 @@ func (a HopAddition) Validate(rec recipe.Recipe) error {
 
 	if a.AddedAt.IsZero() {
 		invalid("hop %d has no addition time", a.Hop)
+	}
+
+	return errors.Join(errs...)
+}
+
+// Validate returns every problem in the addition, joined, each wrapping
+// [ErrInvalidLog]. The misc must be a boil misc of rec and the time given.
+func (a MiscAddition) Validate(rec recipe.Recipe) error {
+	var errs []error
+
+	invalid := reporter(&errs)
+
+	switch {
+	case a.Misc < 0 || a.Misc >= len(rec.Misc):
+		invalid("misc %d is not in the recipe, which has %d", a.Misc, len(rec.Misc))
+	case rec.Misc[a.Misc].Use != recipe.BoilMisc:
+		invalid("misc %d is not a boil addition", a.Misc)
+	}
+
+	if a.AddedAt.IsZero() {
+		invalid("misc %d has no addition time", a.Misc)
 	}
 
 	return errors.Join(errs...)

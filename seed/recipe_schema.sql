@@ -9,6 +9,8 @@
 --                              equipment_profile_id is the profile it came from
 --   recipe_fermentable      -> Recipe.Fermentables (recipe.Fermentable)
 --   recipe_hop              -> Recipe.Hops (recipe.Hop)
+--   recipe_misc             -> Recipe.Misc (recipe.Misc): finings, water agents,
+--                              nutrients, spices; no catalog, always the recipe's own
 --   recipe_yeast            -> Recipe.Yeast (recipe.Yeast)
 --
 -- Fermentables carry the maltster and the country of origin, hops only the
@@ -82,6 +84,21 @@ CREATE TABLE recipe_hop (
     PRIMARY KEY (recipe_id, position)
 );
 
+CREATE TABLE recipe_misc (
+    recipe_id BIGINT       NOT NULL REFERENCES recipe (id) ON DELETE CASCADE,
+    position  SMALLINT     NOT NULL CHECK (position > 0),
+    name      TEXT         NOT NULL CHECK (name <> ''),
+    type      TEXT         NOT NULL
+              CHECK (type IN ('spice', 'fining', 'water_agent', 'herb', 'flavor', 'other')),
+    use       TEXT         NOT NULL CHECK (use IN ('mash', 'boil', 'primary', 'secondary', 'bottling')),
+    amount    NUMERIC(9,2) NOT NULL CHECK (amount > 0),
+    unit      TEXT         NOT NULL CHECK (unit IN ('g', 'ml', 'item')),
+    duration  SMALLINT     NOT NULL CHECK (duration >= 0),
+    notes     TEXT         NOT NULL DEFAULT '',
+    PRIMARY KEY (recipe_id, position),
+    CHECK (use <> 'bottling' OR duration = 0)
+);
+
 CREATE TABLE recipe_yeast (
     recipe_id         BIGINT       PRIMARY KEY REFERENCES recipe (id) ON DELETE CASCADE,
     yeast_id          BIGINT       REFERENCES yeast (id) ON DELETE SET NULL,
@@ -128,6 +145,9 @@ COMMENT ON COLUMN recipe_hop.hop_id      IS 'Catalog entry the hop came from; NU
 COMMENT ON COLUMN recipe_hop.country     IS 'Country where the hop is grown, ISO 3166-1 alpha-3';
 COMMENT ON COLUMN recipe_hop.alpha_acids IS 'Alpha acid content, as a decimal fraction (0.125 = 12.5%)';
 COMMENT ON COLUMN recipe_hop.duration    IS 'Boil time in minutes for boil, contact time in days for dry_hopping';
+
+COMMENT ON COLUMN recipe_misc.amount   IS 'Amount in unit: grams, milliliters or items (such as tablets)';
+COMMENT ON COLUMN recipe_misc.duration IS 'Minutes for mash and boil (boil time left when added), days for primary and secondary, 0 for bottling';
 
 COMMENT ON COLUMN recipe_yeast.yeast_id         IS 'Catalog entry the yeast came from; NULL for a custom one';
 COMMENT ON COLUMN recipe_yeast.quantity_g       IS 'Total amount pitched, in grams; NULL when not given';

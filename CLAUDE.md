@@ -37,7 +37,9 @@ database and bucket.
 - `pkg/measure/...`: measurement types (color, density, length, mass,
   pressure, temperature, volume), unit conversions and unit systems
   (`system`: metric or US display units).
-- `pkg/recipe`: the `Recipe` (named fermentables, hops and yeast, a copy of
+- `pkg/recipe`: the `Recipe` (named fermentables, hops, misc ingredients
+  (`Misc`: type, use, amount in g, ml or items, time; no catalog, no part
+  in the stats) and yeast, a copy of
   the equipment profile, the style) and `Recipe.Stats`, which feeds it to
   the subpackages. The subpackages hold only calculation data; names live
   here.
@@ -53,7 +55,8 @@ database and bucket.
   checklist (`Batch.Checklist`) is derived from the recipe and the marks the
   batch stores (ingredients bought, starter ready, estimated cost in cents).
   Its logbook (`batch.Log`) records the brew-day steps (`StepLog`), the boil
-  hops added (`HopAddition`, by index in the recipe) and the measurements
+  hops and misc added (`HopAddition`, `MiscAddition`, by index in the
+  recipe; `BrewReport.Boil` lists both) and the measurements
   (`Measurement`: stage, time, any of volume, temperature, pH and gravity,
   and an optional `Point` such as pre-boil or OG; a gravity in Brix is a
   refractometer reading) and the events (`Event`: pitch with the yeast
@@ -84,7 +87,7 @@ database and bucket.
   `List` shows the latest version of each recipe that matches a
   `recipe.Filter` (search by the name of the recipe, its style or BJCP code,
   or an ingredient; the style's slug). `Logbook` saves and
-  deletes the steps, hop additions, measurements, events and incidents of a
+  deletes the steps, hop and misc additions, measurements, events and incidents of a
   batch, and `Logbook.Report` builds its report with the recipe version it
   brews. Photos go through `PhotoStorage`: the app never sends the file to
   the backend. `Logbook.RequestPhotoUpload` returns a key
@@ -107,7 +110,7 @@ database and bucket.
   their catalog entry by `Slug` (empty for a custom one); `Recipe.Equipment.ID` is the profile it was
   copied from. A batch's number is the next of its recipe, computed in its
   `INSERT`; zero dates are NULL. `LogbookRepository` stores the log in
-  `batch_step`, `batch_hop_addition`, `batch_measurement`,
+  `batch_step`, `batch_hop_addition`, `batch_misc_addition`, `batch_measurement`,
   `batch_event`, `batch_incident` and `batch_incident_photo`, deleted with
   the batch; a measurement value not measured is NULL (0 °C is a value). Each recipe version is its own `recipe`
   row: `origin_id` is NULL in version 1 and read back as

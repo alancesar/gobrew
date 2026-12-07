@@ -75,16 +75,24 @@ func TestNewReport_ElapsedDone(t *testing.T) {
 func TestNewReport_Boil(t *testing.T) {
 	t.Parallel()
 
-	rec := withHops(paleAle())
+	rec := withMisc(withHops(paleAle()))
 	rec.Hops[0], rec.Hops[1] = rec.Hops[1], rec.Hops[0] // 15 min, then 60 min
 
-	log := batch.Log{HopAdditions: []batch.HopAddition{{Hop: 1, AddedAt: at(10, 15)}}}
+	log := batch.Log{
+		HopAdditions:  []batch.HopAddition{{Hop: 1, AddedAt: at(10, 15)}},
+		MiscAdditions: []batch.MiscAddition{{Misc: 1, AddedAt: at(11, 0)}},
+	}
 
-	got := report(t, batch.Batch{}, rec, log, at(10, 45)).Brew.Boil
-	want := []batch.BoilAddition{{Hop: 1, Minute: 60, AddedAt: at(10, 15)}, {Hop: 0, Minute: 15}}
+	got := report(t, batch.Batch{}, rec, log, at(11, 5)).Brew.Boil
+	want := []batch.BoilAddition{
+		{Ingredient: batch.HopIngredient, Index: 1, Minute: 60, AddedAt: at(10, 15)},
+		{Ingredient: batch.HopIngredient, Index: 0, Minute: 15},
+		{Ingredient: batch.MiscIngredient, Index: 1, Minute: 15, AddedAt: at(11, 0)},
+		{Ingredient: batch.MiscIngredient, Index: 2, Minute: 10},
+	}
 
 	if !slices.EqualFunc(got, want, func(a, b batch.BoilAddition) bool {
-		return a.Hop == b.Hop && a.Minute == b.Minute && a.AddedAt.Equal(b.AddedAt)
+		return a.Ingredient == b.Ingredient && a.Index == b.Index && a.Minute == b.Minute && a.AddedAt.Equal(b.AddedAt)
 	}) {
 		t.Errorf("Boil = %+v, want %+v", got, want)
 	}

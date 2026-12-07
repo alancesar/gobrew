@@ -288,6 +288,7 @@ func TestRecipeRepository_ListFilter(t *testing.T) {
 	named.Name = "Receita " + token + "r"
 	named.Fermentables[0].Name = "Malte " + token + "f"
 	named.Hops[0].Name = "Lúpulo " + token + "h"
+	named.Misc[0].Name = "Sal " + token + "m"
 	named.Yeast.Name = "Levedura " + token + "y"
 	named.Yeast.Product = token + "p"
 
@@ -334,6 +335,7 @@ func TestRecipeRepository_ListFilter(t *testing.T) {
 		{"ignores case and spaces", recipe.Filter{Search: "  RECEITA " + strings.ToUpper(token) + "R "}, []string{"named"}},
 		{"fermentable", recipe.Filter{Search: token + "f"}, []string{"named"}},
 		{"hop", recipe.Filter{Search: token + "h"}, []string{"named"}},
+		{"misc", recipe.Filter{Search: token + "m"}, []string{"named"}},
 		{"yeast name", recipe.Filter{Search: token + "y"}, []string{"named"}},
 		{"yeast product", recipe.Filter{Search: token + "p"}, []string{"named"}},
 		{"style name", recipe.Filter{Search: "american pale"}, []string{"named", "new"}},
@@ -383,6 +385,7 @@ func TestRecipeRepository_Update(t *testing.T) {
 	want.Equipment.Efficiency = 0.75
 	want.Fermentables = []recipe.Fermentable{created.Fermentables[1], created.Fermentables[0]}
 	want.Hops = created.Hops[:1]
+	want.Misc = created.Misc[1:]
 	want.Yeast.Starter = volume.Volume{}
 
 	if _, err := uc.Update(ctx, want); err != nil {
@@ -913,6 +916,11 @@ func paleDoQuintal(profile equipment.Profile) recipe.Recipe {
 			addition("Cascade", "", 30, 0.055, hop.BoilApplication, 5),
 			dryHop,
 		},
+		Misc: []recipe.Misc{
+			{Name: "Gypsum", Type: recipe.WaterAgentMisc, Use: recipe.MashMisc, Amount: 5.5, Unit: recipe.GramMisc, Time: 60},
+			{Name: "Whirlfloc", Type: recipe.FiningMisc, Use: recipe.BoilMisc, Amount: 1, Unit: recipe.ItemMisc, Time: 15,
+				Notes: "Meia pastilha basta"},
+		},
 		Yeast: recipe.Yeast{
 			Slug:         "fermentis-safale-american-ale-us-05",
 			Name:         "Safale American Ale",
@@ -994,6 +1002,10 @@ func assertIngredients(t *testing.T, got, want recipe.Recipe) {
 
 	if !reflect.DeepEqual(got.Hops, want.Hops) {
 		t.Errorf("hops = %+v, want %+v", got.Hops, want.Hops)
+	}
+
+	if !reflect.DeepEqual(got.Misc, want.Misc) {
+		t.Errorf("misc = %+v, want %+v", got.Misc, want.Misc)
 	}
 
 	if !reflect.DeepEqual(got.Yeast, want.Yeast) {

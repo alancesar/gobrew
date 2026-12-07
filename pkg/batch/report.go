@@ -11,6 +11,13 @@ import (
 	"gobrew/pkg/recipe/hop"
 )
 
+const (
+	// HopIngredient is a boil hop, in [recipe.Recipe.Hops].
+	HopIngredient BoilIngredient = "hop"
+	// MiscIngredient is a boil misc ingredient, in [recipe.Recipe.Misc].
+	MiscIngredient BoilIngredient = "misc"
+)
+
 var (
 	// brewDayPoints are the points measured on the brew day, in order.
 	brewDayPoints = []Point{PreBoilPoint, PostBoilPoint, OriginalPoint, FermenterPoint}
@@ -64,15 +71,21 @@ type (
 		Status StepStatus
 	}
 
-	// BoilAddition is a boil hop of the recipe and when it was added.
+	// BoilAddition is a boil hop or misc ingredient of the recipe and when
+	// it was added.
 	BoilAddition struct {
-		// Hop is the index of the hop in [recipe.Recipe.Hops].
-		Hop int
-		// Minute is the boil time left when the hop goes in.
+		Ingredient BoilIngredient
+		// Index is the index of the ingredient in [recipe.Recipe.Hops] or
+		// [recipe.Recipe.Misc].
+		Index int
+		// Minute is the boil time left when the ingredient goes in.
 		Minute int
-		// AddedAt is zero while the hop is not added.
+		// AddedAt is zero while the ingredient is not added.
 		AddedAt time.Time
 	}
+
+	// BoilIngredient is the list of the recipe a [BoilAddition] is in.
+	BoilIngredient string
 
 	// Comparison is a planned value and the actual one, nil while not
 	// measured.
@@ -191,8 +204,8 @@ func (l Log) wort(p Point, b Batch) *density.Density {
 	return &sg
 }
 
-// boilAdditions returns the boil hops of rec, from the longest, with the
-// time each was added.
+// boilAdditions returns the boil hops and misc of rec, from the longest
+// (hops first on a tie), with the time each was added.
 func boilAdditions(rec recipe.Recipe, log Log) []BoilAddition {
 	var additions []BoilAddition
 
@@ -201,10 +214,24 @@ func boilAdditions(rec recipe.Recipe, log Log) []BoilAddition {
 			continue
 		}
 
-		a := BoilAddition{Hop: i, Minute: h.Application.Duration}
+		a := BoilAddition{Ingredient: HopIngredient, Index: i, Minute: h.Application.Duration}
 
 		if j := slices.IndexFunc(log.HopAdditions, func(added HopAddition) bool { return added.Hop == i }); j >= 0 {
 			a.AddedAt = log.HopAdditions[j].AddedAt
+		}
+
+		additions = append(additions, a)
+	}
+
+	for i, m := range rec.Misc {
+		if m.Use != recipe.BoilMisc {
+			continue
+		}
+
+		a := BoilAddition{Ingredient: MiscIngredient, Index: i, Minute: m.Time}
+
+		if j := slices.IndexFunc(log.MiscAdditions, func(added MiscAddition) bool { return added.Misc == i }); j >= 0 {
+			a.AddedAt = log.MiscAdditions[j].AddedAt
 		}
 
 		additions = append(additions, a)
