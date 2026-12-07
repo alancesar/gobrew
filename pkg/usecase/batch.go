@@ -32,12 +32,14 @@ type (
 	// Batch creates, reads, updates and deletes batches.
 	Batch struct {
 		repository BatchRepository
+		photos     PhotoStorage
 	}
 )
 
-// NewBatch returns the batch use case on the repository.
-func NewBatch(repository BatchRepository) *Batch {
-	return &Batch{repository: repository}
+// NewBatch returns the batch use case on the repository, deleting the
+// photos of a deleted batch from the storage.
+func NewBatch(repository BatchRepository, photos PhotoStorage) *Batch {
+	return &Batch{repository: repository, photos: photos}
 }
 
 // Create validates the batch and stores it. It returns the batch with its new
@@ -108,11 +110,16 @@ func (u *Batch) Update(ctx context.Context, b batch.Batch) (batch.Batch, error) 
 	return u.Get(ctx, b.ID)
 }
 
-// Delete removes the batch with the ID, or returns an error wrapping
-// [ErrNotFound].
+// Delete removes the batch with the ID, with its logbook, then the photos
+// of its incidents. It returns an error wrapping [ErrNotFound], or the
+// error of the storage, the batch already removed.
 func (u *Batch) Delete(ctx context.Context, id int64) error {
 	if err := u.repository.Delete(ctx, id); err != nil {
 		return fmt.Errorf("delete batch %d: %w", id, err)
+	}
+
+	if err := u.photos.DeletePrefix(ctx, batchPhotoPrefix(id)); err != nil {
+		return fmt.Errorf("delete photos of batch %d: %w", id, err)
 	}
 
 	return nil

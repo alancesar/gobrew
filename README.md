@@ -18,8 +18,8 @@ npx skills install     # restore the agent skills pinned in skills-lock.json
 make build             # compile every package
 make test              # run the tests with the race detector (database tests are skipped)
 make lint              # run golangci-lint (.golangci.yml), then the file layout check (cmd/layout)
-make db-up             # start PostgreSQL (docker-compose.yml) loaded with seed/
-make test-integration  # run the repository tests against it (DATABASE_URL)
+make db-up             # start PostgreSQL loaded with seed/ and RustFS (docker-compose.yml)
+make test-integration  # run the repository and storage tests against them (DATABASE_URL, S3_*)
 make db-down           # stop it and drop its volume
 ```
 

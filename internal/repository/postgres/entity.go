@@ -179,6 +179,27 @@ type (
 		Hydrated    bool            `db:"hydrated"`
 	}
 
+	// incidentRow is a batch_incident row.
+	incidentRow struct {
+		ID          int64     `db:"id"`
+		BatchID     int64     `db:"batch_id"`
+		Stage       string    `db:"stage"`
+		OccurredAt  time.Time `db:"occurred_at"`
+		Title       string    `db:"title"`
+		Description string    `db:"description"`
+		Severity    string    `db:"severity"`
+	}
+
+	// photoRow is a batch_incident_photo row.
+	photoRow struct {
+		ID          int64     `db:"id"`
+		BatchID     int64     `db:"batch_id"`
+		IncidentID  int64     `db:"incident_id"`
+		Key         string    `db:"object_key"`
+		ContentType string    `db:"content_type"`
+		UploadedAt  time.Time `db:"uploaded_at"`
+	}
+
 	// catalogStyleRow is a row of the style catalog, with its ranges in the
 	// columns of styleRow.
 	catalogStyleRow struct {
@@ -376,6 +397,32 @@ func newEventRow(batchID int64, e batch.Event) eventRow {
 	}
 
 	return row
+}
+
+// newIncidentRow returns the row of the incident of the batch, without its
+// photos.
+func newIncidentRow(batchID int64, i batch.Incident) incidentRow {
+	return incidentRow{
+		ID:          i.ID,
+		BatchID:     batchID,
+		Stage:       string(i.Stage),
+		OccurredAt:  i.OccurredAt,
+		Title:       i.Title,
+		Description: i.Description,
+		Severity:    string(i.Severity),
+	}
+}
+
+// newPhotoRow returns the row of the photo of the incident of the batch.
+func newPhotoRow(batchID, incidentID int64, p batch.Photo) photoRow {
+	return photoRow{
+		ID:          p.ID,
+		BatchID:     batchID,
+		IncidentID:  incidentID,
+		Key:         p.Key,
+		ContentType: p.ContentType,
+		UploadedAt:  p.UploadedAt,
+	}
 }
 
 func (r equipmentRow) toDomain(id int64, name string) equipment.Profile {
@@ -583,6 +630,21 @@ func (r eventRow) toDomain() batch.Event {
 	}
 
 	return e
+}
+
+func (r incidentRow) toDomain() batch.Incident {
+	return batch.Incident{
+		ID:          r.ID,
+		Stage:       batch.Stage(r.Stage),
+		OccurredAt:  r.OccurredAt,
+		Title:       r.Title,
+		Description: r.Description,
+		Severity:    batch.Severity(r.Severity),
+	}
+}
+
+func (r photoRow) toDomain() batch.Photo {
+	return batch.Photo{ID: r.ID, Key: r.Key, ContentType: r.ContentType, UploadedAt: r.UploadedAt}
 }
 
 func (r catalogStyleRow) toDomain() catalog.Style {
