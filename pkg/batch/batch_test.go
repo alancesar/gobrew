@@ -13,6 +13,7 @@ import (
 	"gobrew/pkg/measure/volume"
 	"gobrew/pkg/recipe"
 	"gobrew/pkg/recipe/equipment"
+	"gobrew/pkg/recipe/fermentable"
 	"gobrew/pkg/recipe/hop"
 	"gobrew/pkg/recipe/style"
 	"gobrew/pkg/recipe/yeast"
@@ -245,10 +246,10 @@ func paleAle() recipe.Recipe {
 		},
 		Fermentables: []recipe.Fermentable{{
 			Name:     "Pale Ale",
+			Category: fermentable.GrainCategory,
 			Quantity: mass.NewInKilogram(4.5),
 			Color:    color.NewInLovibond(3),
 			PPG:      37,
-			Mashed:   true,
 		}},
 		Yeast: recipe.Yeast{
 			Name:         "US-05",

@@ -289,8 +289,8 @@ func (r *RecipeRepository) load(ctx context.Context, rows []recipeRow) ([]recipe
 
 	var fermentables []fermentableRow
 	if err := r.selectIn(ctx, &fermentables, `
-		SELECT rf.recipe_id, rf.position, f.slug, rf.name, rf.maltster, rf.country, rf.quantity_g,
-		       rf.color, rf.ppg, rf.mashed, rf.late_addition
+		SELECT rf.recipe_id, rf.position, f.slug, rf.name, rf.category, rf.maltster, rf.country,
+		       rf.quantity_g, rf.color, rf.ppg, rf.late_addition
 		FROM recipe_fermentable rf
 		LEFT JOIN fermentable f ON f.id = rf.fermentable_id
 		WHERE rf.recipe_id IN (?) ORDER BY rf.recipe_id, rf.position`, ids); err != nil {
@@ -449,21 +449,21 @@ func insertIngredients(ctx context.Context, tx *sqlx.Tx, id int64, rec recipe.Re
 				Position:      i + 1,
 				FermentableID: catalogID(catalog, f.Slug),
 				Name:          f.Name,
+				Category:      string(f.Category),
 				Maltster:      nullString(f.Maltster),
 				Country:       nullString(f.Country),
 				Quantity:      f.Quantity.InGrams(),
 				Color:         f.Color.InLovibond(),
 				PPG:           f.PPG,
-				Mashed:        f.Mashed,
 				LateAddition:  f.LateAddition,
 			}
 		}
 
 		if _, err := tx.NamedExecContext(ctx, `
-			INSERT INTO recipe_fermentable (recipe_id, position, fermentable_id, name, maltster, country,
-			                                quantity_g, color, ppg, mashed, late_addition)
-			VALUES (:recipe_id, :position, :fermentable_id, :name, :maltster, :country,
-			        :quantity_g, :color, :ppg, :mashed, :late_addition)`, rows); err != nil {
+			INSERT INTO recipe_fermentable (recipe_id, position, fermentable_id, name, category, maltster,
+			                                country, quantity_g, color, ppg, late_addition)
+			VALUES (:recipe_id, :position, :fermentable_id, :name, :category, :maltster,
+			        :country, :quantity_g, :color, :ppg, :late_addition)`, rows); err != nil {
 			return fmt.Errorf("insert fermentables: %w", err)
 		}
 	}

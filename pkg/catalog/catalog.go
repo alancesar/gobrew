@@ -4,6 +4,7 @@ package catalog
 
 import (
 	"gobrew/pkg/measure/color"
+	"gobrew/pkg/recipe/fermentable"
 	"gobrew/pkg/recipe/style"
 	"gobrew/pkg/recipe/yeast"
 )
@@ -83,15 +84,13 @@ type (
 	Fermentable struct {
 		Slug     string
 		Name     string
-		Category string
+		Category fermentable.Category
 		Type     string
 		Country  string
 		// Color is the malt color rating, in °L.
 		Color color.Color
 		// PPG is the gravity points per pound per US gallon.
 		PPG float64
-		// Mashed reports whether the ingredient goes through the mash.
-		Mashed bool
 	}
 
 	// Yeast is a yeast strain, or a blend of strains and bacteria, as a
@@ -141,7 +140,7 @@ type (
 	// fermentable. Search is a case-insensitive part of the name.
 	FermentableFilter struct {
 		Search   string
-		Category string
+		Category fermentable.Category
 		Type     string
 	}
 

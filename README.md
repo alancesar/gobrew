@@ -70,8 +70,8 @@ $$GU = \frac{\sum PPG \times lb \times (E \text{ if mashed})}{V}$$
 
 ```go
 grist := fermentable.List{
-	{PPG: 35, Quantity: mass.NewInPound(10), Mashed: true},
-	{PPG: 46, Quantity: mass.NewInPound(1), LateAddition: true},
+	{Category: fermentable.GrainCategory, PPG: 35, Quantity: mass.NewInPound(10)},
+	{Category: fermentable.SugarCategory, PPG: 46, Quantity: mass.NewInPound(1), LateAddition: true},
 }
 
 g := grist.ExpectedGravity(fermentable.GravityRequest{

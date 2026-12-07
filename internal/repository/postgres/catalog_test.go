@@ -170,13 +170,13 @@ func TestCatalogRepository_Fermentables(t *testing.T) {
 	ctx := t.Context()
 	uc := usecase.NewCatalog(postgres.NewCatalogRepository(open(t)))
 
-	got, err := uc.GetFermentable(ctx, "agraria-pale-ale-malt-bra")
+	got, err := uc.GetFermentable(ctx, "agrria-pale-ale-malt")
 	if err != nil {
 		t.Fatalf("GetFermentable() error = %v", err)
 	}
 
-	if got.Category != "Grain" || got.Type != "Base malt" || got.Country != "BRA" || !got.Mashed || got.PPG <= 0 {
-		t.Errorf("GetFermentable() = %+v, want a mashed Brazilian base malt", got)
+	if got.Category != "Grain" || got.Type != "Base malt" || got.Country != "BRA" || got.PPG <= 0 {
+		t.Errorf("GetFermentable() = %+v, want a Brazilian grain base malt", got)
 	}
 
 	crystal, err := uc.ListFermentables(ctx, catalog.FermentableFilter{Search: "caramel", Type: "Crystal malt"})

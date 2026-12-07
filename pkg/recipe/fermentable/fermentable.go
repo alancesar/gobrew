@@ -31,18 +31,29 @@ import (
 	"gobrew/pkg/measure/volume"
 )
 
+// Supported fermentable categories. Grains and adjuncts go through the mash;
+// extracts, sugars and fruits do not.
+const (
+	AdjunctCategory       Category = "Adjunct"
+	DryExtractCategory    Category = "Dry Extract"
+	FruitCategory         Category = "Fruit"
+	GrainCategory         Category = "Grain"
+	LiquidExtractCategory Category = "Liquid Extract"
+	SugarCategory         Category = "Sugar"
+)
+
 type (
+	// Category classifies a fermentable ingredient.
+	Category string
+
 	// Fermentable is a single fermentable ingredient in a recipe.
 	Fermentable struct {
+		Category Category
 		Quantity mass.Mass
 		Color    color.Color
 		// PPG is the gravity points per pound per US gallon, usually given by the
 		// maltster (e.g. 37 for a typical pale malt).
 		PPG float64
-		// Mashed reports whether the ingredient goes through the mash. Only
-		// mashed ingredients are affected by the brewhouse efficiency; sugars
-		// and extracts added to the boil are not.
-		Mashed bool
 		// LateAddition reports whether the ingredient is added during the boil,
 		// after the pre-boil reading (e.g. sugar or extract). It is left out of
 		// the pre-boil gravity and counted in the end-of-boil and original
@@ -166,6 +177,13 @@ func (fl List) ExpectedColor(batchSize volume.Volume) color.Color {
 	return color.NewInSRM(1.4922 * math.Pow(mcu, 0.6859))
 }
 
+// Mashed reports whether the ingredient goes through the mash. Only grains
+// and adjuncts are affected by the brewhouse efficiency; sugars, fruits and
+// extracts are not.
+func (f Fermentable) Mashed() bool {
+	return f.Category == GrainCategory || f.Category == AdjunctCategory
+}
+
 // GravityUnits returns the gravity units (GU, (SG − 1) × 1000) the
 // ingredient adds to a wort of volume v. A zero v gives ±Inf or NaN.
 func (c Contribution) GravityUnits(v volume.Volume) float64 {
@@ -204,7 +222,7 @@ func (fl List) Contributions(efficiency float64) []Contribution {
 // applying efficiency only if it is mashed.
 func (f Fermentable) points(efficiency float64) float64 {
 	p := f.PPG * f.Quantity.InPounds()
-	if f.Mashed {
+	if f.Mashed() {
 		p *= efficiency
 	}
 
@@ -219,7 +237,7 @@ func (fl List) split(preBoil bool) (mashed, notMashed float64) {
 			continue
 		}
 
-		if f.Mashed {
+		if f.Mashed() {
 			mashed += f.points(1)
 		} else {
 			notMashed += f.points(1)

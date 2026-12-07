@@ -47,7 +47,7 @@ FROM hop h`
 
 	selectFermentable = `
 SELECT f.slug, f.name, fc.name AS category, ft.name AS type, f.country,
-       f.color, f.ppg, f.mashed
+       f.color, f.ppg
 FROM fermentable f
 JOIN fermentable_category fc ON fc.id = f.category_id
 JOIN fermentable_type ft ON ft.id = f.type_id`
@@ -163,7 +163,7 @@ WHERE ($1 = '' OR f.name ILIKE $2)
   AND ($3 = '' OR fc.name = $3)
   AND ($4 = '' OR ft.name = $4)
 ORDER BY f.name, f.slug`,
-		filter.Search, likePattern(filter.Search), filter.Category, filter.Type); err != nil {
+		filter.Search, likePattern(filter.Search), string(filter.Category), filter.Type); err != nil {
 		return nil, fmt.Errorf("select fermentables: %w", err)
 	}
 

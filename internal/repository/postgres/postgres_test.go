@@ -19,6 +19,7 @@ import (
 	"gobrew/pkg/numeric"
 	"gobrew/pkg/recipe"
 	"gobrew/pkg/recipe/equipment"
+	"gobrew/pkg/recipe/fermentable"
 	"gobrew/pkg/recipe/hop"
 	"gobrew/pkg/recipe/style"
 	"gobrew/pkg/recipe/yeast"
@@ -771,10 +772,10 @@ func malt(name, maltster, country string, kg, lovibond, ppg float64) recipe.Ferm
 		Name:     name,
 		Maltster: maltster,
 		Country:  country,
+		Category: fermentable.GrainCategory,
 		Quantity: mass.NewInKilogram(kg),
 		Color:    color.NewInLovibond(lovibond),
 		PPG:      ppg,
-		Mashed:   true,
 	}
 }
 
@@ -795,14 +796,14 @@ func addition(name, country string, grams, alpha float64, app hop.ApplicationTyp
 // the catalog.
 func paleDoQuintal(profile equipment.Profile) recipe.Recipe {
 	sugar := malt("Açúcar invertido", "", "", 0.3, 1, 46)
-	sugar.Mashed = false
+	sugar.Category = fermentable.SugarCategory
 	sugar.LateAddition = true
 
 	pale := malt("Pale Ale", "Crisp", "GBR", 4.5, 3, 37)
-	pale.Slug = "crisp-malting-pale-ale-gbr"
+	pale.Slug = "crisp-pale-ale"
 
 	crystal := malt("Crystal 40", "Briess", "USA", 0.4, 40, 34)
-	crystal.Slug = "briess-caramel-malt-40l-usa"
+	crystal.Slug = "briess-caramel-malt-40l"
 
 	magnum := addition("Magnum", "DEU", 20, 0.12, hop.BoilApplication, 60)
 	magnum.Slug = "magnum"

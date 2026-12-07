@@ -1,0 +1,189 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+const (
+	// sgMin and sgMax delimit specific gravity values accidentally entered in the
+	// PPG column (1.032, 1.037), distinct from low-PPG fruits like Tomato (1.25).
+	sgMin = 1.0
+	sgMax = 1.2
+)
+
+var (
+	// countries maps the country names on Brewer's Friend to ISO 3166-1 alpha-3.
+	countries = map[string]string{
+		"":               "",
+		"Argentina":      "ARG",
+		"Australia":      "AUS",
+		"Belgium":        "BEL",
+		"Brazil":         "BRA",
+		"Canada":         "CAN",
+		"Chile":          "CHL",
+		"Finland":        "FIN",
+		"France":         "FRA",
+		"Germany":        "DEU",
+		"Ireland":        "IRL",
+		"Netherlands":    "NLD",
+		"New Zealand":    "NZL",
+		"Spain":          "ESP",
+		"United Kingdom": "GBR",
+		"United States":  "USA",
+	}
+
+	categories = map[string]bool{
+		"Adjunct":        true,
+		"Dry Extract":    true,
+		"Fruit":          true,
+		"Grain":          true,
+		"Liquid Extract": true,
+		"Sugar":          true,
+	}
+
+	types = map[string]bool{
+		"Acidulated malt":  true,
+		"Base malt":        true,
+		"Crystal malt":     true,
+		"Extract":          true,
+		"Fruit":            true,
+		"Gluten-free malt": true,
+		"Honey":            true,
+		"Juice":            true,
+		"Other":            true,
+		"Puree":            true,
+		"Raw":              true,
+		"Roasted malt":     true,
+		"Smoked malt":      true,
+		"Specialty malt":   true,
+		"Sugar":            true,
+	}
+
+	// overrides fixes rows whose source category or type is missing or wrong.
+	overrides = map[string][2]string{
+		"coopers-pale-ale-kit": {"Liquid Extract", "Extract"},
+	}
+
+	nonSlug   = regexp.MustCompile(`[^a-z0-9]+`)
+	validSlug = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+)
+
+type (
+	// Catalog is the fermentable catalog to insert, sorted by slug.
+	Catalog struct {
+		Fermentables []Fermentable
+		// Dropped lists the rows left out as invalid, one per row.
+		Dropped []string
+	}
+
+	// Fermentable is a catalog entry. An empty Country is NULL.
+	Fermentable struct {
+		Slug     string
+		Name     string
+		Category string
+		Type     string
+		Country  string
+		Color    int
+		PPG      float64
+	}
+)
+
+func newFermentable(p Page) (Fermentable, string, error) {
+	slug, err := cleanSlug(p.Slug)
+	if err != nil {
+		return Fermentable{}, "", err
+	}
+
+	if p.Name == "" {
+		return Fermentable{}, "", errors.New("empty name")
+	}
+
+	country, ok := countries[p.Country]
+	if !ok {
+		return Fermentable{}, "", fmt.Errorf("unknown country %q", p.Country)
+	}
+
+	category, kind := p.Category, p.Type
+	if fixed, ok := overrides[slug]; ok {
+		category, kind = fixed[0], fixed[1]
+	}
+
+	if !categories[category] {
+		return Fermentable{}, "", fmt.Errorf("unknown category %q", category)
+	}
+
+	if !types[kind] {
+		return Fermentable{}, "", fmt.Errorf("unknown type %q", kind)
+	}
+
+	color, err := strconv.Atoi(p.Color)
+	if err != nil || color < 0 {
+		return Fermentable{}, "", fmt.Errorf("invalid color %q", p.Color)
+	}
+
+	ppg, err := strconv.ParseFloat(p.PPG, 64)
+	if err != nil || ppg < 0 {
+		return Fermentable{}, "", fmt.Errorf("invalid ppg %q", p.PPG)
+	}
+
+	if ppg > sgMin && ppg < sgMax {
+		return Fermentable{Slug: slug}, fmt.Sprintf("ppg %s looks like specific gravity", p.PPG), nil
+	}
+
+	return Fermentable{
+		Slug:     slug,
+		Name:     p.Name,
+		Category: category,
+		Type:     kind,
+		Country:  country,
+		Color:    color,
+		PPG:      math.Round(ppg*100) / 100,
+	}, "", nil
+}
+
+// Build turns the extracted pages into the catalog. Rows with an SG-like PPG
+// are left out and listed in Dropped; unknown countries, categories, types,
+// invalid numbers or repeated slugs are errors.
+func Build(pages []Page) (Catalog, error) {
+	var c Catalog
+
+	slugs := make(map[string]bool, len(pages))
+
+	for _, p := range pages {
+		f, dropReason, err := newFermentable(p)
+		if err != nil {
+			return Catalog{}, fmt.Errorf("%s: %w", p.Slug, err)
+		}
+
+		if dropReason != "" {
+			c.Dropped = append(c.Dropped, f.Slug+": "+dropReason)
+			continue
+		}
+
+		if slugs[f.Slug] {
+			return Catalog{}, fmt.Errorf("%s: slug repeated", f.Slug)
+		}
+
+		slugs[f.Slug] = true
+		c.Fermentables = append(c.Fermentables, f)
+	}
+
+	slices.SortFunc(c.Fermentables, func(a, b Fermentable) int { return strings.Compare(a.Slug, b.Slug) })
+
+	return c, nil
+}
+
+func cleanSlug(raw string) (string, error) {
+	slug := strings.Trim(nonSlug.ReplaceAllString(strings.ToLower(raw), "-"), "-")
+	if !validSlug.MatchString(slug) {
+		return "", fmt.Errorf("invalid slug %q", raw)
+	}
+
+	return slug, nil
+}
