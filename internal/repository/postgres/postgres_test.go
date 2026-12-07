@@ -5,6 +5,8 @@ import (
 	"os"
 	"reflect"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -242,7 +244,7 @@ func TestRecipeRepository_List(t *testing.T) {
 		ids = append(ids, created.ID)
 	}
 
-	list, err := uc.List(ctx)
+	list, err := uc.List(ctx, recipe.Filter{})
 	if err != nil {
 		t.Fatalf("List() error = %v", err)
 	}
@@ -267,6 +269,96 @@ func TestRecipeRepository_List(t *testing.T) {
 
 	if !slices.IsSortedFunc(list, func(a, b recipe.Recipe) int { return int(a.Origin - b.Origin) }) {
 		t.Error("List() is not ordered by origin")
+	}
+}
+
+// TestRecipeRepository_ListFilter checks the search by recipe, style and
+// ingredient name, and the style filter. The tests share the database, so
+// the recipes carry a token of their own.
+func TestRecipeRepository_ListFilter(t *testing.T) {
+	t.Parallel()
+
+	db := open(t)
+	ctx := t.Context()
+	recipes := usecase.NewRecipe(postgres.NewRecipeRepository(db))
+	batches := usecase.NewBatch(postgres.NewBatchRepository(db))
+	token := "q" + strconv.FormatInt(time.Now().UnixNano(), 36)
+
+	named := paleDoQuintal(biab())
+	named.Name = "Receita " + token + "r"
+	named.Fermentables[0].Name = "Malte " + token + "f"
+	named.Hops[0].Name = "Lúpulo " + token + "h"
+	named.Yeast.Name = "Levedura " + token + "y"
+	named.Yeast.Product = token + "p"
+
+	percent := paleDoQuintal(biab())
+	percent.Name = "Outra 100% " + token + "w"
+	percent.Style = style.Style{}
+
+	old := paleDoQuintal(biab())
+	old.Name = "Velha " + token + "v"
+
+	ids := map[string]int64{}
+
+	for key, r := range map[string]recipe.Recipe{"named": named, "percent": percent, "old": old} {
+		created, err := recipes.Create(ctx, r)
+		if err != nil {
+			t.Fatalf("Create(%s) error = %v", r.Name, err)
+		}
+
+		ids[key] = created.ID
+	}
+
+	// The old recipe gets a batch, so its update is a new version.
+	if _, err := batches.Create(ctx, batch.Batch{RecipeID: ids["old"]}); err != nil {
+		t.Fatalf("Create(batch) error = %v", err)
+	}
+
+	old.ID = ids["old"]
+	old.Name = "Nova " + token + "n"
+
+	next, err := recipes.Update(ctx, old)
+	if err != nil {
+		t.Fatalf("Update(old) error = %v", err)
+	}
+
+	ids["new"] = next.ID
+
+	tests := []struct {
+		name   string
+		filter recipe.Filter
+		want   []string
+	}{
+		{"no filter", recipe.Filter{}, []string{"named", "percent", "new"}},
+		{"recipe name", recipe.Filter{Search: token + "r"}, []string{"named"}},
+		{"ignores case and spaces", recipe.Filter{Search: "  RECEITA " + strings.ToUpper(token) + "R "}, []string{"named"}},
+		{"fermentable", recipe.Filter{Search: token + "f"}, []string{"named"}},
+		{"hop", recipe.Filter{Search: token + "h"}, []string{"named"}},
+		{"yeast name", recipe.Filter{Search: token + "y"}, []string{"named"}},
+		{"yeast product", recipe.Filter{Search: token + "p"}, []string{"named"}},
+		{"style name", recipe.Filter{Search: "american pale"}, []string{"named", "new"}},
+		{"BJCP code", recipe.Filter{Search: "18b"}, []string{"named", "new"}},
+		{"catalog ingredient", recipe.Filter{Search: "crystal 40"}, []string{"named", "percent", "new"}},
+		{"percent sign", recipe.Filter{Search: "0% " + token + "w"}, []string{"percent"}},
+		{"wildcards escaped", recipe.Filter{Search: "1_0%"}, nil},
+		{"latest version only", recipe.Filter{Search: token + "v"}, nil},
+		{"latest version", recipe.Filter{Search: token + "n"}, []string{"new"}},
+		{"style", recipe.Filter{Style: "american-pale-ale"}, []string{"named", "new"}},
+		{"style and search", recipe.Filter{Search: token + "w", Style: "american-pale-ale"}, nil},
+	}
+
+	for _, tt := range tests {
+		list, err := recipes.List(ctx, tt.filter)
+		if err != nil {
+			t.Fatalf("%s: List(%+v) error = %v", tt.name, tt.filter, err)
+		}
+
+		for key, id := range ids {
+			listed := slices.ContainsFunc(list, func(r recipe.Recipe) bool { return r.ID == id })
+			if want := slices.Contains(tt.want, key); listed != want {
+				t.Errorf("%s: List(%+v) lists %s = %t, want %t", tt.name, tt.filter, key, listed, want)
+			}
+		}
 	}
 }
 
@@ -685,7 +777,7 @@ func TestRecipeRepository_ListVersions(t *testing.T) {
 		ids = append(ids, next.ID)
 	}
 
-	list, err := recipes.List(ctx)
+	list, err := recipes.List(ctx, recipe.Filter{})
 	if err != nil {
 		t.Fatalf("List() error = %v", err)
 	}

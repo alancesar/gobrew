@@ -71,7 +71,9 @@ database.
   `Recipe.ListVersions`), the repository interfaces, `ErrNotFound` and
   `ErrInUse`. A recipe with batches is not changed or deleted: `Update`
   stores it as its next version (`Recipe.Version`, `Recipe.Origin`), and
-  `List` shows the latest version of each recipe. `Logbook` saves and
+  `List` shows the latest version of each recipe that matches a
+  `recipe.Filter` (search by the name of the recipe, its style or BJCP code,
+  or an ingredient; the style's slug). `Logbook` saves and
   deletes the steps, hop additions and measurements of a batch, and
   `Logbook.Report` builds its report with the recipe version it brews.
   `Catalog` only reads:

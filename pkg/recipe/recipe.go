@@ -87,6 +87,16 @@ type (
 		Notes        string
 	}
 
+	// Filter selects recipes. Zero fields match every recipe. Search is a
+	// case-insensitive part of the recipe's name, of its style's name, the
+	// style's BJCP code ("18b"), or a part of the name of a fermentable,
+	// hop or yeast, or of the yeast's product code. Style is the slug of
+	// the style.
+	Filter struct {
+		Search string
+		Style  string
+	}
+
 	// Stats are the estimated vital statistics of a recipe. Values are not
 	// rounded.
 	Stats struct {
