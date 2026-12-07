@@ -240,7 +240,7 @@ pass today (`make test`). Items are grouped by kind; each names the file.
    `GravityRequest.PostBoilVolume`; `Gravity.PostBoil` feeds the IBU (TODO.md,
    item 11).
 5. ✅ **Boil sugars before the boil** (`fermentable/fermentable.go`):
-   `ExpectedPreBoilGravity` counts ingredients with `Mashed: false` (sugars,
+   `ExpectedPreBoilGravity` counts ingredients that are not mashed (sugars,
    extracts), which are usually added during the boil and are not in the
    pre-boil reading (03, 08). This needs a "when added" field, or excluding
    them from the pre-boil gravity. *Done:* `Fermentable.LateAddition`.

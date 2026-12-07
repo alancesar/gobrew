@@ -16,9 +16,27 @@ still **open**.
 Brewer's Friend's fermentables table saved on 2026-12-06 (1,535 rows; 1,533
 kept). The earlier `../data/homebrew/*.json` export was dropped.
 
-`mashed` is not stored on the catalog table: `fermentable_schema.sql` drops the
-column and `CatalogRepository` computes `Mashed` from the category (`Grain` and
-`Adjunct`).
+`mashed` is not stored: `fermentable_schema.sql` drops the column, and
+`fermentable.Fermentable.Mashed` derives it from the category (`Grain` and
+`Adjunct`). This matches the `mashed` flag of the earlier export for every row.
+
+### Accented letters lost in slugs
+
+Brewer's Friend's URLs drop or replace accented letters, and the slugs keep
+them as they are: `agrria-pale-ale-malt` (Agrária),
+`castle-malting-ch-teau-abbey` (Château),
+`candi-syrup-belgian-candi-syrup-brun-l-ger` (Léger),
+`canada-malting-qubcoise-malt` (Québécoise).
+
+- **Open:** decide whether to derive these slugs from the name instead.
+
+### Non-mashed ingredients in the Adjunct category
+
+`fi-raspberry-puree` (Adjunct / Puree) and
+`us-pb2-dehydrated-peanut-butter` (Adjunct / Other) are counted as mashed,
+so the brewhouse efficiency applies to them. The earlier export did the same.
+
+- **Open:** reclassify them (Fruit for the puree) or override `Mashed`.
 
 ### Records without a category
 

@@ -148,6 +148,7 @@ func TestBuild_Errors(t *testing.T) {
 		"invalid ppg":      {{Slug: "a", Name: "A", Country: "Spain", Category: "Grain", Type: "Base malt", Color: "2", PPG: "bad"}},
 		"repeated slug":    {base, base},
 		"empty name":       {{Slug: "a", Name: "", Country: "", Category: "Grain", Type: "Base malt", Color: "2", PPG: "37"}},
+		"invalid slug":     {{Slug: "---", Name: "A", Country: "Spain", Category: "Grain", Type: "Base malt", Color: "2", PPG: "37"}},
 	}
 
 	for name, pages := range cases {
