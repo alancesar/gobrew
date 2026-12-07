@@ -83,7 +83,7 @@ screen.
   the starter is "dispensado" for a dry yeast or a recipe without one: both
   come from the recipe. The batch stores only what is marked by hand
   (`IngredientsBought`, `StarterReady`) and `EstimatedCost`, in cents.
-- 🟡 **Catalogs** (sidebar "Catálogos"): styles, hops, fermentables, yeasts
+- ✅ **Catalogs** (sidebar "Catálogos"): styles, hops, fermentables, yeasts
   and glassware are read, never written, with `usecase.Catalog` in
   `postgres.CatalogRepository`, as the types of `pkg/catalog`. Each catalog
   is listed with a search by name (styles also by BJCP code, hops by
@@ -100,8 +100,14 @@ screen.
   recipe's yeast refers to its entry by slug. A fermentable's catalog name
   keeps its maltster ("BA Malt - Pilsen"), as Brewer's Friend gives it; the
   recipe stores the maltster on its own (`recipe.Fermentable.Maltster`).
-  Missing: the search of screen 01 across recipes, styles and ingredients
-  at once ("Buscar receita, estilo ou ingrediente").
+- ✅ **Recipe search** (01 "Buscar receita, estilo ou ingrediente", 06):
+  `usecase.Recipe.List` takes a `recipe.Filter`. Its search matches the
+  recipe's name, its style's name or BJCP code, and the names the recipe
+  stores for its fermentables, hops and yeast (and the yeast's product
+  code), so custom ingredients match too. Its style filter (the "Estilo"
+  button) matches the style's slug. Only the latest version of each recipe is
+  matched. The "Status" filter is derived from the batches and belongs to
+  the app.
 - ✅ **Glassware per style** (09): `style.glassware_id` is seeded for 61
   styles. The other 66, and a recipe without a style, are served in the
   default glass, the Shaker (caldereta, American pint), marked by
@@ -189,10 +195,10 @@ charts (TODO.md, item 17).
    repositories), recipe versions once a batch uses it, the pre-brew
    checklist and estimated cost, the brew-day logbook (steps, hop additions,
    measurements, planned vs. actual), glassware per style with a default
-   glass; 🟡 read-only catalogs (styles, hops, fermentables, yeasts,
-   glassware);
-   fermentation events, incidents, packaging,
-   tasting; "misc" recipe ingredients (Whirlfloc, nutrients).
+   glass, read-only catalogs (styles, hops, fermentables, yeasts,
+   glassware), the recipe search of screen 01; ❌ fermentation events,
+   incidents, packaging, tasting; "misc" recipe ingredients (Whirlfloc,
+   nutrients).
 3. API, then the web and mobile app.
 
 ## Code review: what can be fixed in code

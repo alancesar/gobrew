@@ -37,10 +37,12 @@ type (
 	}
 
 	// recipes is an in-memory recipe repository with versions; used holds
-	// the IDs of the recipes that have batches.
+	// the IDs of the recipes that have batches, and filter the last filter
+	// List was given.
 	recipes struct {
 		memory[recipe.Recipe]
-		used map[int64]bool
+		used   map[int64]bool
+		filter recipe.Filter
 	}
 )
 
@@ -169,7 +171,9 @@ func (m *recipes) CreateVersion(ctx context.Context, r recipe.Recipe) (int64, in
 	return id, r.Version, nil
 }
 
-func (m *recipes) List(ctx context.Context) ([]recipe.Recipe, error) {
+func (m *recipes) List(ctx context.Context, filter recipe.Filter) ([]recipe.Recipe, error) {
+	m.filter = filter
+
 	all, err := m.memory.List(ctx)
 	if err != nil {
 		return nil, err
@@ -373,7 +377,7 @@ func TestRecipe(t *testing.T) {
 		t.Errorf("Get(2) error = %v, want %v", err, usecase.ErrNotFound)
 	}
 
-	if list, err := uc.List(ctx); err != nil || len(list) != 1 {
+	if list, err := uc.List(ctx, recipe.Filter{}); err != nil || len(list) != 1 {
 		t.Errorf("List() = %d recipes, %v; want 1, nil", len(list), err)
 	}
 }
@@ -481,6 +485,21 @@ func TestRecipe_UpdateUsed(t *testing.T) {
 	}
 }
 
+func TestRecipe_List(t *testing.T) {
+	t.Parallel()
+
+	repository := newRecipes()
+	uc := usecase.NewRecipe(repository)
+
+	if _, err := uc.List(t.Context(), recipe.Filter{Search: "  pale ale ", Style: "american-ipa"}); err != nil {
+		t.Fatalf("List() error = %v", err)
+	}
+
+	if want := (recipe.Filter{Search: "pale ale", Style: "american-ipa"}); repository.filter != want {
+		t.Errorf("List() filter = %+v, want %+v", repository.filter, want)
+	}
+}
+
 func TestRecipe_ListVersions(t *testing.T) {
 	t.Parallel()
 
@@ -503,7 +522,7 @@ func TestRecipe_ListVersions(t *testing.T) {
 		}
 	}
 
-	if list, err := uc.List(ctx); err != nil || len(list) != 1 || list[0].ID != last.ID {
+	if list, err := uc.List(ctx, recipe.Filter{}); err != nil || len(list) != 1 || list[0].ID != last.ID {
 		t.Errorf("List() = %v, %v; want only the latest version", list, err)
 	}
 

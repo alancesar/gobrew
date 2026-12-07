@@ -235,11 +235,23 @@ func (r *RecipeRepository) Get(ctx context.Context, id int64) (recipe.Recipe, er
 	return recipes[0], nil
 }
 
-// List returns the latest version of every recipe, ordered by origin.
-func (r *RecipeRepository) List(ctx context.Context) ([]recipe.Recipe, error) {
+// List returns the latest version of every recipe that matches the filter,
+// ordered by origin. The search matches part of the recipe's name, of its
+// style's name, of the name of a fermentable, hop or yeast or of the yeast's
+// product code, or the whole BJCP code, ignoring case; the style is matched
+// by slug. Only the latest version is matched: a recipe is not listed for
+// what an older version had.
+func (r *RecipeRepository) List(ctx context.Context, filter recipe.Filter) ([]recipe.Recipe, error) {
 	var rows []recipeRow
-	if err := r.db.SelectContext(ctx, &rows,
-		selectRecipe+" WHERE "+latestVersion+" ORDER BY COALESCE(r.origin_id, r.id)"); err != nil {
+	if err := r.db.SelectContext(ctx, &rows, selectRecipe+" WHERE "+latestVersion+`
+  AND ($1 = '' OR r.name ILIKE $2 OR s.name ILIKE $2 OR s.bjcp_id = upper($1)
+       OR EXISTS (SELECT 1 FROM recipe_fermentable rf WHERE rf.recipe_id = r.id AND rf.name ILIKE $2)
+       OR EXISTS (SELECT 1 FROM recipe_hop rh WHERE rh.recipe_id = r.id AND rh.name ILIKE $2)
+       OR EXISTS (SELECT 1 FROM recipe_yeast ry WHERE ry.recipe_id = r.id
+                  AND (ry.name ILIKE $2 OR ry.product ILIKE $2)))
+  AND ($3 = '' OR s.slug = $3)
+ORDER BY COALESCE(r.origin_id, r.id)`,
+		filter.Search, likePattern(filter.Search), filter.Style); err != nil {
 		return nil, fmt.Errorf("select recipes: %w", err)
 	}
 

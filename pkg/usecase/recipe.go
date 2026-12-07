@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"gobrew/pkg/recipe"
 	"gobrew/pkg/recipe/style"
@@ -23,8 +24,9 @@ type (
 		// Get returns the recipe with the ID, with its style's ranges, or an
 		// error wrapping [ErrNotFound].
 		Get(ctx context.Context, id int64) (recipe.Recipe, error)
-		// List returns the latest version of every recipe, ordered by origin.
-		List(ctx context.Context) ([]recipe.Recipe, error)
+		// List returns the latest version of every recipe that matches the
+		// filter, ordered by origin.
+		List(ctx context.Context, filter recipe.Filter) ([]recipe.Recipe, error)
 		// ListVersions returns every version of the recipe with the ID,
 		// ordered by version, or an error wrapping [ErrNotFound].
 		ListVersions(ctx context.Context, id int64) ([]recipe.Recipe, error)
@@ -78,9 +80,12 @@ func (u *Recipe) Get(ctx context.Context, id int64) (recipe.Recipe, error) {
 	return r, nil
 }
 
-// List returns the latest version of every recipe, ordered by origin.
-func (u *Recipe) List(ctx context.Context) ([]recipe.Recipe, error) {
-	recipes, err := u.repository.List(ctx)
+// List returns the latest version of every recipe that matches the filter,
+// ordered by origin. Spaces around the search are ignored.
+func (u *Recipe) List(ctx context.Context, filter recipe.Filter) ([]recipe.Recipe, error) {
+	filter.Search = strings.TrimSpace(filter.Search)
+
+	recipes, err := u.repository.List(ctx, filter)
 	if err != nil {
 		return nil, fmt.Errorf("list recipes: %w", err)
 	}
