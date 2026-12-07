@@ -566,3 +566,33 @@ derived.
 - **Steps:** the seven brew-day steps store a start and a completion time;
   the status (pending, current, done), the count done and the time elapsed
   are derived.
+
+## 18. Batch logbook: fermentation — **decided**
+
+What screen 04 shows of the readings, derived by `batch.NewReport`
+(`FermentationReport`). Nothing new is stored: a reading is a measurement
+of the fermentation stage with a gravity (item 17).
+
+- **Readings:** the original-gravity point, then every fermentation
+  measurement with a gravity, by time, with their day Dn from the brew day.
+- **Corrected SG:** the OG point is unfermented wort (Brix ÷ WCF). A Brix
+  reading of fermenting beer goes through Terrill's formula against the raw
+  OG measurement, else the recipe's planned OG; an SG reading is used as is.
+  On the wireframe's readings (OG 1.051, WCF 1.04) Terrill gives 1.0335,
+  1.0226, 1.0163, 1.0141, 1.0135; the screen shows 1.034, 1.023, 1.017,
+  1.015, 1.014, illustrative values, not a different formula.
+- **So far:** attenuation and ABV from the OG (measured, else planned) to
+  the latest reading, against the recipe's planned ones. Nil until a
+  fermentation reading exists.
+- **Target temperature:** the range of the recipe's yeast. No per-batch
+  target is stored; the diacetyl rest and the cold crash will come with
+  the events.
+- **Pitch time:** the completion of the pitching step, else its start,
+  else the time of the OG point, else of the first reading. The projection
+  counts its time from there.
+- **Projection's FG:** from the measured OG with the yeast's expected
+  attenuation, else the recipe's FG, so a batch that missed its OG projects
+  to its own FG (item 14: the asymptote is an input). `DoneBy` is when the
+  curve comes within one point of it. A fit that fails (fewer than two
+  readings above the FG, or not falling) gives no projection, not an error.
+- **Not yet readings:** maturation and conditioning measurements.

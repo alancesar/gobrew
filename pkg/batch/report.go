@@ -20,7 +20,8 @@ type (
 	// Report compares what a batch recorded with what its recipe planned.
 	// Values are not rounded.
 	Report struct {
-		Brew BrewReport
+		Brew         BrewReport
+		Fermentation FermentationReport
 	}
 
 	// BrewReport is the brew day of a batch.
@@ -76,8 +77,8 @@ type (
 )
 
 // NewReport compares the log of b with rec, the recipe version it brews, on
-// the day now. Gravities read with a refractometer are converted with the
-// wort correction factor of b. It returns the error of [recipe.Recipe.Stats]
+// the day now: the brew day and the fermentation. Gravities read with a
+// refractometer are converted with the wort correction factor of b. It returns the error of [recipe.Recipe.Stats]
 // for an invalid recipe.
 func NewReport(b Batch, rec recipe.Recipe, log Log, now time.Time) (Report, error) {
 	stats, err := rec.Stats()
@@ -106,7 +107,7 @@ func NewReport(b Batch, rec recipe.Recipe, log Log, now time.Time) (Report, erro
 		}
 	}
 
-	return Report{Brew: brew}, nil
+	return Report{Brew: brew, Fermentation: newFermentationReport(b, rec, stats, log)}, nil
 }
 
 // steps returns the state of every brew-day step, the number done and the
