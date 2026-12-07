@@ -5,7 +5,8 @@ immutable measurement types with unit conversions, and brewing formulas
 (IBU, gravity, color, alcohol, priming). It also ships the PostgreSQL seed for
 the ingredient and style catalogs, the schema for recipes, batches and
 their logbooks, and use cases that read the catalogs and store recipes,
-equipment profiles, batches and logbooks there. There is
+equipment profiles, batches and logbooks there, with the photos of the
+incidents in an S3-compatible storage (RustFS). There is
 no HTTP API or app yet.
 
 ## Commands
@@ -15,8 +16,8 @@ make build   # go build ./...
 make test    # go test -race ./...
 make lint    # golangci-lint run ./... (v2, .golangci.yml), then cmd/layout
 make fmt     # golangci-lint fmt ./...
-make db-up   # docker compose up: PostgreSQL loaded with seed/ (empty volume only)
-make test-integration  # repository tests against it, via DATABASE_URL
+make db-up   # docker compose up: PostgreSQL loaded with seed/ (empty volume only) and RustFS
+make test-integration  # repository and storage tests against them, via DATABASE_URL and S3_*
 make db-down # docker compose down -v
 npx skills install  # restore the agent skills pinned in skills-lock.json
 ```
@@ -26,9 +27,10 @@ The agent skills are not committed: `npx skills install` restores them into
 cloning. To add or update one, use `npx skills add` or `npx skills update`
 and commit the new `skills-lock.json`.
 
-`make test` skips the repository tests when `DATABASE_URL` is unset. They
-only add rows and look up their own, so they run in parallel on a shared
-database.
+`make test` skips the repository tests when `DATABASE_URL` is unset, and
+the storage tests when `S3_ENDPOINT` is unset. They only add rows and
+objects and look up their own, so they run in parallel on a shared
+database and bucket.
 
 ## Layout
 
@@ -56,12 +58,15 @@ database.
   and an optional `Point` such as pre-boil or OG; a gravity in Brix is a
   refractometer reading) and the events (`Event`: pitch with the yeast
   details, krausen, dry hop by index in the recipe, diacetyl rest, cold
-  crash; planned as days Dn, done as start and end times). `batch.NewReport` derives everything compared
+  crash; planned as days Dn, done as start and end times) and the
+  incidents (`Incident`: stage, time, title, description, severity, and
+  its `Photo`s, each an object key and an image type in
+  `batch.PhotoTypes`). `batch.NewReport` derives everything compared
   with the recipe (planned vs. actual, efficiency so far, steps done; the
   fermentation readings corrected, attenuation and ABV so far, temperature
   against the yeast's range or the target of an event in progress, the
-  projection with `fermentation.Fit`, the events' status and days); none
-  of it is stored.
+  projection with `fermentation.Fit`, the events' status and days, the
+  incidents' days); none of it is stored.
 - `pkg/catalog`: the read-only catalog entries (`Style`, the BJCP sheet
   around a `style.Style`; `Hop`; `Fermentable`; `Yeast`, with its
   product code, alternative names, alcohol tolerance and `yeast` ranges,
@@ -79,8 +84,16 @@ database.
   `List` shows the latest version of each recipe that matches a
   `recipe.Filter` (search by the name of the recipe, its style or BJCP code,
   or an ingredient; the style's slug). `Logbook` saves and
-  deletes the steps, hop additions, measurements and events of a batch, and
-  `Logbook.Report` builds its report with the recipe version it brews.
+  deletes the steps, hop additions, measurements, events and incidents of a
+  batch, and `Logbook.Report` builds its report with the recipe version it
+  brews. Photos go through `PhotoStorage`: the app never sends the file to
+  the backend. `Logbook.RequestPhotoUpload` returns a key
+  (`batches/{batch}/incidents/{incident}/{random}{ext}`) and a presigned
+  PUT (`PresignedRequest`, with the `Content-Type` header to send);
+  `AddPhoto` then checks the object is there with an accepted type and
+  stores it; `PhotoURLs` signs a GET per photo. Deleting a photo, an
+  incident (`DeleteIncident`) or a batch (`Batch.Delete`, by key prefix)
+  deletes the rows first, then the objects.
   `Catalog` only reads:
   `List*` with a filter (search by name, trimmed; hops also by alternative
   name, yeasts by alternative name and product code) and `Get*` by slug for styles, hops, fermentables and yeasts,
@@ -94,8 +107,9 @@ database.
   their catalog entry by `Slug` (empty for a custom one); `Recipe.Equipment.ID` is the profile it was
   copied from. A batch's number is the next of its recipe, computed in its
   `INSERT`; zero dates are NULL. `LogbookRepository` stores the log in
-  `batch_step`, `batch_hop_addition`, `batch_measurement` and
-  `batch_event`, deleted with the batch; a measurement value not measured is NULL (0 °C is a value). Each recipe version is its own `recipe`
+  `batch_step`, `batch_hop_addition`, `batch_measurement`,
+  `batch_event`, `batch_incident` and `batch_incident_photo`, deleted with
+  the batch; a measurement value not measured is NULL (0 °C is a value). Each recipe version is its own `recipe`
   row: `origin_id` is NULL in version 1 and read back as
   `COALESCE(origin_id, id)`. `CatalogRepository` reads the seeded catalogs;
   lists inside an entry (tags, purposes, flavors, substitutes, pairings)
@@ -105,8 +119,15 @@ database.
   (`glassware_id` NULL) reads the default one (`glassware.is_default`, the
   Shaker); and searches are `ILIKE` patterns from
   `likePattern`, which escapes the wildcards.
+- `internal/objectstore`: `Store`, the `usecase.PhotoStorage` on an
+  S3-compatible bucket, with aws-sdk-go-v2 (path-style, static
+  credentials, checksums only when required). `Open` creates the bucket
+  when missing; the presigned requests point to `Config.Endpoint`, so the
+  app must reach it.
 - `docker-compose.yml`: PostgreSQL 17; the `seed/` files are mounted in
   `/docker-entrypoint-initdb.d` with numeric prefixes that set their order.
+  RustFS (`storage`, S3 API on 9000, console on 9001, keys `gobrew` /
+  `gobrew-secret`) keeps the photos.
 - `seed/`: `*_schema.sql` and `*_insert.sql` for styles, hops, fermentables,
   yeasts and glassware; `equipment_schema.sql`, `recipe_schema.sql` and
   `batch_schema.sql` and `logbook_schema.sql` (no data). `fermentable_insert.sql`

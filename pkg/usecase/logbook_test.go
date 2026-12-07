@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -25,10 +27,20 @@ type (
 		items   map[int64]*batch.Log
 		next    int64
 	}
+
+	// photos is an in-memory photo storage: the content type of each
+	// object, by key.
+	photos struct {
+		objects map[string]string
+	}
 )
 
 func newLogs(b *batches) *logs {
 	return &logs{batches: b, items: map[int64]*batch.Log{}}
+}
+
+func newPhotos() *photos {
+	return &photos{objects: map[string]string{}}
 }
 
 func (l *logs) Get(ctx context.Context, batchID int64) (batch.Log, error) {
@@ -37,11 +49,18 @@ func (l *logs) Get(ctx context.Context, batchID int64) (batch.Log, error) {
 		return batch.Log{}, err
 	}
 
+	incidents := make([]batch.Incident, len(log.Incidents))
+	for i, inc := range log.Incidents {
+		inc.Photos = slices.Clone(inc.Photos)
+		incidents[i] = inc
+	}
+
 	return batch.Log{
 		Steps:        slices.Clone(log.Steps),
 		HopAdditions: slices.Clone(log.HopAdditions),
 		Measurements: slices.Clone(log.Measurements),
 		Events:       slices.Clone(log.Events),
+		Incidents:    incidents,
 	}, nil
 }
 
@@ -181,6 +200,126 @@ func (l *logs) DeleteEvent(ctx context.Context, batchID, id int64) error {
 	return nil
 }
 
+func (l *logs) CreateIncident(ctx context.Context, batchID int64, i batch.Incident) (int64, error) {
+	log, err := l.log(ctx, batchID)
+	if err != nil {
+		return 0, err
+	}
+
+	l.next++
+	i.ID, i.Photos = l.next, nil
+	log.Incidents = append(log.Incidents, i)
+
+	return i.ID, nil
+}
+
+func (l *logs) UpdateIncident(ctx context.Context, batchID int64, i batch.Incident) error {
+	inc, err := l.incident(ctx, batchID, i.ID)
+	if err != nil {
+		return err
+	}
+
+	i.Photos = inc.Photos
+	*inc = i
+
+	return nil
+}
+
+func (l *logs) DeleteIncident(ctx context.Context, batchID, id int64) error {
+	log, err := l.log(ctx, batchID)
+	if err != nil {
+		return err
+	}
+
+	n := len(log.Incidents)
+	if log.Incidents = slices.DeleteFunc(log.Incidents, func(x batch.Incident) bool { return x.ID == id }); len(log.Incidents) == n {
+		return fmt.Errorf("incident %d: %w", id, usecase.ErrNotFound)
+	}
+
+	return nil
+}
+
+func (l *logs) CreatePhoto(ctx context.Context, batchID, incidentID int64, p batch.Photo) (int64, error) {
+	inc, err := l.incident(ctx, batchID, incidentID)
+	if err != nil {
+		return 0, err
+	}
+
+	l.next++
+	p.ID = l.next
+	inc.Photos = append(inc.Photos, p)
+
+	return p.ID, nil
+}
+
+func (l *logs) DeletePhoto(ctx context.Context, batchID, incidentID, id int64) error {
+	inc, err := l.incident(ctx, batchID, incidentID)
+	if err != nil {
+		return err
+	}
+
+	n := len(inc.Photos)
+	if inc.Photos = slices.DeleteFunc(inc.Photos, func(x batch.Photo) bool { return x.ID == id }); len(inc.Photos) == n {
+		return fmt.Errorf("photo %d: %w", id, usecase.ErrNotFound)
+	}
+
+	return nil
+}
+
+func (p *photos) PresignUpload(_ context.Context, key, contentType string) (usecase.PresignedRequest, error) {
+	return usecase.PresignedRequest{
+		Method: http.MethodPut,
+		URL:    "memory://" + key,
+		Header: http.Header{"Content-Type": {contentType}},
+	}, nil
+}
+
+func (p *photos) PresignDownload(_ context.Context, key string) (usecase.PresignedRequest, error) {
+	return usecase.PresignedRequest{Method: http.MethodGet, URL: "memory://" + key}, nil
+}
+
+func (p *photos) Stat(_ context.Context, key string) (string, error) {
+	contentType, ok := p.objects[key]
+	if !ok {
+		return "", fmt.Errorf("object %s: %w", key, usecase.ErrNotFound)
+	}
+
+	return contentType, nil
+}
+
+func (p *photos) Delete(_ context.Context, keys ...string) error {
+	for _, k := range keys {
+		delete(p.objects, k)
+	}
+
+	return nil
+}
+
+func (p *photos) DeletePrefix(_ context.Context, prefix string) error {
+	for k := range p.objects {
+		if strings.HasPrefix(k, prefix) {
+			delete(p.objects, k)
+		}
+	}
+
+	return nil
+}
+
+// incident returns the stored incident of the batch.
+func (l *logs) incident(ctx context.Context, batchID, id int64) (*batch.Incident, error) {
+	log, err := l.log(ctx, batchID)
+	if err != nil {
+		return nil, err
+	}
+
+	i := slices.IndexFunc(log.Incidents, func(x batch.Incident) bool { return x.ID == id })
+	if i < 0 {
+		return nil, fmt.Errorf("incident %d: %w", id, usecase.ErrNotFound)
+	}
+
+	return &log.Incidents[i], nil
+}
+
 // log returns the log of a stored batch, creating it on first use.
 func (l *logs) log(ctx context.Context, batchID int64) (*batch.Log, error) {
 	if _, err := l.batches.Get(ctx, batchID); err != nil {
@@ -194,11 +333,16 @@ func (l *logs) log(ctx context.Context, batchID int64) (*batch.Log, error) {
 	return l.items[batchID], nil
 }
 
+// upload sends the file of the presigned upload, as the app does.
+func (p *photos) upload(u usecase.PhotoUpload) {
+	p.objects[strings.TrimPrefix(u.URL, "memory://")] = u.Header.Get("Content-Type")
+}
+
 func TestLogbook(t *testing.T) {
 	t.Parallel()
 
 	ctx := t.Context()
-	uc, b := logbook(t)
+	uc, b, _ := logbook(t)
 
 	start := brewDay(7, 40)
 	if err := uc.SaveStep(ctx, b.ID, batch.StepLog{Stage: batch.MashStage, StartedAt: start}); err != nil {
@@ -240,7 +384,7 @@ func TestLogbook_Report(t *testing.T) {
 	t.Parallel()
 
 	ctx := t.Context()
-	uc, b := logbook(t)
+	uc, b, _ := logbook(t)
 
 	if _, err := uc.AddMeasurement(ctx, b.ID, preBoilMeasurement()); err != nil {
 		t.Fatalf("AddMeasurement() error = %v", err)
@@ -264,7 +408,7 @@ func TestLogbook_Measurement(t *testing.T) {
 	t.Parallel()
 
 	ctx := t.Context()
-	uc, b := logbook(t)
+	uc, b, _ := logbook(t)
 
 	preBoil, err := uc.AddMeasurement(ctx, b.ID, preBoilMeasurement())
 	if err != nil {
@@ -313,7 +457,7 @@ func TestLogbook_Event(t *testing.T) {
 	t.Parallel()
 
 	ctx := t.Context()
-	uc, b := logbook(t)
+	uc, b, _ := logbook(t)
 
 	pitch, err := uc.AddEvent(ctx, b.ID, batch.Event{Kind: batch.PitchEvent, StartedAt: brewDay(13, 55), Hydrated: true})
 	if err != nil {
@@ -366,7 +510,7 @@ func TestLogbook_Event(t *testing.T) {
 
 // logbook returns the use case and a stored batch of a recipe with a boil
 // hop and a dry hop.
-func logbook(t *testing.T) (*usecase.Logbook, batch.Batch) {
+func logbook(t *testing.T) (*usecase.Logbook, batch.Batch, *photos) {
 	t.Helper()
 
 	ctx := t.Context()
@@ -388,12 +532,14 @@ func logbook(t *testing.T) (*usecase.Logbook, batch.Batch) {
 		t.Fatalf("create recipe: %v", err)
 	}
 
-	b, err := usecase.NewBatch(batchRepository).Create(ctx, batch.Batch{RecipeID: stored.ID})
+	ph := newPhotos()
+
+	b, err := usecase.NewBatch(batchRepository, ph).Create(ctx, batch.Batch{RecipeID: stored.ID})
 	if err != nil {
 		t.Fatalf("create batch: %v", err)
 	}
 
-	return usecase.NewLogbook(newLogs(batchRepository), batchRepository, recipeRepository), b
+	return usecase.NewLogbook(newLogs(batchRepository), batchRepository, recipeRepository, ph), b, ph
 }
 
 func preBoilMeasurement() batch.Measurement {

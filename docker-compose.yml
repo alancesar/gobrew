@@ -1,6 +1,7 @@
-# PostgreSQL for local development and the integration tests
-# (make db-up, make test-integration). The seed runs once, on an empty volume,
-# in the order of the numeric prefixes.
+# PostgreSQL and the RustFS object storage (the photos of the incidents) for
+# local development and the integration tests (make db-up,
+# make test-integration). The seed runs once, on an empty volume, in the order
+# of the numeric prefixes; the bucket is created by objectstore.Open.
 services:
   db:
     image: postgres:17-alpine
@@ -32,5 +33,22 @@ services:
       timeout: 5s
       retries: 30
 
+  storage:
+    image: rustfs/rustfs:1.0.6
+    environment:
+      RUSTFS_ACCESS_KEY: gobrew
+      RUSTFS_SECRET_KEY: gobrew-secret
+    ports:
+      - "9000:9000" # S3 API
+      - "9001:9001" # console
+    volumes:
+      - storage:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/health"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
 volumes:
   db:
+  storage:

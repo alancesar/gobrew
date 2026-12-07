@@ -550,7 +550,7 @@ func TestBatch(t *testing.T) {
 
 	ctx := t.Context()
 	repository := &batches{memory: *newMemory(func(b batch.Batch) int64 { return b.ID })}
-	uc := usecase.NewBatch(repository)
+	uc := usecase.NewBatch(repository, newPhotos())
 
 	planned := batch.Batch{RecipeID: 1, PlannedOn: time.Date(2026, time.December, 14, 0, 0, 0, 0, time.UTC)}
 
@@ -590,7 +590,7 @@ func TestBatch_UpdateDelete(t *testing.T) {
 	t.Parallel()
 
 	ctx := t.Context()
-	uc := usecase.NewBatch(&batches{memory: *newMemory(func(b batch.Batch) int64 { return b.ID })})
+	uc := usecase.NewBatch(&batches{memory: *newMemory(func(b batch.Batch) int64 { return b.ID })}, newPhotos())
 
 	first, err := uc.Create(ctx, batch.Batch{RecipeID: 1})
 	if err != nil {

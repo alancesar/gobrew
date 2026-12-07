@@ -49,6 +49,21 @@
 --                    when not given
 --   generation    -> Generation; pitch only, NULL when not given
 --   hydrated      -> Hydrated; pitch only
+--
+-- batch_incident -> batch.Incident, something that went wrong:
+--   stage       -> Stage, as batch_measurement
+--   occurred_at -> OccurredAt
+--   title       -> Title
+--   description -> Description
+--   severity    -> Severity (low, medium, high)
+--
+-- batch_incident_photo -> batch.Photo, a picture of an incident; the file is
+-- in the object storage, uploaded by the app with a presigned URL, and the row
+-- is stored once it is there:
+--   object_key   -> Key, the name of the object
+--                   (batches/{batch}/incidents/{incident}/{random}{ext})
+--   content_type -> ContentType, an image type
+--   uploaded_at  -> UploadedAt
 
 BEGIN;
 
@@ -104,16 +119,39 @@ CREATE TABLE batch_event (
     CHECK (kind = 'pitch' OR (yeast_g IS NULL AND generation IS NULL AND NOT hydrated))
 );
 
+CREATE TABLE batch_incident (
+    id          BIGINT      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    batch_id    BIGINT      NOT NULL REFERENCES batch (id) ON DELETE CASCADE,
+    stage       TEXT        NOT NULL
+                CHECK (stage IN ('preparation', 'milling', 'mash', 'lautering', 'boil', 'chilling', 'pitching',
+                                 'fermentation', 'maturation', 'conditioning')),
+    occurred_at TIMESTAMPTZ NOT NULL,
+    title       TEXT        NOT NULL CHECK (title <> ''),
+    description TEXT        NOT NULL DEFAULT '',
+    severity    TEXT        NOT NULL CHECK (severity IN ('low', 'medium', 'high'))
+);
+
+CREATE TABLE batch_incident_photo (
+    id           BIGINT      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    incident_id  BIGINT      NOT NULL REFERENCES batch_incident (id) ON DELETE CASCADE,
+    object_key   TEXT        NOT NULL UNIQUE,
+    content_type TEXT        NOT NULL,
+    uploaded_at  TIMESTAMPTZ NOT NULL
+);
+
 CREATE UNIQUE INDEX batch_measurement_point ON batch_measurement (batch_id, point) WHERE point IS NOT NULL;
 CREATE INDEX batch_measurement_batch ON batch_measurement (batch_id, taken_at);
 CREATE UNIQUE INDEX batch_event_pitch ON batch_event (batch_id) WHERE kind = 'pitch';
 CREATE UNIQUE INDEX batch_event_hop ON batch_event (batch_id, hop_index) WHERE hop_index IS NOT NULL;
 CREATE INDEX batch_event_batch ON batch_event (batch_id, start_day);
+CREATE INDEX batch_incident_batch ON batch_incident (batch_id, occurred_at);
+CREATE INDEX batch_incident_photo_incident ON batch_incident_photo (incident_id, id);
 
 COMMENT ON COLUMN batch_hop_addition.hop_index IS 'Index of the hop in the recipe the batch brews, from 0';
 COMMENT ON COLUMN batch_measurement.point      IS 'Planned value the measurement stands for; at most one per batch';
 COMMENT ON COLUMN batch_measurement.gravity    IS 'Reading in gravity_unit: SG from a hydrometer, Brix from a refractometer';
 COMMENT ON COLUMN batch_event.start_day        IS 'Planned first day Dn, from the brew day (D0)';
 COMMENT ON COLUMN batch_event.hop_index        IS 'Index of the dry hop in the recipe the batch brews, from 0';
+COMMENT ON COLUMN batch_incident_photo.object_key IS 'Name of the photo in the object storage bucket';
 
 COMMIT;

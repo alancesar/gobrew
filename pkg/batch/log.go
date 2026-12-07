@@ -96,6 +96,8 @@ type (
 		Measurements []Measurement
 		// Events is ordered by their planned start day.
 		Events []Event
+		// Incidents is ordered by the time they occurred.
+		Incidents []Incident
 	}
 
 	// StepLog records when a brew-day step started and was completed. A

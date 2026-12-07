@@ -281,7 +281,7 @@ func TestRecipeRepository_ListFilter(t *testing.T) {
 	db := open(t)
 	ctx := t.Context()
 	recipes := usecase.NewRecipe(postgres.NewRecipeRepository(db))
-	batches := usecase.NewBatch(postgres.NewBatchRepository(db))
+	batches := usecase.NewBatch(postgres.NewBatchRepository(db), noPhotos{})
 	token := "q" + strconv.FormatInt(time.Now().UnixNano(), 36)
 
 	named := paleDoQuintal(biab())
@@ -538,7 +538,7 @@ func TestBatchRepository(t *testing.T) {
 	db := open(t)
 	ctx := t.Context()
 	recipes := usecase.NewRecipe(postgres.NewRecipeRepository(db))
-	uc := usecase.NewBatch(postgres.NewBatchRepository(db))
+	uc := usecase.NewBatch(postgres.NewBatchRepository(db), noPhotos{})
 
 	rec, err := recipes.Create(ctx, paleDoQuintal(biab()))
 	if err != nil {
@@ -594,7 +594,7 @@ func TestBatchRepository_List(t *testing.T) {
 	db := open(t)
 	ctx := t.Context()
 	recipes := usecase.NewRecipe(postgres.NewRecipeRepository(db))
-	uc := usecase.NewBatch(postgres.NewBatchRepository(db))
+	uc := usecase.NewBatch(postgres.NewBatchRepository(db), noPhotos{})
 
 	rec, err := recipes.Create(ctx, paleDoQuintal(biab()))
 	if err != nil {
@@ -636,7 +636,7 @@ func TestBatchRepository_Update(t *testing.T) {
 	db := open(t)
 	ctx := t.Context()
 	recipes := usecase.NewRecipe(postgres.NewRecipeRepository(db))
-	uc := usecase.NewBatch(postgres.NewBatchRepository(db))
+	uc := usecase.NewBatch(postgres.NewBatchRepository(db), noPhotos{})
 
 	rec, err := recipes.Create(ctx, paleDoQuintal(biab()))
 	if err != nil {
@@ -681,7 +681,7 @@ func TestRecipeRepository_DeleteWithBatches(t *testing.T) {
 	db := open(t)
 	ctx := t.Context()
 	recipes := usecase.NewRecipe(postgres.NewRecipeRepository(db))
-	uc := usecase.NewBatch(postgres.NewBatchRepository(db))
+	uc := usecase.NewBatch(postgres.NewBatchRepository(db), noPhotos{})
 
 	rec, err := recipes.Create(ctx, paleDoQuintal(biab()))
 	if err != nil {
@@ -713,7 +713,7 @@ func TestRecipeRepository_Versions(t *testing.T) {
 	ctx := t.Context()
 	repository := postgres.NewRecipeRepository(db)
 	recipes := usecase.NewRecipe(repository)
-	batches := usecase.NewBatch(postgres.NewBatchRepository(db))
+	batches := usecase.NewBatch(postgres.NewBatchRepository(db), noPhotos{})
 	first, b := usedRecipe(t, recipes, batches)
 
 	changed := first
@@ -762,7 +762,7 @@ func TestRecipeRepository_ListVersions(t *testing.T) {
 	db := open(t)
 	ctx := t.Context()
 	recipes := usecase.NewRecipe(postgres.NewRecipeRepository(db))
-	batches := usecase.NewBatch(postgres.NewBatchRepository(db))
+	batches := usecase.NewBatch(postgres.NewBatchRepository(db), noPhotos{})
 	first, b := usedRecipe(t, recipes, batches)
 
 	// Both updates start from version 1: the second one becomes version 3.

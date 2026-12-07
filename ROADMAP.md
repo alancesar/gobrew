@@ -13,7 +13,8 @@ They describe a full brewing logbook app. Today gobrew is only a calculation
 library (`pkg/measure`, `pkg/recipe`, `pkg/numeric`), plus the PostgreSQL seed
 for the catalogs in `seed/` (styles, hops, fermentables, yeasts, glassware), read with
 `usecase.Catalog`, and the storage of recipes, equipment profiles, batches
-and the brew-day logbook (`pkg/usecase`, `internal/repository/postgres`).
+and their logbook (`pkg/usecase`, `internal/repository/postgres`), with the
+photos of the incidents in RustFS (`internal/objectstore`).
 The HTTP API was removed in `ac630c0`. There is no app yet.
 
 Legend: ✅ exists · 🟡 partial · ❌ missing. The number in brackets is the
@@ -141,8 +142,8 @@ charts (TODO.md, item 17).
 - ✅ "A registrar depois": the points not measured yet (`BrewReport.Pending`)
   and the pitch event with the yeast details (`BrewReport.Pitch`: amount,
   generation, hydration, temperature).
-- **Incidents** ("Registrar ocorrência ou foto"): with the fermentation
-  incidents, below.
+- ✅ **Incidents** ("Registrar ocorrência ou foto"): see the fermentation
+  incidents, below; an incident belongs to a stage, of the brew day or later.
 
 ### Fermentation and maturation (04)
 
@@ -166,7 +167,15 @@ charts (TODO.md, item 17).
   events' days. The app draws it.
 - **Maturation** (optional): racking, barrel, additions (fruit, coffee,
   vanilla), pH for sour beers.
-- **Incidents** ("Ocorrências"): title, day, description, severity, photo.
+- ✅ **Incidents** ("Ocorrências"): `batch.Incident`, with a stage, a time
+  (the day Dn is derived, `Report.Incidents`), a title, a description, a
+  severity (low, medium, high) and any number of photos (`batch.Photo`). The
+  photos live in an S3-compatible storage (RustFS in docker-compose.yml,
+  `internal/objectstore`): the app asks for a presigned upload
+  (`Logbook.RequestPhotoUpload`), sends the file itself, then records it
+  (`Logbook.AddPhoto`, which checks the object is there and an image), and
+  reads them with presigned URLs (`Logbook.PhotoURLs`). Deleting a photo,
+  an incident or a batch deletes its files.
 
 ### Packaging and tasting (05)
 
@@ -205,9 +214,9 @@ charts (TODO.md, item 17).
    measurements, planned vs. actual), glassware per style with a default
    glass, read-only catalogs (styles, hops, fermentables, yeasts,
    glassware), the recipe search of screen 01, the fermentation readings,
-   summary and projection, the fermentation events; ❌ incidents,
-   packaging, tasting; "misc" recipe ingredients (Whirlfloc,
-   nutrients).
+   summary and projection, the fermentation events, the incidents with
+   their photos in object storage; ❌ packaging, tasting; "misc" recipe
+   ingredients (Whirlfloc, nutrients).
 3. API, then the web and mobile app.
 
 ## Code review: what can be fixed in code
