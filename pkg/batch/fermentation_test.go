@@ -166,6 +166,101 @@ func TestNewReport_FermentationEmpty(t *testing.T) {
 
 // wireframeLog returns the readings of screen 04: the OG with a hydrometer
 // on the brew day, then five refractometer readings.
+func TestNewReport_FermentationStable(t *testing.T) {
+	t.Parallel()
+
+	b := batch.Batch{BrewedOn: day(2026, time.November, 28), WortCorrection: 1.04}
+	reading := func(d int, sg float64) batch.Measurement {
+		return withGravity(batch.Measurement{Stage: batch.FermentationStage, TakenAt: onDay(d, 9, 0)}, sg)
+	}
+	brix := func(d int, reading float64) batch.Measurement {
+		return batch.Measurement{Stage: batch.FermentationStage, TakenAt: onDay(d, 9, 0), Gravity: new(density.NewInBrix(reading))}
+	}
+
+	tests := []struct {
+		name         string
+		readings     []batch.Measurement
+		wantPrevious int // day Dn; -1 for none
+		wantLatest   int // day Dn; -1 for none
+		wantStable   bool
+	}{
+		{"wireframe: equal, skipping a reading one day before", []batch.Measurement{reading(11, 1.011), reading(13, 1.012), reading(14, 1.011)}, 11, 14, true},
+		{"still falling two days before", []batch.Measurement{reading(11, 1.011), reading(12, 1.012), reading(14, 1.011)}, 12, 14, false},
+		{"falling", []batch.Measurement{reading(11, 1.013), reading(14, 1.011)}, 11, 14, false},
+		{"one day apart", []batch.Measurement{reading(13, 1.011), reading(14, 1.011)}, -1, 14, false},
+		{"four days apart", []batch.Measurement{reading(10, 1.011), reading(14, 1.011)}, 10, 14, true},
+		{"refractometer within half a point", []batch.Measurement{brix(11, 7.0), brix(13, 7.1)}, 11, 13, true},
+		{"refractometer beyond half a point", []batch.Measurement{brix(11, 7.0), brix(13, 7.2)}, 11, 13, false},
+		{"no readings", nil, -1, -1, false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			log := batch.Log{Measurements: tt.readings}
+			s := report(t, b, paleAle(), log, onDay(15, 9, 0)).Fermentation.Stability
+
+			if s.Stable != tt.wantStable {
+				t.Errorf("Stable = %v, want %v", s.Stable, tt.wantStable)
+			}
+
+			assertReadingDay(t, "Previous", s.Previous, tt.wantPrevious)
+			assertReadingDay(t, "Latest", s.Latest, tt.wantLatest)
+		})
+	}
+
+	s := report(t, b, paleAle(), wireframeLog(), onDay(5, 12, 0)).Fermentation.Stability
+	if s.Stable {
+		t.Error("Stable = true on the wireframe's falling readings, want false")
+	}
+
+	assertReadingDay(t, "wireframe Previous", s.Previous, 3)
+	assertReadingDay(t, "wireframe Latest", s.Latest, 5)
+}
+
+func TestNewReport_FinalGravity(t *testing.T) {
+	t.Parallel()
+
+	b := batch.Batch{BrewedOn: day(2026, time.November, 28), WortCorrection: 1.04}
+
+	stats, err := paleAle().Stats()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	fermentation := report(t, b, paleAle(), wireframeLog(), onDay(5, 12, 0)).Fermentation
+	if fermentation.FinalGravity.Planned != stats.Gravity.Final {
+		t.Errorf("FinalGravity.Planned = %v, want %v", fermentation.FinalGravity.Planned, stats.Gravity.Final)
+	}
+
+	if fermentation.FinalGravity.Actual != nil {
+		t.Errorf("FinalGravity.Actual = %v without the point, want nil", *fermentation.FinalGravity.Actual)
+	}
+
+	log := wireframeLog()
+	log.Measurements = append(log.Measurements, withGravity(batch.Measurement{
+		Stage: batch.MaturationStage, TakenAt: onDay(14, 9, 0), Point: batch.FinalPoint,
+	}, 1.011))
+
+	fermentation = report(t, b, paleAle(), log, onDay(14, 10, 0)).Fermentation
+	assertGravity(t, "FinalGravity.Actual", fermentation.FinalGravity.Actual, 1.011)
+
+	if last := fermentation.Readings[len(fermentation.Readings)-1]; last.Point != batch.FinalPoint || last.Day != 14 {
+		t.Errorf("last reading = %s on D%d, want the final point on D14", last.Point, last.Day)
+	}
+
+	assertReadingDay(t, "Stability.Latest", fermentation.Stability.Latest, 14)
+
+	log = wireframeLog()
+	log.Measurements = append(log.Measurements, batch.Measurement{
+		Stage: batch.FermentationStage, TakenAt: onDay(7, 9, 0), Point: batch.FinalPoint, Gravity: new(density.NewInBrix(7.0)),
+	})
+
+	want := density.RefractometerCorrection(density.NewInSG(1.051), density.NewInBrix(7.0), 1.04).InSG()
+	assertGravity(t, "FinalGravity.Actual (refractometer)", report(t, b, paleAle(), log, onDay(7, 10, 0)).Fermentation.FinalGravity.Actual, want)
+}
+
 func wireframeLog() batch.Log {
 	brix := func(d, hour, minute int, reading, celsius float64, note string) batch.Measurement {
 		return batch.Measurement{
@@ -195,4 +290,19 @@ func wireframeLog() batch.Log {
 // onDay returns the time on day n of a batch brewed on 28 November 2026.
 func onDay(n, hour, minute int) time.Time {
 	return time.Date(2026, time.November, 28+n, hour, minute, 0, 0, time.UTC)
+}
+
+// assertReadingDay checks that got is the reading of day Dn, or nil for a
+// negative n.
+func assertReadingDay(t *testing.T, name string, got *batch.Reading, n int) {
+	t.Helper()
+
+	switch {
+	case n < 0 && got != nil:
+		t.Errorf("%s = D%d, want none", name, got.Day)
+	case n >= 0 && got == nil:
+		t.Errorf("%s = none, want D%d", name, n)
+	case n >= 0 && got.Day != n:
+		t.Errorf("%s = D%d, want D%d", name, got.Day, n)
+	}
 }
