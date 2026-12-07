@@ -162,6 +162,23 @@ type (
 		GravityUnit sql.NullString  `db:"gravity_unit"`
 	}
 
+	// eventRow is a batch_event row.
+	eventRow struct {
+		ID          int64           `db:"id"`
+		BatchID     int64           `db:"batch_id"`
+		Kind        string          `db:"kind"`
+		StartDay    int             `db:"start_day"`
+		EndDay      int             `db:"end_day"`
+		StartedAt   sql.NullTime    `db:"started_at"`
+		EndedAt     sql.NullTime    `db:"ended_at"`
+		Description string          `db:"description"`
+		Temperature sql.NullFloat64 `db:"temperature_c"`
+		HopIndex    sql.NullInt64   `db:"hop_index"`
+		Yeast       sql.NullFloat64 `db:"yeast_g"`
+		Generation  sql.NullInt64   `db:"generation"`
+		Hydrated    bool            `db:"hydrated"`
+	}
+
 	// catalogStyleRow is a row of the style catalog, with its ranges in the
 	// columns of styleRow.
 	catalogStyleRow struct {
@@ -328,6 +345,34 @@ func newMeasurementRow(batchID int64, m batch.Measurement) measurementRow {
 	if m.Gravity != nil {
 		row.Gravity = nullFloat(m.Gravity.Amount())
 		row.GravityUnit = nullString(gravityUnits[m.Gravity.Unit()])
+	}
+
+	return row
+}
+
+// newEventRow returns the row of the event of the batch, in °C and grams;
+// zero times and values not given are NULL.
+func newEventRow(batchID int64, e batch.Event) eventRow {
+	row := eventRow{
+		ID:          e.ID,
+		BatchID:     batchID,
+		Kind:        string(e.Kind),
+		StartDay:    e.StartDay,
+		EndDay:      e.EndDay,
+		StartedAt:   sql.NullTime{Time: e.StartedAt, Valid: !e.StartedAt.IsZero()},
+		EndedAt:     sql.NullTime{Time: e.EndedAt, Valid: !e.EndedAt.IsZero()},
+		Description: e.Description,
+		Yeast:       nullPositive(e.Quantity.InGrams()),
+		Generation:  nullPositiveInt(int64(e.Generation)),
+		Hydrated:    e.Hydrated,
+	}
+
+	if e.Temperature != nil {
+		row.Temperature = nullFloat(e.Temperature.InCelsius())
+	}
+
+	if e.Hop != nil {
+		row.HopIndex = sql.NullInt64{Int64: int64(*e.Hop), Valid: true}
 	}
 
 	return row
@@ -508,6 +553,36 @@ func (r measurementRow) toDomain() batch.Measurement {
 	}
 
 	return m
+}
+
+func (r eventRow) toDomain() batch.Event {
+	e := batch.Event{
+		ID:          r.ID,
+		Kind:        batch.EventKind(r.Kind),
+		StartDay:    r.StartDay,
+		EndDay:      r.EndDay,
+		StartedAt:   r.StartedAt.Time,
+		EndedAt:     r.EndedAt.Time,
+		Description: r.Description,
+		Generation:  int(r.Generation.Int64),
+		Hydrated:    r.Hydrated,
+	}
+
+	if r.Temperature.Valid {
+		t := temperature.NewInCelsius(r.Temperature.Float64)
+		e.Temperature = &t
+	}
+
+	if r.HopIndex.Valid {
+		i := int(r.HopIndex.Int64)
+		e.Hop = &i
+	}
+
+	if r.Yeast.Valid {
+		e.Quantity = mass.NewInGram(r.Yeast.Float64)
+	}
+
+	return e
 }
 
 func (r catalogStyleRow) toDomain() catalog.Style {

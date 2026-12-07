@@ -138,9 +138,9 @@ charts (TODO.md, item 17).
   OG and fermenter volume, from the measurements marked with a `Point`, and
   the efficiency so far (`batch.BrewReport`). The refractometer WCF is
   `Batch.WortCorrection`.
-- 🟡 "A registrar depois": the points not measured yet (`BrewReport.Pending`).
-  Missing: the yeast and pitch details (amount, generation, hydration), part
-  of the pitching event (fermentation, below).
+- ✅ "A registrar depois": the points not measured yet (`BrewReport.Pending`)
+  and the pitch event with the yeast details (`BrewReport.Pitch`: amount,
+  generation, hydration, temperature).
 - **Incidents** ("Registrar ocorrência ou foto"): with the fermentation
   incidents, below.
 
@@ -153,13 +153,17 @@ charts (TODO.md, item 17).
 - ✅ Summary: today's gravity, apparent attenuation and ABV so far against
   the planned ones, temperature against the yeast's range
   (`FermentationReport`).
-- **Events**, planned or done, over a range of days: inoculation,
-  krausen / blow-off, dry hop ("Registrar entrada"), diacetyl rest, cold
-  crash.
-- 🟡 Fermentation curve: the readings and the projection down to the
+- ✅ **Events** (`batch.Event`), planned over a range of days Dn and done
+  with a start and an end time: inoculation (with the pitch details),
+  krausen / blow-off, dry hop (a dry hop of the recipe, by index;
+  "Registrar entrada" is its start time), diacetyl rest, cold crash. The
+  status and the actual days are derived (`FermentationReport.Events`). An
+  event in progress with a temperature sets the target temperature
+  (`TargetTemperature`, `TargetEvent`).
+- ✅ Fermentation curve: the readings and the projection down to the
   expected FG, from the pitch time, with the day it is done
-  (`FermentationReport.Projection`, `DoneBy`). The app draws it. Missing:
-  the event bands (dry hop, diacetyl rest, cold crash), with the events.
+  (`FermentationReport.Projection`, `DoneBy`), and the event bands from the
+  events' days. The app draws it.
 - **Maturation** (optional): racking, barrel, additions (fruit, coffee,
   vanilla), pH for sour beers.
 - **Incidents** ("Ocorrências"): title, day, description, severity, photo.
@@ -201,8 +205,8 @@ charts (TODO.md, item 17).
    measurements, planned vs. actual), glassware per style with a default
    glass, read-only catalogs (styles, hops, fermentables, yeasts,
    glassware), the recipe search of screen 01, the fermentation readings,
-   summary and projection; ❌ fermentation events,
-   incidents, packaging, tasting; "misc" recipe ingredients (Whirlfloc,
+   summary and projection, the fermentation events; ❌ incidents,
+   packaging, tasting; "misc" recipe ingredients (Whirlfloc,
    nutrients).
 3. API, then the web and mobile app.
 

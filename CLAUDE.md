@@ -54,10 +54,13 @@ database.
   hops added (`HopAddition`, by index in the recipe) and the measurements
   (`Measurement`: stage, time, any of volume, temperature, pH and gravity,
   and an optional `Point` such as pre-boil or OG; a gravity in Brix is a
-  refractometer reading). `batch.NewReport` derives everything compared
+  refractometer reading) and the events (`Event`: pitch with the yeast
+  details, krausen, dry hop by index in the recipe, diacetyl rest, cold
+  crash; planned as days Dn, done as start and end times). `batch.NewReport` derives everything compared
   with the recipe (planned vs. actual, efficiency so far, steps done; the
   fermentation readings corrected, attenuation and ABV so far, temperature
-  against the yeast's range, the projection with `fermentation.Fit`); none
+  against the yeast's range or the target of an event in progress, the
+  projection with `fermentation.Fit`, the events' status and days); none
   of it is stored.
 - `pkg/catalog`: the read-only catalog entries (`Style`, the BJCP sheet
   around a `style.Style`; `Hop`; `Fermentable`; `Yeast`, with its
@@ -76,7 +79,7 @@ database.
   `List` shows the latest version of each recipe that matches a
   `recipe.Filter` (search by the name of the recipe, its style or BJCP code,
   or an ingredient; the style's slug). `Logbook` saves and
-  deletes the steps, hop additions and measurements of a batch, and
+  deletes the steps, hop additions, measurements and events of a batch, and
   `Logbook.Report` builds its report with the recipe version it brews.
   `Catalog` only reads:
   `List*` with a filter (search by name, trimmed; hops also by alternative
@@ -91,8 +94,8 @@ database.
   their catalog entry by `Slug` (empty for a custom one); `Recipe.Equipment.ID` is the profile it was
   copied from. A batch's number is the next of its recipe, computed in its
   `INSERT`; zero dates are NULL. `LogbookRepository` stores the log in
-  `batch_step`, `batch_hop_addition` and `batch_measurement`, deleted with
-  the batch; a measurement value not measured is NULL (0 °C is a value). Each recipe version is its own `recipe`
+  `batch_step`, `batch_hop_addition`, `batch_measurement` and
+  `batch_event`, deleted with the batch; a measurement value not measured is NULL (0 °C is a value). Each recipe version is its own `recipe`
   row: `origin_id` is NULL in version 1 and read back as
   `COALESCE(origin_id, id)`. `CatalogRepository` reads the seeded catalogs;
   lists inside an entry (tags, purposes, flavors, substitutes, pairings)

@@ -41,6 +41,7 @@ func (l *logs) Get(ctx context.Context, batchID int64) (batch.Log, error) {
 		Steps:        slices.Clone(log.Steps),
 		HopAdditions: slices.Clone(log.HopAdditions),
 		Measurements: slices.Clone(log.Measurements),
+		Events:       slices.Clone(log.Events),
 	}, nil
 }
 
@@ -132,6 +133,49 @@ func (l *logs) DeleteMeasurement(ctx context.Context, batchID, id int64) error {
 	n := len(log.Measurements)
 	if log.Measurements = slices.DeleteFunc(log.Measurements, func(x batch.Measurement) bool { return x.ID == id }); len(log.Measurements) == n {
 		return fmt.Errorf("measurement %d: %w", id, usecase.ErrNotFound)
+	}
+
+	return nil
+}
+
+func (l *logs) CreateEvent(ctx context.Context, batchID int64, e batch.Event) (int64, error) {
+	log, err := l.log(ctx, batchID)
+	if err != nil {
+		return 0, err
+	}
+
+	l.next++
+	e.ID = l.next
+	log.Events = append(log.Events, e)
+
+	return e.ID, nil
+}
+
+func (l *logs) UpdateEvent(ctx context.Context, batchID int64, e batch.Event) error {
+	log, err := l.log(ctx, batchID)
+	if err != nil {
+		return err
+	}
+
+	i := slices.IndexFunc(log.Events, func(x batch.Event) bool { return x.ID == e.ID })
+	if i < 0 {
+		return fmt.Errorf("event %d: %w", e.ID, usecase.ErrNotFound)
+	}
+
+	log.Events[i] = e
+
+	return nil
+}
+
+func (l *logs) DeleteEvent(ctx context.Context, batchID, id int64) error {
+	log, err := l.log(ctx, batchID)
+	if err != nil {
+		return err
+	}
+
+	n := len(log.Events)
+	if log.Events = slices.DeleteFunc(log.Events, func(x batch.Event) bool { return x.ID == id }); len(log.Events) == n {
+		return fmt.Errorf("event %d: %w", id, usecase.ErrNotFound)
 	}
 
 	return nil
@@ -262,6 +306,61 @@ func TestLogbook_Measurement(t *testing.T) {
 
 	if err := uc.DeleteHopAddition(ctx, b.ID, 0); !errors.Is(err, usecase.ErrNotFound) {
 		t.Errorf("DeleteHopAddition(not added) error = %v, want %v", err, usecase.ErrNotFound)
+	}
+}
+
+func TestLogbook_Event(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	uc, b := logbook(t)
+
+	pitch, err := uc.AddEvent(ctx, b.ID, batch.Event{Kind: batch.PitchEvent, StartedAt: brewDay(13, 55), Hydrated: true})
+	if err != nil {
+		t.Fatalf("AddEvent(pitch) error = %v", err)
+	}
+
+	if _, err := uc.AddEvent(ctx, b.ID, batch.Event{Kind: batch.PitchEvent}); !errors.Is(err, batch.ErrInvalidLog) {
+		t.Errorf("AddEvent(pitch again) error = %v, want %v", err, batch.ErrInvalidLog)
+	}
+
+	dryHop, err := uc.AddEvent(ctx, b.ID, batch.Event{Kind: batch.DryHopEvent, StartDay: 7, EndDay: 11, Hop: new(1)})
+	if err != nil {
+		t.Fatalf("AddEvent(dry hop) error = %v", err)
+	}
+
+	if _, err := uc.AddEvent(ctx, b.ID, batch.Event{Kind: batch.DryHopEvent, Hop: new(0)}); !errors.Is(err, batch.ErrInvalidLog) {
+		t.Errorf("AddEvent(boil hop) error = %v, want %v", err, batch.ErrInvalidLog)
+	}
+
+	dryHop.StartedAt = brewDay(9, 0).AddDate(0, 0, 7)
+	if err := uc.UpdateEvent(ctx, b.ID, dryHop); err != nil {
+		t.Errorf("UpdateEvent(same hop) error = %v", err)
+	}
+
+	log, err := uc.Get(ctx, b.ID)
+	if err != nil {
+		t.Fatalf("Get() error = %v", err)
+	}
+
+	if len(log.Events) != 2 || !log.Events[1].StartedAt.Equal(dryHop.StartedAt) {
+		t.Errorf("Get().Events = %+v, want the pitch and the dry hop started", log.Events)
+	}
+
+	if err := uc.UpdateEvent(ctx, b.ID, batch.Event{Kind: batch.KrausenEvent}); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("UpdateEvent(no ID) error = %v, want %v", err, usecase.ErrNotFound)
+	}
+
+	if _, err := uc.AddEvent(ctx, -1, batch.Event{Kind: batch.KrausenEvent}); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("AddEvent(unknown batch) error = %v, want %v", err, usecase.ErrNotFound)
+	}
+
+	if err := uc.DeleteEvent(ctx, b.ID, pitch.ID); err != nil {
+		t.Errorf("DeleteEvent() error = %v", err)
+	}
+
+	if err := uc.DeleteEvent(ctx, b.ID, pitch.ID); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("DeleteEvent(again) error = %v, want %v", err, usecase.ErrNotFound)
 	}
 }
 

@@ -14,7 +14,8 @@ import (
 
 type (
 	// LogbookRepository stores what is recorded for a batch in the
-	// batch_step, batch_hop_addition and batch_measurement tables.
+	// batch_step, batch_hop_addition, batch_measurement and batch_event
+	// tables.
 	LogbookRepository struct {
 		db *sqlx.DB
 	}
@@ -26,7 +27,8 @@ func NewLogbookRepository(db *sqlx.DB) *LogbookRepository {
 }
 
 // Get returns the log of the batch: the steps in brew-day order, the hop
-// additions by hop and the measurements by time, then ID. It returns an
+// additions by hop, the measurements by time, then ID, and the events by
+// planned start day, then ID. It returns an
 // error wrapping [usecase.ErrNotFound] when no batch has the ID.
 func (r *LogbookRepository) Get(ctx context.Context, batchID int64) (batch.Log, error) {
 	var exists bool
@@ -65,10 +67,21 @@ func (r *LogbookRepository) Get(ctx context.Context, batchID int64) (batch.Log, 
 		return batch.Log{}, fmt.Errorf("select measurements: %w", err)
 	}
 
+	var events []eventRow
+	if err := r.db.SelectContext(ctx, &events, `
+		SELECT id, batch_id, kind, start_day, end_day, started_at, ended_at, description, temperature_c,
+		       hop_index, yeast_g, generation, hydrated
+		FROM batch_event
+		WHERE batch_id = $1
+		ORDER BY start_day, id`, batchID); err != nil {
+		return batch.Log{}, fmt.Errorf("select events: %w", err)
+	}
+
 	log := batch.Log{
 		Steps:        make([]batch.StepLog, len(steps)),
 		HopAdditions: make([]batch.HopAddition, len(additions)),
 		Measurements: make([]batch.Measurement, len(measurements)),
+		Events:       make([]batch.Event, len(events)),
 	}
 
 	for i, row := range steps {
@@ -85,6 +98,10 @@ func (r *LogbookRepository) Get(ctx context.Context, batchID int64) (batch.Log, 
 
 	for i, row := range measurements {
 		log.Measurements[i] = row.toDomain()
+	}
+
+	for i, row := range events {
+		log.Events[i] = row.toDomain()
 	}
 
 	return log, nil
@@ -206,6 +223,62 @@ func (r *LogbookRepository) DeleteMeasurement(ctx context.Context, batchID, id i
 
 	if err := affected(result); err != nil {
 		return fmt.Errorf("delete measurement: %w", err)
+	}
+
+	return nil
+}
+
+// CreateEvent stores the event, ignoring its ID, and returns the new ID. It
+// returns an error wrapping [usecase.ErrNotFound] when no batch has the ID.
+func (r *LogbookRepository) CreateEvent(ctx context.Context, batchID int64, e batch.Event) (int64, error) {
+	query, args, err := r.db.BindNamed(`
+		INSERT INTO batch_event (batch_id, kind, start_day, end_day, started_at, ended_at, description,
+		                         temperature_c, hop_index, yeast_g, generation, hydrated)
+		VALUES (:batch_id, :kind, :start_day, :end_day, :started_at, :ended_at, :description,
+		        :temperature_c, :hop_index, :yeast_g, :generation, :hydrated)
+		RETURNING id`, newEventRow(batchID, e))
+	if err != nil {
+		return 0, fmt.Errorf("bind event: %w", err)
+	}
+
+	var id int64
+	if err := r.db.QueryRowxContext(ctx, query, args...).Scan(&id); err != nil {
+		return 0, fmt.Errorf("insert event: %w", unknownBatch(err))
+	}
+
+	return id, nil
+}
+
+// UpdateEvent replaces the event of the batch with the ID of e, or returns
+// an error wrapping [usecase.ErrNotFound].
+func (r *LogbookRepository) UpdateEvent(ctx context.Context, batchID int64, e batch.Event) error {
+	result, err := r.db.NamedExecContext(ctx, `
+		UPDATE batch_event
+		SET kind = :kind, start_day = :start_day, end_day = :end_day, started_at = :started_at,
+		    ended_at = :ended_at, description = :description, temperature_c = :temperature_c,
+		    hop_index = :hop_index, yeast_g = :yeast_g, generation = :generation, hydrated = :hydrated
+		WHERE id = :id AND batch_id = :batch_id`, newEventRow(batchID, e))
+	if err != nil {
+		return fmt.Errorf("update event: %w", err)
+	}
+
+	if err := affected(result); err != nil {
+		return fmt.Errorf("update event: %w", err)
+	}
+
+	return nil
+}
+
+// DeleteEvent removes the event of the batch with the ID, or returns an
+// error wrapping [usecase.ErrNotFound].
+func (r *LogbookRepository) DeleteEvent(ctx context.Context, batchID, id int64) error {
+	result, err := r.db.ExecContext(ctx, "DELETE FROM batch_event WHERE id = $1 AND batch_id = $2", id, batchID)
+	if err != nil {
+		return fmt.Errorf("delete event: %w", err)
+	}
+
+	if err := affected(result); err != nil {
+		return fmt.Errorf("delete event: %w", err)
 	}
 
 	return nil

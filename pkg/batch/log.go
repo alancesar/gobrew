@@ -94,6 +94,8 @@ type (
 		HopAdditions []HopAddition
 		// Measurements is ordered by the time they were taken.
 		Measurements []Measurement
+		// Events is ordered by their planned start day.
+		Events []Event
 	}
 
 	// StepLog records when a brew-day step started and was completed. A

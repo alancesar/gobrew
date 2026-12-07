@@ -32,6 +32,23 @@
 --   gravity       -> Gravity, in the unit of gravity_unit: 'sg' for a
 --                    hydrometer, 'brix' for a refractometer
 -- A NULL value means not measured.
+--
+-- batch_event -> batch.Event, planned or done over a range of days:
+--   kind          -> Kind (pitch, krausen, dry_hop, diacetyl_rest, cold_crash),
+--                    at most one pitch per batch
+--   start_day     -> StartDay, the planned day Dn from the brew day
+--   end_day       -> EndDay, the planned last day, included
+--   started_at    -> StartedAt; NULL while not started
+--   ended_at      -> EndedAt; NULL while not ended
+--   description   -> Description
+--   temperature_c -> Temperature, the target in °C; NULL for none
+--   hop_index     -> Hop, the index of the dry hop in the recipe the batch
+--                    brews (as batch_hop_addition); dry_hop only, at most one
+--                    event per hop
+--   yeast_g       -> Quantity, the yeast pitched in grams; pitch only, NULL
+--                    when not given
+--   generation    -> Generation; pitch only, NULL when not given
+--   hydrated      -> Hydrated; pitch only
 
 BEGIN;
 
@@ -68,11 +85,35 @@ CREATE TABLE batch_measurement (
     CHECK ((gravity IS NULL) = (gravity_unit IS NULL))
 );
 
+CREATE TABLE batch_event (
+    id            BIGINT           GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    batch_id      BIGINT           NOT NULL REFERENCES batch (id) ON DELETE CASCADE,
+    kind          TEXT             NOT NULL
+                  CHECK (kind IN ('pitch', 'krausen', 'dry_hop', 'diacetyl_rest', 'cold_crash')),
+    start_day     SMALLINT         NOT NULL CHECK (start_day >= 0),
+    end_day       SMALLINT         NOT NULL CHECK (end_day >= start_day),
+    started_at    TIMESTAMPTZ,
+    ended_at      TIMESTAMPTZ      CHECK (ended_at IS NULL OR (started_at IS NOT NULL AND ended_at >= started_at)),
+    description   TEXT             NOT NULL DEFAULT '',
+    temperature_c DOUBLE PRECISION,
+    hop_index     SMALLINT         CHECK (hop_index >= 0),
+    yeast_g       DOUBLE PRECISION CHECK (yeast_g > 0),
+    generation    SMALLINT         CHECK (generation > 0),
+    hydrated      BOOLEAN          NOT NULL DEFAULT false,
+    CHECK ((kind = 'dry_hop') = (hop_index IS NOT NULL)),
+    CHECK (kind = 'pitch' OR (yeast_g IS NULL AND generation IS NULL AND NOT hydrated))
+);
+
 CREATE UNIQUE INDEX batch_measurement_point ON batch_measurement (batch_id, point) WHERE point IS NOT NULL;
 CREATE INDEX batch_measurement_batch ON batch_measurement (batch_id, taken_at);
+CREATE UNIQUE INDEX batch_event_pitch ON batch_event (batch_id) WHERE kind = 'pitch';
+CREATE UNIQUE INDEX batch_event_hop ON batch_event (batch_id, hop_index) WHERE hop_index IS NOT NULL;
+CREATE INDEX batch_event_batch ON batch_event (batch_id, start_day);
 
 COMMENT ON COLUMN batch_hop_addition.hop_index IS 'Index of the hop in the recipe the batch brews, from 0';
 COMMENT ON COLUMN batch_measurement.point      IS 'Planned value the measurement stands for; at most one per batch';
 COMMENT ON COLUMN batch_measurement.gravity    IS 'Reading in gravity_unit: SG from a hydrometer, Brix from a refractometer';
+COMMENT ON COLUMN batch_event.start_day        IS 'Planned first day Dn, from the brew day (D0)';
+COMMENT ON COLUMN batch_event.hop_index        IS 'Index of the dry hop in the recipe the batch brews, from 0';
 
 COMMIT;
