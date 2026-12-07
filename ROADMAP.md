@@ -97,10 +97,11 @@ screen.
   yeasts come from beer-analytics' yeast pages, with their profiles and
   alternative names (`cmd/yeastgen`); the site gives one attenuation value
   (seed/TODO.md). A
-  recipe's yeast refers to its entry by slug. Missing: the
-  maltster column of the fermentable catalog (it is in the name;
-  seed/TODO.md), and the search of screen 01 across recipes, styles and
-  ingredients at once ("Buscar receita, estilo ou ingrediente").
+  recipe's yeast refers to its entry by slug. A fermentable's catalog name
+  keeps its maltster ("BA Malt - Pilsen"), as Brewer's Friend gives it; the
+  recipe stores the maltster on its own (`recipe.Fermentable.Maltster`).
+  Missing: the search of screen 01 across recipes, styles and ingredients
+  at once ("Buscar receita, estilo ou ingrediente").
 - ✅ **Glassware per style** (09): `style.glassware_id` is seeded for 61
   styles. The other 66, and a recipe without a style, are served in the
   default glass, the Shaker (caldereta, American pint), marked by
