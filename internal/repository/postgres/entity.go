@@ -13,6 +13,7 @@ import (
 	"gobrew/pkg/measure/volume"
 	"gobrew/pkg/recipe"
 	"gobrew/pkg/recipe/equipment"
+	"gobrew/pkg/recipe/fermentable"
 	"gobrew/pkg/recipe/hop"
 	"gobrew/pkg/recipe/style"
 	"gobrew/pkg/recipe/yeast"
@@ -74,12 +75,12 @@ type (
 		FermentableID sql.NullInt64  `db:"fermentable_id"`
 		Slug          sql.NullString `db:"slug"`
 		Name          string         `db:"name"`
+		Category      string         `db:"category"`
 		Maltster      sql.NullString `db:"maltster"`
 		Country       sql.NullString `db:"country"`
 		Quantity      float64        `db:"quantity_g"`
 		Color         float64        `db:"color"`
 		PPG           float64        `db:"ppg"`
-		Mashed        bool           `db:"mashed"`
 		LateAddition  bool           `db:"late_addition"`
 	}
 
@@ -213,7 +214,6 @@ type (
 		Country  sql.NullString `db:"country"`
 		Color    float64        `db:"color"`
 		PPG      float64        `db:"ppg"`
-		Mashed   bool           `db:"mashed"`
 	}
 
 	catalogYeastRow struct {
@@ -393,10 +393,10 @@ func (r fermentableRow) toDomain() recipe.Fermentable {
 		Name:         r.Name,
 		Maltster:     r.Maltster.String,
 		Country:      r.Country.String,
+		Category:     fermentable.Category(r.Category),
 		Quantity:     mass.NewInGram(r.Quantity),
 		Color:        color.NewInLovibond(r.Color),
 		PPG:          r.PPG,
-		Mashed:       r.Mashed,
 		LateAddition: r.LateAddition,
 	}
 }
@@ -569,12 +569,11 @@ func (r catalogFermentableRow) toDomain() catalog.Fermentable {
 	return catalog.Fermentable{
 		Slug:     r.Slug,
 		Name:     r.Name,
-		Category: r.Category,
+		Category: fermentable.Category(r.Category),
 		Type:     r.Type,
 		Country:  r.Country.String,
 		Color:    color.NewInLovibond(r.Color),
 		PPG:      r.PPG,
-		Mashed:   r.Mashed,
 	}
 }
 

@@ -56,12 +56,14 @@ CREATE TABLE recipe_fermentable (
     position       SMALLINT     NOT NULL CHECK (position > 0),
     fermentable_id BIGINT       REFERENCES fermentable (id) ON DELETE SET NULL,
     name           TEXT         NOT NULL,
+    category       TEXT         NOT NULL
+                   CHECK (category IN ('Adjunct', 'Dry Extract', 'Fruit', 'Grain', 'Liquid Extract',
+                                       'Sugar')),
     maltster       TEXT,
     country        CHAR(3)      CHECK (country ~ '^[A-Z]{3}$'),
     quantity_g     NUMERIC(9,2) NOT NULL CHECK (quantity_g > 0),
     color          NUMERIC(5,1) NOT NULL CHECK (color >= 0),
     ppg            NUMERIC(5,2) NOT NULL CHECK (ppg >= 0),
-    mashed         BOOLEAN      NOT NULL,
     late_addition  BOOLEAN      NOT NULL DEFAULT FALSE,
     PRIMARY KEY (recipe_id, position)
 );
@@ -119,7 +121,7 @@ COMMENT ON COLUMN recipe_fermentable.maltster       IS 'Manufacturer; NULL when 
 COMMENT ON COLUMN recipe_fermentable.country        IS 'Country of origin, ISO 3166-1 alpha-3';
 COMMENT ON COLUMN recipe_fermentable.color          IS 'Malt color rating in degrees Lovibond';
 COMMENT ON COLUMN recipe_fermentable.ppg            IS 'Gravity points per pound per US gallon';
-COMMENT ON COLUMN recipe_fermentable.mashed         IS 'Whether the ingredient goes through the mash (affected by brewhouse efficiency)';
+COMMENT ON COLUMN recipe_fermentable.category       IS 'Fermentable category (Grain and Adjunct go through the mash)';
 COMMENT ON COLUMN recipe_fermentable.late_addition  IS 'Whether the ingredient is added during the boil, after the pre-boil reading';
 
 COMMENT ON COLUMN recipe_hop.hop_id      IS 'Catalog entry the hop came from; NULL for a custom one';

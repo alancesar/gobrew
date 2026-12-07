@@ -15,6 +15,7 @@ import (
 	"gobrew/pkg/measure/volume"
 	"gobrew/pkg/recipe"
 	"gobrew/pkg/recipe/equipment"
+	"gobrew/pkg/recipe/fermentable"
 	"gobrew/pkg/recipe/hop"
 	"gobrew/pkg/recipe/style"
 	"gobrew/pkg/recipe/yeast"
@@ -638,9 +639,14 @@ func biab() equipment.Profile {
 
 func smash() recipe.Recipe {
 	return recipe.Recipe{
-		Name:         "SMaSH",
-		Equipment:    biab(),
-		Fermentables: []recipe.Fermentable{{Name: "Pale Ale", Quantity: mass.NewInKilogram(5), PPG: 37, Mashed: true}},
+		Name:      "SMaSH",
+		Equipment: biab(),
+		Fermentables: []recipe.Fermentable{{
+			Name:     "Pale Ale",
+			Category: fermentable.GrainCategory,
+			Quantity: mass.NewInKilogram(5),
+			PPG:      37,
+		}},
 		Yeast: recipe.Yeast{
 			Name:         "US-05",
 			Form:         yeast.DryForm,

@@ -236,6 +236,13 @@ func (r Recipe) hops() hop.Hops {
 }
 
 func validateFermentable(i int, f Fermentable, invalid reporter) {
+	switch f.Category {
+	case fermentable.AdjunctCategory, fermentable.DryExtractCategory, fermentable.FruitCategory,
+		fermentable.GrainCategory, fermentable.LiquidExtractCategory, fermentable.SugarCategory:
+	default:
+		invalid("fermentable %d (%s): unknown category %q", i, f.Name, f.Category)
+	}
+
 	if f.Quantity.Amount() <= 0 {
 		invalid("fermentable %d (%s): quantity must be positive, got %v", i, f.Name, f.Quantity)
 	}

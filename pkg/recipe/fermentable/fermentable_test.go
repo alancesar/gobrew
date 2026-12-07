@@ -15,7 +15,7 @@ func TestList_ExpectedGravity(t *testing.T) {
 	t.Parallel()
 
 	// 10 lb at 35 PPG, mashed at 76%: 266 points.
-	points266 := List{{PPG: 35, Quantity: mass.NewInPound(10), Mashed: true}}
+	points266 := List{{Category: GrainCategory, PPG: 35, Quantity: mass.NewInPound(10)}}
 
 	tests := []struct {
 		name string
@@ -27,19 +27,19 @@ func TestList_ExpectedGravity(t *testing.T) {
 			name: "Should calculate expected gravity properly",
 			fl: List{
 				{
+					Category: GrainCategory,
 					PPG:      37,
 					Quantity: mass.NewInKilogram(7),
-					Mashed:   true,
 				},
 				{
+					Category: GrainCategory,
 					PPG:      33,
 					Quantity: mass.NewInGram(700),
-					Mashed:   true,
 				},
 				{
+					Category: GrainCategory,
 					PPG:      38,
 					Quantity: mass.NewInKilogram(6),
-					Mashed:   true,
 				},
 			},
 			r: GravityRequest{
@@ -88,7 +88,7 @@ func TestList_ExpectedGravity(t *testing.T) {
 		{
 			name: "Should count late additions after the boil",
 			fl: append(List{
-				{PPG: 46, Quantity: mass.NewInPound(1), LateAddition: true},
+				{Category: SugarCategory, PPG: 46, Quantity: mass.NewInPound(1), LateAddition: true},
 			}, points266...),
 			r: GravityRequest{
 				Efficiency: 0.76,
@@ -130,19 +130,19 @@ func TestList_ExpectedPreBoilGravity(t *testing.T) {
 			name: "Should calculate expected pre boil gravity properly",
 			fl: List{
 				{
+					Category: GrainCategory,
 					PPG:      37,
 					Quantity: mass.NewInKilogram(7),
-					Mashed:   true,
 				},
 				{
+					Category: GrainCategory,
 					PPG:      33,
 					Quantity: mass.NewInGram(700),
-					Mashed:   true,
 				},
 				{
+					Category: GrainCategory,
 					PPG:      38,
 					Quantity: mass.NewInKilogram(6),
-					Mashed:   true,
 				},
 			},
 			args: args{
@@ -154,8 +154,8 @@ func TestList_ExpectedPreBoilGravity(t *testing.T) {
 		{
 			name: "Should leave late additions out of the pre-boil gravity",
 			fl: List{
-				{PPG: 35, Quantity: mass.NewInPound(10), Mashed: true},
-				{PPG: 46, Quantity: mass.NewInPound(1), LateAddition: true},
+				{Category: GrainCategory, PPG: 35, Quantity: mass.NewInPound(10)},
+				{Category: SugarCategory, PPG: 46, Quantity: mass.NewInPound(1), LateAddition: true},
 			},
 			args: args{
 				efficiency:    0.76,
@@ -166,8 +166,8 @@ func TestList_ExpectedPreBoilGravity(t *testing.T) {
 		{
 			name: "Should count boil sugars that are not late additions",
 			fl: List{
-				{PPG: 35, Quantity: mass.NewInPound(10), Mashed: true},
-				{PPG: 46, Quantity: mass.NewInPound(1)},
+				{Category: GrainCategory, PPG: 35, Quantity: mass.NewInPound(10)},
+				{Category: SugarCategory, PPG: 46, Quantity: mass.NewInPound(1)},
 			},
 			args: args{
 				efficiency:    0.76,
@@ -253,9 +253,9 @@ func TestList_Contributions(t *testing.T) {
 	t.Parallel()
 
 	fl := List{
-		{PPG: 37, Quantity: mass.NewInPound(8), Mashed: true},
-		{PPG: 34, Quantity: mass.NewInPound(1), Mashed: true},
-		{PPG: 46, Quantity: mass.NewInPound(1), LateAddition: true},
+		{Category: GrainCategory, PPG: 37, Quantity: mass.NewInPound(8)},
+		{Category: GrainCategory, PPG: 34, Quantity: mass.NewInPound(1)},
+		{Category: SugarCategory, PPG: 46, Quantity: mass.NewInPound(1), LateAddition: true},
 	}
 
 	got := fl.Contributions(0.75)
@@ -296,7 +296,7 @@ func TestList_Contributions(t *testing.T) {
 func TestList_Contributions_Empty(t *testing.T) {
 	t.Parallel()
 
-	got := List{{PPG: 37, Mashed: true}}.Contributions(0.75)
+	got := List{{Category: GrainCategory, PPG: 37}}.Contributions(0.75)
 	if got[0] != (Contribution{}) {
 		t.Errorf("Contributions() = %+v, want zero shares", got[0])
 	}
@@ -306,10 +306,10 @@ func TestList_Efficiency(t *testing.T) {
 	t.Parallel()
 
 	fl := List{
-		{PPG: 37, Quantity: mass.NewInPound(8), Mashed: true},
-		{PPG: 34, Quantity: mass.NewInPound(1), Mashed: true},
-		{PPG: 46, Quantity: mass.NewInPound(1), LateAddition: true},
-		{PPG: 40, Quantity: mass.NewInPound(0.5)},
+		{Category: GrainCategory, PPG: 37, Quantity: mass.NewInPound(8)},
+		{Category: GrainCategory, PPG: 34, Quantity: mass.NewInPound(1)},
+		{Category: SugarCategory, PPG: 46, Quantity: mass.NewInPound(1), LateAddition: true},
+		{Category: SugarCategory, PPG: 40, Quantity: mass.NewInPound(0.5)},
 	}
 
 	const efficiency = 0.72
@@ -344,7 +344,7 @@ func TestList_Efficiency(t *testing.T) {
 		t.Parallel()
 
 		// 1.048 at 5.5 gal is 264 points of the 350 the malt can give.
-		got := List{{PPG: 35, Quantity: mass.NewInPound(10), Mashed: true}}.
+		got := List{{Category: GrainCategory, PPG: 35, Quantity: mass.NewInPound(10)}}.
 			Efficiency(density.NewInSG(1.048), volume.NewInUSGallon(5.5))
 		if !numeric.Compare(got, 264.0/350, 9) {
 			t.Errorf("Efficiency() = %v, want %v", got, 264.0/350)
@@ -360,6 +360,24 @@ func TestList_Efficiency(t *testing.T) {
 			t.Errorf("Efficiency() = %v, want NaN", got)
 		}
 	})
+}
+
+func TestFermentable_Mashed(t *testing.T) {
+	t.Parallel()
+
+	for category, want := range map[Category]bool{
+		GrainCategory:         true,
+		AdjunctCategory:       true,
+		DryExtractCategory:    false,
+		LiquidExtractCategory: false,
+		FruitCategory:         false,
+		SugarCategory:         false,
+		"":                    false,
+	} {
+		if got := (Fermentable{Category: category}).Mashed(); got != want {
+			t.Errorf("Fermentable{Category: %q}.Mashed() = %v, want %v", category, got, want)
+		}
+	}
 }
 
 func assertDensity(t *testing.T, field string, got, want density.Density) {

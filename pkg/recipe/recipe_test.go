@@ -170,6 +170,11 @@ func TestRecipe_Validate(t *testing.T) {
 			wantErr: recipe.ErrInvalidRecipe,
 		},
 		{
+			name:    "unknown fermentable category",
+			edit:    func(r *recipe.Recipe) { r.Fermentables[0].Category = "Spice" },
+			wantErr: recipe.ErrInvalidRecipe,
+		},
+		{
 			name:    "zero fermentable quantity",
 			edit:    func(r *recipe.Recipe) { r.Fermentables[0].Quantity = mass.Mass{} },
 			wantErr: recipe.ErrInvalidRecipe,
@@ -284,10 +289,10 @@ func malt(name, maltster, country string, kg, lovibond, ppg float64) recipe.Ferm
 		Name:     name,
 		Maltster: maltster,
 		Country:  country,
+		Category: fermentable.GrainCategory,
 		Quantity: mass.NewInKilogram(kg),
 		Color:    color.NewInLovibond(lovibond),
 		PPG:      ppg,
-		Mashed:   true,
 	}
 }
 
