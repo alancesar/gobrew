@@ -50,6 +50,9 @@ type (
 		Efficiency *float64
 		// Pending lists the brew-day points not measured yet, in order.
 		Pending []Point
+		// Pitch is the pitch event, with the yeast details; nil while not
+		// recorded.
+		Pitch *Event
 	}
 
 	// StepState is a brew-day step with its status.
@@ -100,6 +103,10 @@ func NewReport(b Batch, rec recipe.Recipe, log Log, now time.Time) (Report, erro
 
 	brew.Steps, brew.StepsDone, brew.Elapsed = log.steps(now)
 	brew.Efficiency = efficiency(rec, brew, log.wort(PostBoilPoint, b))
+
+	if pitch, ok := log.Event(PitchEvent); ok {
+		brew.Pitch = &pitch
+	}
 
 	for _, p := range brewDayPoints {
 		if _, ok := log.Measurement(p); !ok {

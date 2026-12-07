@@ -584,9 +584,8 @@ of the fermentation stage with a gravity (item 17).
 - **So far:** attenuation and ABV from the OG (measured, else planned) to
   the latest reading, against the recipe's planned ones. Nil until a
   fermentation reading exists.
-- **Target temperature:** the range of the recipe's yeast. No per-batch
-  target is stored; the diacetyl rest and the cold crash will come with
-  the events.
+- **Target temperature:** the range of the recipe's yeast, unless an event
+  in progress sets one (item 19). No per-batch target is stored.
 - **Pitch time:** the completion of the pitching step, else its start,
   else the time of the OG point, else of the first reading. The projection
   counts its time from there.
@@ -596,3 +595,29 @@ of the fermentation stage with a gravity (item 17).
   curve comes within one point of it. A fit that fails (fewer than two
   readings above the FG, or not falling) gives no projection, not an error.
 - **Not yet readings:** maturation and conditioning measurements.
+
+## 19. Batch logbook: fermentation events — **decided**
+
+The **Eventos** card of screen 04 (`batch.Event`), stored in `batch_event`
+and reported by `batch.NewReport` (`FermentationReport.Events`).
+
+- **Kinds:** pitch, krausen (with blow-off), dry hop, diacetyl rest, cold
+  crash. Maturation (racking, additions) and incidents are separate work
+  (ROADMAP).
+- **Plan in days, actual in times:** the plan is a range of days Dn from the
+  brew day (`StartDay`, `EndDay`, both included), so it follows the brew
+  day if that date moves. What happened is a start and an end time, either
+  of them zero while not yet. The status (pending, current, done) comes
+  from the times, as for the brew-day steps, and so do the actual days.
+- **Pitch details on the pitch event:** quantity in grams (two 11.5 g packs
+  are 23 g), generation, hydrated, temperature. There is at most one pitch
+  per batch, and it is the "A registrar depois" yeast line
+  (`BrewReport.Pitch`). The pitch time stays the pitching step's (item 18).
+- **Dry hop by index:** a dry hop event refers to a dry hop of the recipe
+  version the batch brews by its index, like a boil hop addition (item 17).
+  Name and amount come from the recipe. There is at most one event per hop.
+- **Target temperature:** an event in progress (started, not ended) with a
+  temperature, other than the pitch, replaces the yeast's range with that
+  temperature ±1 °C (`TargetEvent` names it). A planned event that has not
+  started does not change it: the target follows what was done. The 1 °C
+  tolerance is a choice, not a source.

@@ -15,6 +15,9 @@ const (
 	// donePoints is how far above the expected final gravity the projection
 	// counts the fermentation as done: one gravity point.
 	donePoints = 0.001
+	// targetTolerance is how far, in °C, the temperature may be from the
+	// target temperature of an event in progress.
+	targetTolerance = 1
 )
 
 type (
@@ -33,8 +36,13 @@ type (
 		Alcohol Comparison[float64]
 		// Temperature is the latest fermentation temperature; nil before any.
 		Temperature *temperature.Temperature
-		// TargetTemperature is the fermentation range of the recipe's yeast.
+		// TargetTemperature is the target of the event in progress with a
+		// temperature (a diacetyl rest, a cold crash), ±1 °C, else the
+		// fermentation range of the recipe's yeast.
 		TargetTemperature yeast.TemperatureRange
+		// TargetEvent is the kind of the event that sets TargetTemperature;
+		// empty for the yeast's range.
+		TargetEvent EventKind
 		// InRange reports Temperature within TargetTemperature, limits
 		// included; false without a temperature.
 		InRange bool
@@ -51,6 +59,17 @@ type (
 		// DoneBy is when the projection comes within one gravity point of
 		// the final gravity; zero without a projection.
 		DoneBy time.Time
+		// Events holds the events of the log, by planned start day.
+		Events []EventState
+	}
+
+	// EventState is an event with its status and the days Dn it actually
+	// started and ended, nil while not yet or without a brew day.
+	EventState struct {
+		Event
+		Status     StepStatus
+		StartedDay *int
+		EndedDay   *int
 	}
 
 	// Reading is a gravity measurement with its day and corrected gravity.
@@ -84,6 +103,18 @@ func newFermentationReport(b Batch, rec recipe.Recipe, stats recipe.Stats, log L
 		Attenuation:       Comparison[float64]{Planned: stats.Strength.Attenuation},
 		Alcohol:           Comparison[float64]{Planned: stats.Strength.AlcoholByVolume},
 		TargetTemperature: rec.Yeast.Temperature,
+		Events:            log.eventStates(b),
+	}
+
+	for _, e := range log.Events {
+		if e.Status() == CurrentStep && e.Temperature != nil && e.Kind != PitchEvent {
+			c := e.Temperature.InCelsius()
+			report.TargetTemperature = yeast.TemperatureRange{
+				Min: temperature.NewInCelsius(c - targetTolerance),
+				Max: temperature.NewInCelsius(c + targetTolerance),
+			}
+			report.TargetEvent = e.Kind
+		}
 	}
 
 	for _, m := range log.Measurements {
@@ -93,7 +124,8 @@ func newFermentationReport(b Batch, rec recipe.Recipe, stats recipe.Stats, log L
 	}
 
 	if report.Temperature != nil {
-		report.InRange = rec.Yeast.InTemperatureRange(*report.Temperature)
+		c := report.Temperature.InCelsius()
+		report.InRange = c >= report.TargetTemperature.Min.InCelsius() && c <= report.TargetTemperature.Max.InCelsius()
 	}
 
 	for _, r := range report.Readings {
@@ -112,6 +144,17 @@ func newFermentationReport(b Batch, rec recipe.Recipe, stats recipe.Stats, log L
 	report.Projection, report.DoneBy = project(report.Readings, report.PitchedAt, fg)
 
 	return report
+}
+
+// eventStates returns the events with their status and actual days.
+func (l Log) eventStates(b Batch) []EventState {
+	states := make([]EventState, len(l.Events))
+
+	for i, e := range l.Events {
+		states[i] = EventState{Event: e, Status: e.Status(), StartedDay: eventDay(b, e.StartedAt), EndedDay: eventDay(b, e.EndedAt)}
+	}
+
+	return states
 }
 
 // readings returns the original-gravity point and the fermentation
@@ -189,4 +232,19 @@ func project(readings []Reading, pitchedAt time.Time, fg density.Density) (*ferm
 	}
 
 	return &curve, pitchedAt.Add(elapsed)
+}
+
+// eventDay returns the day Dn of t, or nil for a zero time or without a
+// brew day.
+func eventDay(b Batch, t time.Time) *int {
+	if t.IsZero() {
+		return nil
+	}
+
+	n, ok := b.Day(t)
+	if !ok {
+		return nil
+	}
+
+	return &n
 }
