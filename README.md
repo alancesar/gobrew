@@ -39,7 +39,9 @@ run `npx skills install` after cloning to restore them into
 | `pkg/usecase`     | Use cases that validate and store recipes, equipment profiles and batches (create, get, list, update, delete), with the repository interfaces. A recipe used by a batch is not changed: an update stores its next version. |
 | `internal/repository/postgres` | PostgreSQL repositories for the use cases, with sqlx and the pgx driver.                        |
 | `seed/`           | PostgreSQL schema and data for the style, hop, fermentable, yeast and glassware catalogs, and the schema for equipment profiles, recipes and batches. |
-| `cmd/stylegen`    | Generator of `seed/style_insert.sql` from the BJCP guidelines (see its doc comment).                    |
+| `cmd/stylegen`    | Generator of `seed/style_insert.sql` from the BJCP guidelines and `seed/style_overrides.csv` (see its doc comment). |
+| `cmd/fermentablegen` | Generator of `seed/fermentable_insert.sql` from Brewer's Friend's fermentables table, extracted into `seed/fermentable_pages.csv` (see its doc comment). |
+| `cmd/hopgen`      | Generator of `seed/hop_insert.sql` from beer-analytics' hop pages, extracted into `seed/hop_pages.csv`, with its `hops.csv` and `flavors.csv` (see its doc comment). |
 | `cmd/yeastgen`    | Generator of `seed/yeast_insert.sql` from beer-analytics' yeast pages, extracted into `seed/yeast_pages.csv` (see its doc comment). |
 | `internal/layout`, `cmd/layout` | Analyzer for the file layout golangci-lint does not check: declaration order, constructor names and entities in `entity.go` (run by `make lint`). |
 
@@ -523,6 +525,16 @@ on the source or instrument, not on the system, and are left out.
   [PDF](https://www.bjcp.org/wp-content/uploads/2025/02/2021_Guidelines_Beer_1.25.pdf).
   Source of the style catalog in `seed/` (descriptions, vital statistics,
   commercial examples, entry instructions and tags).
-- Christian Scheb, *Beer Analytics*, yeast pages and yeast list
-  (<https://www.beer-analytics.com/yeasts/>, CC BY-SA 4.0). Source of the
-  yeast catalog in `seed/`.
+- Christian Scheb, *Beer Analytics* (<https://www.beer-analytics.com/>,
+  CC BY-SA 4.0). Hop pages, yeast pages and yeast list: source of the hop
+  and yeast catalogs in `seed/`.
+- Christian Scheb, *beer-analytics* repository
+  (<https://github.com/scheb/beer-analytics>, GPLv3). `hops.csv` and
+  `flavors.csv`: the countries of the hops and the flavor categories in
+  `seed/`.
+- *Brewer's Friend*, fermentables table (<https://www.brewersfriend.com/>).
+  Source of the fermentable catalog in `seed/`.
+- *Calculadora de Cerveja* (<https://calculadoradecerveja.com/>),
+  *Sr. Geladão* (<https://www.srgeladao.com.br/>) and the infographic
+  *Cada um na sua*. Glasses recommended for each style, the `glassware`
+  column of `seed/style_overrides.csv`.
