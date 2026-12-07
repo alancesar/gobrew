@@ -55,7 +55,9 @@ database.
   (`Measurement`: stage, time, any of volume, temperature, pH and gravity,
   and an optional `Point` such as pre-boil or OG; a gravity in Brix is a
   refractometer reading). `batch.NewReport` derives everything compared
-  with the recipe (planned vs. actual, efficiency so far, steps done); none
+  with the recipe (planned vs. actual, efficiency so far, steps done; the
+  fermentation readings corrected, attenuation and ABV so far, temperature
+  against the yeast's range, the projection with `fermentation.Fit`); none
   of it is stored.
 - `pkg/catalog`: the read-only catalog entries (`Style`, the BJCP sheet
   around a `style.Style`; `Hop`; `Fermentable`; `Yeast`, with its

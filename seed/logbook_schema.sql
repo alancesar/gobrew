@@ -18,7 +18,8 @@
 --                minus 1) of the version the batch brews
 --   added_at  -> AddedAt
 --
--- batch_measurement -> batch.Measurement:
+-- batch_measurement -> batch.Measurement; the fermentation readings are the
+-- measurements of the fermentation stage with a gravity:
 --   stage         -> Stage, a brew-day step or fermentation, maturation,
 --                    conditioning
 --   taken_at      -> TakenAt

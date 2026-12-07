@@ -146,16 +146,20 @@ charts (TODO.md, item 17).
 
 ### Fermentation and maturation (04)
 
-- **Readings**: day Dn, date and time, instrument (refractometer or
-  hydrometer), raw reading, corrected SG, temperature, note.
-- Summary: today's gravity, apparent attenuation against the expected one,
-  ABV so far, temperature against the target range.
+- ✅ **Readings**: measurements of the fermentation stage with a gravity,
+  after the OG (`FermentationReport.Readings`): day Dn, time, raw reading
+  (its unit gives the instrument), corrected SG (Terrill against the OG),
+  temperature, note.
+- ✅ Summary: today's gravity, apparent attenuation and ABV so far against
+  the planned ones, temperature against the yeast's range
+  (`FermentationReport`).
 - **Events**, planned or done, over a range of days: inoculation,
   krausen / blow-off, dry hop ("Registrar entrada"), diacetyl rest, cold
   crash.
-- 🟡 Fermentation curve: the projection exists (section 1,
-  `fermentation.Fit`). Missing: the curve itself, with readings,
-  temperature and event bands.
+- 🟡 Fermentation curve: the readings and the projection down to the
+  expected FG, from the pitch time, with the day it is done
+  (`FermentationReport.Projection`, `DoneBy`). The app draws it. Missing:
+  the event bands (dry hop, diacetyl rest, cold crash), with the events.
 - **Maturation** (optional): racking, barrel, additions (fruit, coffee,
   vanilla), pH for sour beers.
 - **Incidents** ("Ocorrências"): title, day, description, severity, photo.
@@ -196,7 +200,8 @@ charts (TODO.md, item 17).
    checklist and estimated cost, the brew-day logbook (steps, hop additions,
    measurements, planned vs. actual), glassware per style with a default
    glass, read-only catalogs (styles, hops, fermentables, yeasts,
-   glassware), the recipe search of screen 01; ❌ fermentation events,
+   glassware), the recipe search of screen 01, the fermentation readings,
+   summary and projection; ❌ fermentation events,
    incidents, packaging, tasting; "misc" recipe ingredients (Whirlfloc,
    nutrients).
 3. API, then the web and mobile app.

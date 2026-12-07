@@ -1,0 +1,192 @@
+package batch
+
+import (
+	"time"
+
+	"gobrew/pkg/measure/density"
+	"gobrew/pkg/measure/temperature"
+	"gobrew/pkg/recipe"
+	"gobrew/pkg/recipe/alcohol"
+	"gobrew/pkg/recipe/fermentation"
+	"gobrew/pkg/recipe/yeast"
+)
+
+const (
+	// donePoints is how far above the expected final gravity the projection
+	// counts the fermentation as done: one gravity point.
+	donePoints = 0.001
+)
+
+type (
+	// FermentationReport is the fermentation of a batch.
+	FermentationReport struct {
+		// Readings holds the gravity readings by time: the original-gravity
+		// point and every fermentation measurement with a gravity.
+		Readings []Reading
+		// Gravity is the latest fermentation reading, in SG; nil before any.
+		Gravity *density.Density
+		// Attenuation is the apparent attenuation so far, from the original
+		// gravity (measured, else planned) to Gravity, as a decimal
+		// fraction; the planned one is the recipe's.
+		Attenuation Comparison[float64]
+		// Alcohol is the ABV so far, as Attenuation, as a decimal fraction.
+		Alcohol Comparison[float64]
+		// Temperature is the latest fermentation temperature; nil before any.
+		Temperature *temperature.Temperature
+		// TargetTemperature is the fermentation range of the recipe's yeast.
+		TargetTemperature yeast.TemperatureRange
+		// InRange reports Temperature within TargetTemperature, limits
+		// included; false without a temperature.
+		InRange bool
+		// PitchedAt is when the yeast was pitched: the completion of the
+		// pitching step, else its start, else the time of the original
+		// gravity, else of the first reading. Zero without any.
+		PitchedAt time.Time
+		// Projection is the gravity projected from the readings down to the
+		// final gravity the yeast's expected attenuation gives from the
+		// original gravity (measured, else the recipe's), with the time
+		// counted from PitchedAt. It is nil until two readings above that
+		// final gravity fall over time.
+		Projection *fermentation.Curve
+		// DoneBy is when the projection comes within one gravity point of
+		// the final gravity; zero without a projection.
+		DoneBy time.Time
+	}
+
+	// Reading is a gravity measurement with its day and corrected gravity.
+	Reading struct {
+		// Measurement holds the raw reading: a gravity in Brix is from a
+		// refractometer, in SG from a hydrometer.
+		Measurement
+		// Day is n in "Dn", from the brew day (see [Batch.Day]); zero
+		// without a brew day.
+		Day int
+		// SG is the reading corrected: a refractometer reading of the
+		// original gravity divided by the wort correction factor, one of
+		// fermenting beer corrected by Terrill's formula against the
+		// original gravity (measured, else planned). A hydrometer reading is
+		// used as is.
+		SG density.Density
+	}
+)
+
+// newFermentationReport derives the fermentation of b from its log, brewing
+// rec with the statistics stats.
+func newFermentationReport(b Batch, rec recipe.Recipe, stats recipe.Stats, log Log) FermentationReport {
+	og, fg := stats.Gravity.Original, stats.Gravity.Final
+	if actual := log.wort(OriginalPoint, b); actual != nil {
+		og = *actual
+		fg = density.NewInSG((og.InSG()-1)*(1-rec.Yeast.ExpectedAttenuation()) + 1)
+	}
+
+	report := FermentationReport{
+		Readings:          log.readings(b, stats.Gravity.Original),
+		Attenuation:       Comparison[float64]{Planned: stats.Strength.Attenuation},
+		Alcohol:           Comparison[float64]{Planned: stats.Strength.AlcoholByVolume},
+		TargetTemperature: rec.Yeast.Temperature,
+	}
+
+	for _, m := range log.Measurements {
+		if m.Stage == FermentationStage && m.Temperature != nil {
+			report.Temperature = m.Temperature
+		}
+	}
+
+	if report.Temperature != nil {
+		report.InRange = rec.Yeast.InTemperatureRange(*report.Temperature)
+	}
+
+	for _, r := range report.Readings {
+		if r.Stage == FermentationStage {
+			report.Gravity = &r.SG
+		}
+	}
+
+	if report.Gravity != nil {
+		strength := alcohol.CalculateStrength(og, *report.Gravity)
+		report.Attenuation.Actual = &strength.Attenuation
+		report.Alcohol.Actual = &strength.AlcoholByVolume
+	}
+
+	report.PitchedAt = log.pitchedAt(report.Readings)
+	report.Projection, report.DoneBy = project(report.Readings, report.PitchedAt, fg)
+
+	return report
+}
+
+// readings returns the original-gravity point and the fermentation
+// measurements with a gravity, by time, corrected; plannedOG stands for the
+// original gravity when it is not measured.
+func (l Log) readings(b Batch, plannedOG density.Density) []Reading {
+	og := plannedOG
+	if m, ok := l.Measurement(OriginalPoint); ok && m.Gravity != nil {
+		og = *m.Gravity
+	}
+
+	var readings []Reading
+
+	for _, m := range l.Measurements {
+		if m.Gravity == nil || (m.Point != OriginalPoint && m.Stage != FermentationStage) {
+			continue
+		}
+
+		r := Reading{Measurement: m}
+		r.Day, _ = b.Day(m.TakenAt)
+
+		switch {
+		case m.Point == OriginalPoint:
+			r.SG = *l.wort(OriginalPoint, b)
+		case m.Gravity.Unit() == density.Brix.Symbol():
+			r.SG = density.NewInSG(density.RefractometerCorrection(og, *m.Gravity, b.WortCorrection).InSG())
+		default:
+			r.SG = density.NewInSG(m.Gravity.InSG())
+		}
+
+		readings = append(readings, r)
+	}
+
+	return readings
+}
+
+// pitchedAt returns when the yeast was pitched (see
+// [FermentationReport.PitchedAt]).
+func (l Log) pitchedAt(readings []Reading) time.Time {
+	if step, ok := l.Step(PitchingStage); ok {
+		if !step.CompletedAt.IsZero() {
+			return step.CompletedAt
+		}
+
+		return step.StartedAt
+	}
+
+	if m, ok := l.Measurement(OriginalPoint); ok {
+		return m.TakenAt
+	}
+
+	if len(readings) > 0 {
+		return readings[0].TakenAt
+	}
+
+	return time.Time{}
+}
+
+// project fits the readings, timed from pitchedAt, down to fg, and returns
+// the curve and when it comes within one point of fg, or nil and zero.
+func project(readings []Reading, pitchedAt time.Time, fg density.Density) (*fermentation.Curve, time.Time) {
+	points := make([]fermentation.Reading, len(readings))
+	for i, r := range readings {
+		points[i] = fermentation.Reading{Elapsed: r.TakenAt.Sub(pitchedAt), Gravity: r.SG}
+	}
+
+	curve, err := fermentation.Fit(points, fg)
+	if err != nil {
+		return nil, time.Time{}
+	}
+
+	elapsed, ok := curve.TimeTo(density.NewInSG(fg.InSG() + donePoints))
+	if !ok {
+		return &curve, time.Time{}
+	}
+
+	return &curve, pitchedAt.Add(elapsed)
+}
