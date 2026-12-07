@@ -30,6 +30,12 @@ type (
 		// DeleteHopAddition removes the addition of the hop, or returns an
 		// error wrapping [ErrNotFound].
 		DeleteHopAddition(ctx context.Context, batchID int64, hop int) error
+		// SaveMiscAddition stores the addition, replacing the one of its
+		// misc.
+		SaveMiscAddition(ctx context.Context, batchID int64, a batch.MiscAddition) error
+		// DeleteMiscAddition removes the addition of the misc, or returns an
+		// error wrapping [ErrNotFound].
+		DeleteMiscAddition(ctx context.Context, batchID int64, misc int) error
 		// CreateMeasurement stores the measurement, ignoring its ID, and
 		// returns the new ID.
 		CreateMeasurement(ctx context.Context, batchID int64, m batch.Measurement) (int64, error)
@@ -142,6 +148,36 @@ func (u *Logbook) SaveHopAddition(ctx context.Context, batchID int64, a batch.Ho
 func (u *Logbook) DeleteHopAddition(ctx context.Context, batchID int64, hop int) error {
 	if err := u.logs.DeleteHopAddition(ctx, batchID, hop); err != nil {
 		return fmt.Errorf("delete hop addition %d of batch %d: %w", hop, batchID, err)
+	}
+
+	return nil
+}
+
+// SaveMiscAddition validates the addition against the recipe the batch brews
+// and stores it, replacing the one of its misc. It returns the error of
+// [batch.MiscAddition.Validate], or an error wrapping [ErrNotFound].
+func (u *Logbook) SaveMiscAddition(ctx context.Context, batchID int64, a batch.MiscAddition) error {
+	_, rec, err := u.batchRecipe(ctx, batchID)
+	if err != nil {
+		return err
+	}
+
+	if err := a.Validate(rec); err != nil {
+		return err
+	}
+
+	if err := u.logs.SaveMiscAddition(ctx, batchID, a); err != nil {
+		return fmt.Errorf("save misc addition %d of batch %d: %w", a.Misc, batchID, err)
+	}
+
+	return nil
+}
+
+// DeleteMiscAddition removes the addition of the misc, or returns an error
+// wrapping [ErrNotFound].
+func (u *Logbook) DeleteMiscAddition(ctx context.Context, batchID int64, misc int) error {
+	if err := u.logs.DeleteMiscAddition(ctx, batchID, misc); err != nil {
+		return fmt.Errorf("delete misc addition %d of batch %d: %w", misc, batchID, err)
 	}
 
 	return nil

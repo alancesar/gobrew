@@ -18,6 +18,11 @@
 --                minus 1) of the version the batch brews
 --   added_at  -> AddedAt
 --
+-- batch_misc_addition -> batch.MiscAddition, one row per boil misc added:
+--   misc_index -> Misc, the index of the misc in the recipe (recipe_misc.position
+--                 minus 1) of the version the batch brews
+--   added_at   -> AddedAt
+--
 -- batch_measurement -> batch.Measurement; the fermentation readings are the
 -- measurements of the fermentation stage with a gravity:
 --   stage         -> Stage, a brew-day step or fermentation, maturation,
@@ -81,6 +86,13 @@ CREATE TABLE batch_hop_addition (
     hop_index SMALLINT    NOT NULL CHECK (hop_index >= 0),
     added_at  TIMESTAMPTZ NOT NULL,
     PRIMARY KEY (batch_id, hop_index)
+);
+
+CREATE TABLE batch_misc_addition (
+    batch_id   BIGINT      NOT NULL REFERENCES batch (id) ON DELETE CASCADE,
+    misc_index SMALLINT    NOT NULL CHECK (misc_index >= 0),
+    added_at   TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (batch_id, misc_index)
 );
 
 CREATE TABLE batch_measurement (

@@ -46,8 +46,11 @@ screen.
 
 - ✅ **Recipe** (02): `recipe.Recipe` holds the name, style, a copy of the
   equipment profile, fermentables (name, maltster, country), hops (variety,
-  country; boil or dry hop), yeast (strain, laboratory, product, amount,
-  starter) and notes. `Recipe.Stats` gives every figure
+  country; boil or dry hop), misc ingredients (`recipe.Misc`: finings,
+  water agents, nutrients, spices, herbs, flavorings; an amount in grams,
+  milliliters or items, used in the mash, boil, fermenters or at bottling;
+  no catalog), yeast (strain, laboratory, product, amount, starter) and
+  notes. `Recipe.Stats` gives every figure
   on screen 02 (OG, FG, pre-boil gravity, ABV, IBU per addition, color,
   BU:GU, GU and % of grist, style verdicts). Schema in
   `seed/recipe_schema.sql`. Stored with `usecase.Recipe` (create, get,
@@ -104,7 +107,7 @@ screen.
 - ✅ **Recipe search** (01 "Buscar receita, estilo ou ingrediente", 06):
   `usecase.Recipe.List` takes a `recipe.Filter`. Its search matches the
   recipe's name, its style's name or BJCP code, and the names the recipe
-  stores for its fermentables, hops and yeast (and the yeast's product
+  stores for its fermentables, hops, misc ingredients and yeast (and the yeast's product
   code), so custom ingredients match too. Its style filter (the "Estilo"
   button) matches the style's slug. Only the latest version of each recipe is
   matched. The "Status" filter is derived from the batches and belongs to
@@ -127,10 +130,10 @@ charts (TODO.md, item 17).
 - ✅ The 7 steps, Preparação to Inoculação, each with a start and a
   completion time (`batch.StepLog`); the status, "4/7" and the time
   elapsed are derived (`BrewReport.Steps`, `StepsDone`, `Elapsed`).
-- 🟡 Boil schedule: the time each boil hop of the recipe was added
-  (`batch.HopAddition`, `BrewReport.Boil`). The timer, pause and "Concluir
-  etapa" belong to the app. Missing: kettle finings, nutrients and other
-  "misc" ingredients (Whirlfloc), which the recipe does not have yet.
+- ✅ Boil schedule: the time each boil hop and boil misc ingredient of the
+  recipe (Whirlfloc, nutrients) was added (`batch.HopAddition`,
+  `batch.MiscAddition`, `BrewReport.Boil`). The timer, pause and "Concluir
+  etapa" belong to the app.
 - ✅ **Measurements** ("Registros do dia", "Nova medição"):
   `batch.Measurement`, with a time, a step, a description and any of a
   volume, temperature, pH and gravity (SG or refractometer Brix), recorded in
@@ -215,8 +218,8 @@ charts (TODO.md, item 17).
    glass, read-only catalogs (styles, hops, fermentables, yeasts,
    glassware), the recipe search of screen 01, the fermentation readings,
    summary and projection, the fermentation events, the incidents with
-   their photos in object storage; ❌ packaging, tasting; "misc" recipe
-   ingredients (Whirlfloc, nutrients).
+   their photos in object storage, the "misc" recipe ingredients (Whirlfloc,
+   nutrients) and their boil additions; ❌ packaging, tasting.
 3. API, then the web and mobile app.
 
 ## Code review: what can be fixed in code

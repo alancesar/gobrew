@@ -99,6 +99,38 @@ func TestLogbookRepository(t *testing.T) {
 	assertMeasurement(t, got.Measurements[1], preBoil)
 }
 
+func TestLogbookRepository_MiscAddition(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	uc, rec, b := logbookOf(t)
+
+	fining := slices.IndexFunc(rec.Misc, func(m recipe.Misc) bool { return m.Use == recipe.BoilMisc })
+	for _, at := range []time.Time{brewTime(10, 55), brewTime(11, 0)} { // the second replaces the first
+		if err := uc.SaveMiscAddition(ctx, b.ID, batch.MiscAddition{Misc: fining, AddedAt: at}); err != nil {
+			t.Fatalf("SaveMiscAddition() error = %v", err)
+		}
+	}
+
+	got, err := uc.Get(ctx, b.ID)
+	if err != nil {
+		t.Fatalf("Get() error = %v", err)
+	}
+
+	if len(got.MiscAdditions) != 1 || got.MiscAdditions[0].Misc != fining ||
+		!got.MiscAdditions[0].AddedAt.Equal(brewTime(11, 0)) {
+		t.Errorf("Get().MiscAdditions = %+v, want misc %d at 11:00", got.MiscAdditions, fining)
+	}
+
+	if err := uc.DeleteMiscAddition(ctx, b.ID, fining); err != nil {
+		t.Errorf("DeleteMiscAddition() error = %v", err)
+	}
+
+	if err := uc.DeleteMiscAddition(ctx, b.ID, fining); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("DeleteMiscAddition(again) error = %v, want %v", err, usecase.ErrNotFound)
+	}
+}
+
 func TestLogbookRepository_UnknownBatch(t *testing.T) {
 	t.Parallel()
 
@@ -117,6 +149,10 @@ func TestLogbookRepository_UnknownBatch(t *testing.T) {
 	addition := batch.HopAddition{AddedAt: brewTime(10, 15)}
 	if err := repository.SaveHopAddition(ctx, -1, addition); !errors.Is(err, usecase.ErrNotFound) {
 		t.Errorf("SaveHopAddition(-1) error = %v, want %v", err, usecase.ErrNotFound)
+	}
+
+	if err := repository.SaveMiscAddition(ctx, -1, batch.MiscAddition{AddedAt: brewTime(11, 0)}); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("SaveMiscAddition(-1) error = %v, want %v", err, usecase.ErrNotFound)
 	}
 
 	if _, err := repository.CreateMeasurement(ctx, -1, mashPH()); !errors.Is(err, usecase.ErrNotFound) {

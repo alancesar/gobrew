@@ -91,6 +91,28 @@ func TestHopAddition_Validate(t *testing.T) {
 	}
 }
 
+func TestMiscAddition_Validate(t *testing.T) {
+	t.Parallel()
+
+	rec := withMisc(paleAle())
+
+	tests := []struct {
+		name     string
+		addition batch.MiscAddition
+		want     string
+	}{
+		{"boil misc", batch.MiscAddition{Misc: 1, AddedAt: at(11, 0)}, ""},
+		{"negative index", batch.MiscAddition{Misc: -1, AddedAt: at(11, 0)}, "not in the recipe"},
+		{"out of range", batch.MiscAddition{Misc: 3, AddedAt: at(11, 0)}, "not in the recipe"},
+		{"mash misc", batch.MiscAddition{Misc: 0, AddedAt: at(11, 0)}, "not a boil addition"},
+		{"no time", batch.MiscAddition{Misc: 2}, "no addition time"},
+	}
+
+	for _, tt := range tests {
+		assertInvalid(t, tt.name, tt.addition.Validate(rec), batch.ErrInvalidLog, tt.want)
+	}
+}
+
 func TestMeasurement_Validate(t *testing.T) {
 	t.Parallel()
 
@@ -160,6 +182,18 @@ func withHops(rec recipe.Recipe) recipe.Recipe {
 		recipeHop("Magnum", 20, 0.12, hop.BoilApplication, 60),
 		recipeHop("Cascade", 25, 0.06, hop.BoilApplication, 15),
 		recipeHop("Cascade", 50, 0.06, hop.DryHoppingApplication, 4),
+	}
+
+	return rec
+}
+
+// withMisc returns rec with gypsum in the mash, then Whirlfloc at 15 minutes
+// and yeast nutrient at 10 in the boil.
+func withMisc(rec recipe.Recipe) recipe.Recipe {
+	rec.Misc = []recipe.Misc{
+		{Name: "Gypsum", Type: recipe.WaterAgentMisc, Use: recipe.MashMisc, Amount: 5, Unit: recipe.GramMisc, Time: 60},
+		{Name: "Whirlfloc", Type: recipe.FiningMisc, Use: recipe.BoilMisc, Amount: 1, Unit: recipe.ItemMisc, Time: 15},
+		{Name: "Yeast nutrient", Type: recipe.OtherMisc, Use: recipe.BoilMisc, Amount: 2, Unit: recipe.GramMisc, Time: 10},
 	}
 
 	return rec

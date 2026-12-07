@@ -98,6 +98,19 @@ type (
 		Duration    int            `db:"duration"`
 	}
 
+	// miscRow is a recipe_misc row.
+	miscRow struct {
+		RecipeID int64   `db:"recipe_id"`
+		Position int     `db:"position"`
+		Name     string  `db:"name"`
+		Type     string  `db:"type"`
+		Use      string  `db:"use"`
+		Amount   float64 `db:"amount"`
+		Unit     string  `db:"unit"`
+		Duration int     `db:"duration"`
+		Notes    string  `db:"notes"`
+	}
+
 	yeastRow struct {
 		RecipeID       int64           `db:"recipe_id"`
 		YeastID        sql.NullInt64   `db:"yeast_id"`
@@ -145,6 +158,13 @@ type (
 		BatchID  int64     `db:"batch_id"`
 		HopIndex int       `db:"hop_index"`
 		AddedAt  time.Time `db:"added_at"`
+	}
+
+	// miscAdditionRow is a batch_misc_addition row.
+	miscAdditionRow struct {
+		BatchID   int64     `db:"batch_id"`
+		MiscIndex int       `db:"misc_index"`
+		AddedAt   time.Time `db:"added_at"`
 	}
 
 	// measurementRow is a batch_measurement row.
@@ -302,6 +322,22 @@ func newRecipeRow(rec recipe.Recipe, styleID sql.NullInt64) recipeRow {
 	}
 }
 
+// newMiscRow returns the row of the misc ingredient at position (from 1) of
+// the recipe.
+func newMiscRow(recipeID int64, position int, m recipe.Misc) miscRow {
+	return miscRow{
+		RecipeID: recipeID,
+		Position: position,
+		Name:     m.Name,
+		Type:     string(m.Type),
+		Use:      string(m.Use),
+		Amount:   m.Amount,
+		Unit:     string(m.Unit),
+		Duration: m.Time,
+		Notes:    m.Notes,
+	}
+}
+
 // newBatchRow returns the row of b; zero dates, cost and wort correction
 // factor are NULL.
 func newBatchRow(b batch.Batch) batchRow {
@@ -337,6 +373,11 @@ func newStepRow(batchID int64, s batch.StepLog) stepRow {
 // newHopAdditionRow returns the row of the addition of the batch.
 func newHopAdditionRow(batchID int64, a batch.HopAddition) hopAdditionRow {
 	return hopAdditionRow{BatchID: batchID, HopIndex: a.Hop, AddedAt: a.AddedAt}
+}
+
+// newMiscAdditionRow returns the row of the addition of the batch.
+func newMiscAdditionRow(batchID int64, a batch.MiscAddition) miscAdditionRow {
+	return miscAdditionRow{BatchID: batchID, MiscIndex: a.Misc, AddedAt: a.AddedAt}
 }
 
 // newMeasurementRow returns the row of the measurement of the batch, in
@@ -508,6 +549,18 @@ func (r hopRow) toDomain() recipe.Hop {
 	}
 }
 
+func (r miscRow) toDomain() recipe.Misc {
+	return recipe.Misc{
+		Name:   r.Name,
+		Type:   recipe.MiscType(r.Type),
+		Use:    recipe.MiscUse(r.Use),
+		Amount: r.Amount,
+		Unit:   recipe.MiscUnit(r.Unit),
+		Time:   r.Duration,
+		Notes:  r.Notes,
+	}
+}
+
 func (r yeastRow) toDomain() recipe.Yeast {
 	y := recipe.Yeast{
 		Slug:        r.Slug.String,
@@ -564,6 +617,10 @@ func (r stepRow) toDomain() batch.StepLog {
 
 func (r hopAdditionRow) toDomain() batch.HopAddition {
 	return batch.HopAddition{Hop: r.HopIndex, AddedAt: r.AddedAt}
+}
+
+func (r miscAdditionRow) toDomain() batch.MiscAddition {
+	return batch.MiscAddition{Misc: r.MiscIndex, AddedAt: r.AddedAt}
 }
 
 func (r measurementRow) toDomain() batch.Measurement {

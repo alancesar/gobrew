@@ -255,6 +255,70 @@ func TestRecipe_Validate(t *testing.T) {
 			edit:    func(r *recipe.Recipe) { r.Equipment.Efficiency = 0 },
 			wantErr: equipment.ErrInvalidProfile,
 		},
+		{
+			name: "misc of every use",
+			edit: func(r *recipe.Recipe) {
+				r.Misc = []recipe.Misc{
+					misc(recipe.WaterAgentMisc, recipe.MashMisc, recipe.GramMisc, 60),
+					misc(recipe.FiningMisc, recipe.BoilMisc, recipe.ItemMisc, 15),
+					misc(recipe.OtherMisc, recipe.PrimaryMisc, recipe.GramMisc, 3),
+					misc(recipe.FlavorMisc, recipe.SecondaryMisc, recipe.GramMisc, 7),
+					misc(recipe.SpiceMisc, recipe.BottlingMisc, recipe.MilliliterMisc, 0),
+				}
+			},
+		},
+		{
+			name: "misc without a name",
+			edit: func(r *recipe.Recipe) {
+				r.Misc = []recipe.Misc{{Type: recipe.FiningMisc, Use: recipe.BoilMisc, Amount: 1, Unit: recipe.ItemMisc}}
+			},
+			wantErr: recipe.ErrInvalidRecipe,
+		},
+		{
+			name:    "unknown misc type",
+			edit:    func(r *recipe.Recipe) { r.Misc = []recipe.Misc{misc("salt", recipe.MashMisc, recipe.GramMisc, 60)} },
+			wantErr: recipe.ErrInvalidRecipe,
+		},
+		{
+			name:    "unknown misc use",
+			edit:    func(r *recipe.Recipe) { r.Misc = []recipe.Misc{misc(recipe.FiningMisc, "kettle", recipe.ItemMisc, 15)} },
+			wantErr: recipe.ErrInvalidRecipe,
+		},
+		{
+			name:    "unknown misc unit",
+			edit:    func(r *recipe.Recipe) { r.Misc = []recipe.Misc{misc(recipe.FiningMisc, recipe.BoilMisc, "tsp", 15)} },
+			wantErr: recipe.ErrInvalidRecipe,
+		},
+		{
+			name: "zero misc amount",
+			edit: func(r *recipe.Recipe) {
+				m := misc(recipe.FiningMisc, recipe.BoilMisc, recipe.ItemMisc, 15)
+				m.Amount = 0
+				r.Misc = []recipe.Misc{m}
+			},
+			wantErr: recipe.ErrInvalidRecipe,
+		},
+		{
+			name: "negative misc time",
+			edit: func(r *recipe.Recipe) {
+				r.Misc = []recipe.Misc{misc(recipe.OtherMisc, recipe.PrimaryMisc, recipe.GramMisc, -1)}
+			},
+			wantErr: recipe.ErrInvalidRecipe,
+		},
+		{
+			name: "misc boiled longer than the boil",
+			edit: func(r *recipe.Recipe) {
+				r.Misc = []recipe.Misc{misc(recipe.FiningMisc, recipe.BoilMisc, recipe.ItemMisc, 90)}
+			},
+			wantErr: recipe.ErrInvalidRecipe,
+		},
+		{
+			name: "bottling misc with a time",
+			edit: func(r *recipe.Recipe) {
+				r.Misc = []recipe.Misc{misc(recipe.SpiceMisc, recipe.BottlingMisc, recipe.GramMisc, 2)}
+			},
+			wantErr: recipe.ErrInvalidRecipe,
+		},
 	}
 
 	for _, tt := range tests {
@@ -282,6 +346,11 @@ func TestRecipe_Validate(t *testing.T) {
 			}
 		})
 	}
+}
+
+// misc returns one unit of a misc ingredient.
+func misc(kind recipe.MiscType, use recipe.MiscUse, unit recipe.MiscUnit, duration int) recipe.Misc {
+	return recipe.Misc{Name: string(kind), Type: kind, Use: use, Amount: 1, Unit: unit, Time: duration}
 }
 
 func malt(name, maltster, country string, kg, lovibond, ppg float64) recipe.Fermentable {

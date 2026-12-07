@@ -14,8 +14,9 @@ import (
 
 type (
 	// LogbookRepository stores what is recorded for a batch in the
-	// batch_step, batch_hop_addition, batch_measurement, batch_event,
-	// batch_incident and batch_incident_photo tables.
+	// batch_step, batch_hop_addition, batch_misc_addition,
+	// batch_measurement, batch_event, batch_incident and
+	// batch_incident_photo tables.
 	LogbookRepository struct {
 		db *sqlx.DB
 	}
@@ -58,6 +59,15 @@ func (r *LogbookRepository) Get(ctx context.Context, batchID int64) (batch.Log, 
 		return batch.Log{}, fmt.Errorf("select hop additions: %w", err)
 	}
 
+	var miscAdditions []miscAdditionRow
+	if err := r.db.SelectContext(ctx, &miscAdditions, `
+		SELECT batch_id, misc_index, added_at
+		FROM batch_misc_addition
+		WHERE batch_id = $1
+		ORDER BY misc_index`, batchID); err != nil {
+		return batch.Log{}, fmt.Errorf("select misc additions: %w", err)
+	}
+
 	var measurements []measurementRow
 	if err := r.db.SelectContext(ctx, &measurements, `
 		SELECT id, batch_id, stage, taken_at, point, description, volume_l, temperature_c, ph,
@@ -84,11 +94,12 @@ func (r *LogbookRepository) Get(ctx context.Context, batchID int64) (batch.Log, 
 	}
 
 	log := batch.Log{
-		Steps:        make([]batch.StepLog, len(steps)),
-		HopAdditions: make([]batch.HopAddition, len(additions)),
-		Measurements: make([]batch.Measurement, len(measurements)),
-		Events:       make([]batch.Event, len(events)),
-		Incidents:    incidents,
+		Steps:         make([]batch.StepLog, len(steps)),
+		HopAdditions:  make([]batch.HopAddition, len(additions)),
+		MiscAdditions: make([]batch.MiscAddition, len(miscAdditions)),
+		Measurements:  make([]batch.Measurement, len(measurements)),
+		Events:        make([]batch.Event, len(events)),
+		Incidents:     incidents,
 	}
 
 	for i, row := range steps {
@@ -101,6 +112,10 @@ func (r *LogbookRepository) Get(ctx context.Context, batchID int64) (batch.Log, 
 
 	for i, row := range additions {
 		log.HopAdditions[i] = row.toDomain()
+	}
+
+	for i, row := range miscAdditions {
+		log.MiscAdditions[i] = row.toDomain()
 	}
 
 	for i, row := range measurements {
@@ -173,6 +188,38 @@ func (r *LogbookRepository) DeleteHopAddition(ctx context.Context, batchID int64
 
 	if err := affected(result); err != nil {
 		return fmt.Errorf("delete hop addition: %w", err)
+	}
+
+	return nil
+}
+
+// SaveMiscAddition stores the addition, replacing the one of its misc. It
+// returns an error wrapping [usecase.ErrNotFound] when no batch has the ID.
+func (r *LogbookRepository) SaveMiscAddition(ctx context.Context, batchID int64, a batch.MiscAddition) error {
+	_, err := r.db.NamedExecContext(ctx, `
+		INSERT INTO batch_misc_addition (batch_id, misc_index, added_at)
+		VALUES (:batch_id, :misc_index, :added_at)
+		ON CONFLICT (batch_id, misc_index)
+		DO UPDATE SET added_at = EXCLUDED.added_at`,
+		newMiscAdditionRow(batchID, a))
+	if err != nil {
+		return fmt.Errorf("upsert misc addition: %w", unknownBatch(err))
+	}
+
+	return nil
+}
+
+// DeleteMiscAddition removes the addition of the misc, or returns an error
+// wrapping [usecase.ErrNotFound].
+func (r *LogbookRepository) DeleteMiscAddition(ctx context.Context, batchID int64, misc int) error {
+	result, err := r.db.ExecContext(ctx, "DELETE FROM batch_misc_addition WHERE batch_id = $1 AND misc_index = $2",
+		batchID, misc)
+	if err != nil {
+		return fmt.Errorf("delete misc addition: %w", err)
+	}
+
+	if err := affected(result); err != nil {
+		return fmt.Errorf("delete misc addition: %w", err)
 	}
 
 	return nil
