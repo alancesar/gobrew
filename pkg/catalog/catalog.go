@@ -154,8 +154,3 @@ type (
 		Form       yeast.Form
 	}
 )
-
-// Mashed reports whether the ingredient goes through the mash.
-func (f Fermentable) Mashed() bool {
-	return fermentable.Fermentable{Category: f.Category}.Mashed()
-}

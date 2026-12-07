@@ -175,8 +175,8 @@ func TestCatalogRepository_Fermentables(t *testing.T) {
 		t.Fatalf("GetFermentable() error = %v", err)
 	}
 
-	if got.Category != "Grain" || got.Type != "Base malt" || got.Country != "BRA" || !got.Mashed() || got.PPG <= 0 {
-		t.Errorf("GetFermentable() = %+v, want a mashed Brazilian base malt", got)
+	if got.Category != "Grain" || got.Type != "Base malt" || got.Country != "BRA" || got.PPG <= 0 {
+		t.Errorf("GetFermentable() = %+v, want a Brazilian grain base malt", got)
 	}
 
 	crystal, err := uc.ListFermentables(ctx, catalog.FermentableFilter{Search: "caramel", Type: "Crystal malt"})
@@ -196,29 +196,6 @@ func TestCatalogRepository_Fermentables(t *testing.T) {
 
 	if _, err := uc.GetFermentable(ctx, "no-such-fermentable"); !errors.Is(err, usecase.ErrNotFound) {
 		t.Errorf("GetFermentable(no-such-fermentable) error = %v, want %v", err, usecase.ErrNotFound)
-	}
-}
-
-func TestCatalogRepository_FermentableMashed(t *testing.T) {
-	t.Parallel()
-
-	ctx := t.Context()
-	uc := usecase.NewCatalog(postgres.NewCatalogRepository(open(t)))
-
-	for slug, want := range map[string]bool{
-		"agrria-pale-ale-malt":       true,
-		"bob-s-red-mill-flaked-oats": true,
-		"agave-nectar":               false,
-		"briess-cbw-golden-light":    false,
-	} {
-		got, err := uc.GetFermentable(ctx, slug)
-		if err != nil {
-			t.Fatalf("GetFermentable(%s) error = %v", slug, err)
-		}
-
-		if got.Mashed() != want {
-			t.Errorf("GetFermentable(%s).Mashed() = %v, want %v (category %q)", slug, got.Mashed(), want, got.Category)
-		}
 	}
 }
 
