@@ -478,6 +478,101 @@ func TestLogbookRepository_Carbonation(t *testing.T) {
 	}
 }
 
+func TestLogbookRepository_Packaging(t *testing.T) {
+	t.Parallel()
+
+	db := open(t)
+	ctx := t.Context()
+	uc, _, b := logbookOf(t)
+
+	screen05 := batch.Packaging{
+		KegVolume:   new(volume.NewInLiter(19)),
+		BottleCount: 6,
+		BottleSize:  new(volume.New(600, volume.Milliliter)),
+		Losses:      new(volume.NewInLiter(0.9)),
+		Label:       "PQ-07",
+	}
+	savePackaging(t, uc, b.ID, screen05)
+	assertPackaging(t, getLog(t, uc, b.ID).Packaging, screen05)
+
+	rep, err := uc.Report(ctx, b.ID, brewTime(12, 0))
+	if err != nil {
+		t.Fatalf("Report() error = %v", err)
+	}
+
+	if rep.Packaging.TotalVolume == nil || !same(rep.Packaging.TotalVolume.InLiters(), 22.6) ||
+		rep.Packaging.Losses == nil || !same(rep.Packaging.Losses.InLiters(), 0.9) {
+		t.Errorf("Report().Packaging = %+v, want 22.6 L total and 0.9 L losses", rep.Packaging)
+	}
+
+	// Replace with explicit 0 L losses and no bottles: 0 L must not read back as NULL.
+	kegOnly := batch.Packaging{
+		KegVolume: new(volume.NewInLiter(18.5)),
+		Losses:    new(volume.NewInLiter(0)),
+		Label:     "PQ-07B",
+	}
+	savePackaging(t, uc, b.ID, kegOnly)
+	assertPackaging(t, getLog(t, uc, b.ID).Packaging, kegOnly)
+
+	// Omit losses and derive them from a fermenter measurement in the report.
+	if _, err := uc.AddMeasurement(ctx, b.ID, batch.Measurement{
+		Stage:   batch.PitchingStage,
+		TakenAt: brewTime(13, 30),
+		Point:   batch.FermenterPoint,
+		Volume:  new(volume.NewInLiter(23.5)),
+	}); err != nil {
+		t.Fatalf("AddMeasurement(fermenter) error = %v", err)
+	}
+
+	derived := batch.Packaging{
+		KegVolume:   new(volume.NewInLiter(19)),
+		BottleCount: 6,
+		BottleSize:  new(volume.New(600, volume.Milliliter)),
+	}
+	savePackaging(t, uc, b.ID, derived)
+	assertPackaging(t, getLog(t, uc, b.ID).Packaging, derived)
+
+	rep, err = uc.Report(ctx, b.ID, brewTime(12, 0))
+	if err != nil {
+		t.Fatalf("Report(derived losses) error = %v", err)
+	}
+
+	if rep.Packaging.Losses == nil || !same(rep.Packaging.Losses.InLiters(), 0.9) {
+		t.Errorf("Report().Packaging.Losses = %v, want 0.9 L", rep.Packaging.Losses)
+	}
+
+	if err := uc.DeletePackaging(ctx, b.ID); err != nil {
+		t.Fatalf("DeletePackaging() error = %v", err)
+	}
+
+	if err := uc.DeletePackaging(ctx, b.ID); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("DeletePackaging(again) error = %v, want %v", err, usecase.ErrNotFound)
+	}
+
+	if err := uc.SavePackaging(ctx, -1, screen05); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("SavePackaging(unknown batch) error = %v, want %v", err, usecase.ErrNotFound)
+	}
+
+	if got := getLog(t, uc, b.ID).Packaging; got != nil {
+		t.Errorf("Get().Packaging = %+v, want nil after delete", got)
+	}
+
+	// Re-save and verify ON DELETE CASCADE when the batch is deleted.
+	savePackaging(t, uc, b.ID, screen05)
+
+	if err := usecase.NewBatch(postgres.NewBatchRepository(db), noPhotos{}).Delete(ctx, b.ID); err != nil {
+		t.Fatalf("Delete(batch with packaging) error = %v", err)
+	}
+}
+
+func savePackaging(t *testing.T, uc *usecase.Logbook, batchID int64, p batch.Packaging) {
+	t.Helper()
+
+	if err := uc.SavePackaging(t.Context(), batchID, p); err != nil {
+		t.Fatalf("SavePackaging() error = %v", err)
+	}
+}
+
 func saveCarbonation(t *testing.T, uc *usecase.Logbook, batchID int64, c batch.Carbonation) {
 	t.Helper()
 
@@ -630,6 +725,21 @@ func assertCarbonation(t *testing.T, got *batch.Carbonation, want batch.Carbonat
 		!sameValue(got.TargetVolumes, want.TargetVolumes, func(v float64) float64 { return v }) ||
 		!sameValue(got.Volume, want.Volume, volume.Volume.InLiters) {
 		t.Errorf("carbonation = %+v, want %+v", *got, want)
+	}
+}
+
+func assertPackaging(t *testing.T, got *batch.Packaging, want batch.Packaging) {
+	t.Helper()
+
+	if got == nil {
+		t.Fatalf("packaging = nil, want %+v", want)
+	}
+
+	if got.BottleCount != want.BottleCount || got.Label != want.Label ||
+		!sameValue(got.KegVolume, want.KegVolume, volume.Volume.InLiters) ||
+		!sameValue(got.BottleSize, want.BottleSize, volume.Volume.InLiters) ||
+		!sameValue(got.Losses, want.Losses, volume.Volume.InLiters) {
+		t.Errorf("packaging = %+v, want %+v", *got, want)
 	}
 }
 

@@ -672,3 +672,25 @@ together with the style's target carbonation range (`style.Style.Carbonation`).
   `FermenterPoint` volume (else `rec.Equipment.BatchSize`). If no fermentation
   temperature is available, `ResidualCO2` and `PrimingSugar` remain nil while
   `Volumes` and `Verdict` are still reported.
+
+## 22. Batch logbook: packaging — **decided**
+
+The "3 · Envasar" card of screen 05 (`batch.Packaging`), stored in
+`batch_packaging` and reported by `batch.NewReport` (`PackagingReport`).
+
+- **Single source of truth for the date:** `Batch.PackagedOn` already records
+  the packaging day and drives `Batch.Status` (`conditioning`). `batch_packaging`
+  does not duplicate it; `PackagingReport` reads `Batch.PackagedOn` and derives
+  its day `Dn` from `Batch.BrewedOn` (`eventDay`).
+- **One packaging record per batch:** keyed by `batch_id` (`SavePackaging` /
+  `DeletePackaging`), like `batch_carbonation`, holding optional keg volume,
+  paired bottle count and bottle size, optional losses and optional batch label.
+  At least one of keg volume, bottles, losses or label must be set.
+- **Bottles and total volume:** `BottleCount` and `BottleSize` must be set or
+  omitted together; `PackagingReport` computes `BottleVolume`
+  (`BottleCount × BottleSize`) and `TotalVolume` (`KegVolume + BottleVolume`).
+- **Losses fallback:** `Packaging.Losses` accepts zero (`0 L`) explicitly to
+  override the fallback. When omitted (`nil`), `PackagingReport.Losses` derives
+  `fermenter − TotalVolume` from the `FermenterPoint` measurement when present
+  and non-negative; it never falls back to the recipe's planned `BatchSize` and
+  never reports negative losses.

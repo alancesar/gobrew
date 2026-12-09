@@ -197,7 +197,13 @@ charts (TODO.md, item 17).
   elevation, highest fermentation temperature measurement and fermenter/batch
   volume when omitted) and checks it against the style's range
   (`style.Style.CheckCarbonation`).
-- **Packaging**: date, keg volume, bottles × size, losses, batch label.
+- ✅ **Packaging**: `batch.Packaging` records keg volume, bottles (`BottleCount`
+  × `BottleSize`), optional losses (including explicit `0`) and batch label, at
+  most one per batch, stored in `batch_packaging` via `Logbook.SavePackaging`
+  and `DeletePackaging`. The packaging date stays on `Batch.PackagedOn`.
+  `PackagingReport` reads `PackagedOn`, derives its day `Dn`, computes bottle
+  and total packaged volumes, and falls back for omitted losses to the
+  `FermenterPoint` volume minus the total packaged volume when non-negative.
 - **Conditioning**: progress and notes.
 - **Batch result**: real ABV against the expected one, ABW, attenuation,
   OG → FG.
@@ -232,7 +238,8 @@ charts (TODO.md, item 17).
    their photos in object storage, the "misc" recipe ingredients (Whirlfloc,
    nutrients) and their boil additions, the end of fermentation and the
    final gravity, carbonation (keg forced or bottle priming, with the styles'
-   target vol CO₂ ranges); ❌ packaging, tasting.
+   target vol CO₂ ranges), packaging (keg volume, bottles × size, losses and
+   batch label); ❌ tasting.
 3. API, then the web and mobile app.
 
 ## Code review: what can be fixed in code

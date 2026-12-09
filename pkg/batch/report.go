@@ -30,6 +30,7 @@ type (
 		Brew         BrewReport
 		Fermentation FermentationReport
 		Carbonation  CarbonationReport
+		Packaging    PackagingReport
 		// Incidents holds the incidents of the log, in order, with their
 		// day.
 		Incidents []IncidentState
@@ -135,6 +136,7 @@ func NewReport(b Batch, rec recipe.Recipe, log Log, now time.Time) (Report, erro
 		Brew:         brew,
 		Fermentation: newFermentationReport(b, rec, stats, log),
 		Carbonation:  newCarbonationReport(rec, log),
+		Packaging:    newPackagingReport(b, log),
 		Incidents:    incidentStates(b, log),
 	}, nil
 }
