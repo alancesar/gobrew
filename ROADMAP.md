@@ -204,7 +204,15 @@ charts (TODO.md, item 17).
   `PackagingReport` reads `PackagedOn`, derives its day `Dn`, computes bottle
   and total packaged volumes, and falls back for omitted losses to the
   `FermenterPoint` volume minus the total packaged volume when non-negative.
-- **Conditioning**: progress and notes.
+- ✅ **Conditioning**: `batch.Conditioning` records optional target duration in
+  days, conditioning temperature, explicit completion date (`EndedOn`) and
+  notes, at most one per batch, stored in `batch_conditioning` via
+  `Logbook.SaveConditioning` and `DeleteConditioning`. Conditioning starts on
+  `Batch.PackagedOn`. `ConditioningReport` falls back to `Carbonation.Days` for
+  omitted duration and to `Carbonation.Temperature` for forced carbonation,
+  derives `ReadyOn` (`PackagedOn + Days`), `ElapsedDays`, `RemainingDays`,
+  `Progress` in `[0, 1]`, and transitions to `done` when `EndedOn` or
+  `Batch.CompletedOn` is set or `ReadyOn` is reached.
 - **Batch result**: real ABV against the expected one, ABW, attenuation,
   OG → FG.
 - **Tasting**: scores for appearance, aroma, flavor, body and carbonation, an
@@ -239,7 +247,8 @@ charts (TODO.md, item 17).
    nutrients) and their boil additions, the end of fermentation and the
    final gravity, carbonation (keg forced or bottle priming, with the styles'
    target vol CO₂ ranges), packaging (keg volume, bottles × size, losses and
-   batch label); ❌ tasting.
+   batch label), conditioning (progress, duration, temperature, end date and
+   notes); ❌ tasting.
 3. API, then the web and mobile app.
 
 ## Code review: what can be fixed in code

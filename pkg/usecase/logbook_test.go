@@ -70,6 +70,12 @@ func (l *logs) Get(ctx context.Context, batchID int64) (batch.Log, error) {
 		pkg = &p
 	}
 
+	var cond *batch.Conditioning
+	if log.Conditioning != nil {
+		c := *log.Conditioning
+		cond = &c
+	}
+
 	return batch.Log{
 		Steps:         slices.Clone(log.Steps),
 		HopAdditions:  slices.Clone(log.HopAdditions),
@@ -79,6 +85,7 @@ func (l *logs) Get(ctx context.Context, batchID int64) (batch.Log, error) {
 		Incidents:     incidents,
 		Carbonation:   carb,
 		Packaging:     pkg,
+		Conditioning:  cond,
 	}, nil
 }
 
@@ -357,6 +364,32 @@ func (l *logs) DeletePackaging(ctx context.Context, batchID int64) error {
 	}
 
 	log.Packaging = nil
+
+	return nil
+}
+
+func (l *logs) SaveConditioning(ctx context.Context, batchID int64, c batch.Conditioning) error {
+	log, err := l.log(ctx, batchID)
+	if err != nil {
+		return err
+	}
+
+	log.Conditioning = &c
+
+	return nil
+}
+
+func (l *logs) DeleteConditioning(ctx context.Context, batchID int64) error {
+	log, err := l.log(ctx, batchID)
+	if err != nil {
+		return err
+	}
+
+	if log.Conditioning == nil {
+		return fmt.Errorf("conditioning of batch %d: %w", batchID, usecase.ErrNotFound)
+	}
+
+	log.Conditioning = nil
 
 	return nil
 }
@@ -786,6 +819,78 @@ func TestLogbook_PackagingErrors(t *testing.T) {
 		"save unknown batch":   uc.SavePackaging(ctx, -1, valid),
 		"delete missing":       uc.DeletePackaging(ctx, b.ID),
 		"delete unknown batch": uc.DeletePackaging(ctx, -1),
+	} {
+		if !errors.Is(err, usecase.ErrNotFound) {
+			t.Errorf("%s: error = %v, want %v", name, err, usecase.ErrNotFound)
+		}
+	}
+}
+
+func TestLogbook_Conditioning(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	uc, b, _ := logbook(t)
+
+	ended := batch.Date(time.Date(2026, time.December, 19, 0, 0, 0, 0, time.UTC))
+	cond := batch.Conditioning{
+		Days:        7,
+		Temperature: new(temperature.NewInCelsius(4)),
+		EndedOn:     ended,
+		Notes:       "Barril a 4 °C por 7 dias",
+	}
+	if err := uc.SaveConditioning(ctx, b.ID, cond); err != nil {
+		t.Fatalf("SaveConditioning() error = %v", err)
+	}
+
+	rep, err := uc.Report(ctx, b.ID, brewDay(12, 0))
+	if err != nil {
+		t.Fatalf("Report() error = %v", err)
+	}
+
+	if rep.Conditioning.Status != batch.DoneStep || rep.Conditioning.Days != 7 ||
+		!rep.Conditioning.EndedOn.Equal(ended) {
+		t.Errorf("Report().Conditioning = %+v, want done with 7 days ended %v", rep.Conditioning, ended)
+	}
+
+	updated := batch.Conditioning{
+		Notes: "Garrafas: 2 a 3 semanas em temperatura ambiente.",
+	}
+	if err := uc.SaveConditioning(ctx, b.ID, updated); err != nil {
+		t.Fatalf("SaveConditioning(replace) error = %v", err)
+	}
+
+	log, err := uc.Get(ctx, b.ID)
+	if err != nil {
+		t.Fatalf("Get() error = %v", err)
+	}
+
+	if log.Conditioning == nil || log.Conditioning.Days != 0 || log.Conditioning.Temperature != nil ||
+		!log.Conditioning.EndedOn.IsZero() || log.Conditioning.Notes != updated.Notes {
+		t.Errorf("Get().Conditioning = %+v, want replaced notes-only conditioning", log.Conditioning)
+	}
+
+	if err := uc.DeleteConditioning(ctx, b.ID); err != nil {
+		t.Errorf("DeleteConditioning() error = %v", err)
+	}
+}
+
+func TestLogbook_ConditioningErrors(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	uc, b, _ := logbook(t)
+
+	valid := batch.Conditioning{Days: 7}
+
+	if err := uc.SaveConditioning(ctx, b.ID, batch.Conditioning{}); !errors.Is(err, batch.ErrInvalidLog) {
+		t.Errorf("SaveConditioning(empty) error = %v, want %v", err, batch.ErrInvalidLog)
+	}
+
+	for name, err := range map[string]error{
+		"save unknown batch":   uc.SaveConditioning(ctx, -1, valid),
+		"delete missing":       uc.DeleteConditioning(ctx, b.ID),
+		"delete unknown batch": uc.DeleteConditioning(ctx, -1),
 	} {
 		if !errors.Is(err, usecase.ErrNotFound) {
 			t.Errorf("%s: error = %v, want %v", name, err, usecase.ErrNotFound)

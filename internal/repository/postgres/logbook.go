@@ -19,7 +19,7 @@ type (
 	// LogbookRepository stores what is recorded for a batch in the
 	// batch_step, batch_hop_addition, batch_misc_addition,
 	// batch_measurement, batch_event, batch_incident, batch_incident_photo,
-	// batch_carbonation and batch_packaging tables.
+	// batch_carbonation, batch_packaging and batch_conditioning tables.
 	LogbookRepository struct {
 		db *sqlx.DB
 	}
@@ -50,42 +50,24 @@ func (r *LogbookRepository) Get(ctx context.Context, batchID int64) (batch.Log, 
 		return batch.Log{}, err
 	}
 
-	var additions []entity.BatchHopAddition
-	if err := r.db.SelectContext(ctx, &additions, `
-		SELECT batch_id, hop_index, added_at
-		FROM batch_hop_addition
-		WHERE batch_id = $1
-		ORDER BY hop_index`, batchID); err != nil {
-		return batch.Log{}, fmt.Errorf("select hop additions: %w", err)
+	additions, err := r.hopAdditions(ctx, batchID)
+	if err != nil {
+		return batch.Log{}, err
 	}
 
-	var miscAdditions []entity.BatchMiscAddition
-	if err := r.db.SelectContext(ctx, &miscAdditions, `
-		SELECT batch_id, misc_index, added_at
-		FROM batch_misc_addition
-		WHERE batch_id = $1
-		ORDER BY misc_index`, batchID); err != nil {
-		return batch.Log{}, fmt.Errorf("select misc additions: %w", err)
+	miscAdditions, err := r.miscAdditions(ctx, batchID)
+	if err != nil {
+		return batch.Log{}, err
 	}
 
-	var measurements []entity.BatchMeasurement
-	if err := r.db.SelectContext(ctx, &measurements, `
-		SELECT id, batch_id, stage, taken_at, point, description, volume_l, temperature_c, ph,
-		       gravity, gravity_unit
-		FROM batch_measurement
-		WHERE batch_id = $1
-		ORDER BY taken_at, id`, batchID); err != nil {
-		return batch.Log{}, fmt.Errorf("select measurements: %w", err)
+	measurements, err := r.measurements(ctx, batchID)
+	if err != nil {
+		return batch.Log{}, err
 	}
 
-	var events []entity.BatchEvent
-	if err := r.db.SelectContext(ctx, &events, `
-		SELECT id, batch_id, kind, start_day, end_day, started_at, ended_at, description, temperature_c,
-		       hop_index, yeast_g, generation, hydrated
-		FROM batch_event
-		WHERE batch_id = $1
-		ORDER BY start_day, id`, batchID); err != nil {
-		return batch.Log{}, fmt.Errorf("select events: %w", err)
+	events, err := r.events(ctx, batchID)
+	if err != nil {
+		return batch.Log{}, err
 	}
 
 	incidents, err := r.incidents(ctx, batchID)
@@ -103,34 +85,22 @@ func (r *LogbookRepository) Get(ctx context.Context, batchID int64) (batch.Log, 
 		return batch.Log{}, err
 	}
 
-	log := batch.Log{
+	cond, err := r.conditioning(ctx, batchID)
+	if err != nil {
+		return batch.Log{}, err
+	}
+
+	return batch.Log{
 		Steps:         steps,
-		HopAdditions:  make([]batch.HopAddition, len(additions)),
-		MiscAdditions: make([]batch.MiscAddition, len(miscAdditions)),
-		Measurements:  make([]batch.Measurement, len(measurements)),
-		Events:        make([]batch.Event, len(events)),
+		HopAdditions:  additions,
+		MiscAdditions: miscAdditions,
+		Measurements:  measurements,
+		Events:        events,
 		Incidents:     incidents,
 		Carbonation:   carb,
 		Packaging:     pkg,
-	}
-
-	for i, row := range additions {
-		log.HopAdditions[i] = row.ToDomain()
-	}
-
-	for i, row := range miscAdditions {
-		log.MiscAdditions[i] = row.ToDomain()
-	}
-
-	for i, row := range measurements {
-		log.Measurements[i] = row.ToDomain()
-	}
-
-	for i, row := range events {
-		log.Events[i] = row.ToDomain()
-	}
-
-	return log, nil
+		Conditioning:  cond,
+	}, nil
 }
 
 // SaveStep stores the step, replacing the one of its stage. It returns an
@@ -507,6 +477,39 @@ func (r *LogbookRepository) DeletePackaging(ctx context.Context, batchID int64) 
 	return nil
 }
 
+// SaveConditioning stores the conditioning of the batch, replacing any
+// existing one. It returns an error wrapping [usecase.ErrNotFound] when no
+// batch has the ID.
+func (r *LogbookRepository) SaveConditioning(ctx context.Context, batchID int64, c batch.Conditioning) error {
+	_, err := r.db.NamedExecContext(ctx, `
+		INSERT INTO batch_conditioning (batch_id, days, temperature_c, ended_on, notes)
+		VALUES (:batch_id, :days, :temperature_c, :ended_on, :notes)
+		ON CONFLICT (batch_id)
+		DO UPDATE SET days = EXCLUDED.days, temperature_c = EXCLUDED.temperature_c,
+		              ended_on = EXCLUDED.ended_on, notes = EXCLUDED.notes`,
+		entity.NewBatchConditioning(batchID, c))
+	if err != nil {
+		return fmt.Errorf("upsert conditioning: %w", unknownBatch(err))
+	}
+
+	return nil
+}
+
+// DeleteConditioning removes the conditioning of the batch, or returns an
+// error wrapping [usecase.ErrNotFound].
+func (r *LogbookRepository) DeleteConditioning(ctx context.Context, batchID int64) error {
+	result, err := r.db.ExecContext(ctx, "DELETE FROM batch_conditioning WHERE batch_id = $1", batchID)
+	if err != nil {
+		return fmt.Errorf("delete conditioning: %w", err)
+	}
+
+	if err := affected(result); err != nil {
+		return fmt.Errorf("delete conditioning: %w", err)
+	}
+
+	return nil
+}
+
 // steps returns the brew-day steps of the batch, in brew-day order.
 func (r *LogbookRepository) steps(ctx context.Context, batchID int64) ([]batch.StepLog, error) {
 	var rows []entity.BatchStep
@@ -527,6 +530,104 @@ func (r *LogbookRepository) steps(ctx context.Context, batchID int64) ([]batch.S
 	})
 
 	return steps, nil
+}
+
+// hopAdditions returns the boil hop additions of the batch, by hop index.
+func (r *LogbookRepository) hopAdditions(ctx context.Context, batchID int64) ([]batch.HopAddition, error) {
+	var rows []entity.BatchHopAddition
+	if err := r.db.SelectContext(ctx, &rows, `
+		SELECT batch_id, hop_index, added_at
+		FROM batch_hop_addition
+		WHERE batch_id = $1
+		ORDER BY hop_index`, batchID); err != nil {
+		return nil, fmt.Errorf("select hop additions: %w", err)
+	}
+
+	additions := make([]batch.HopAddition, len(rows))
+	for i, row := range rows {
+		additions[i] = row.ToDomain()
+	}
+
+	return additions, nil
+}
+
+// miscAdditions returns the boil misc additions of the batch, by misc index.
+func (r *LogbookRepository) miscAdditions(ctx context.Context, batchID int64) ([]batch.MiscAddition, error) {
+	var rows []entity.BatchMiscAddition
+	if err := r.db.SelectContext(ctx, &rows, `
+		SELECT batch_id, misc_index, added_at
+		FROM batch_misc_addition
+		WHERE batch_id = $1
+		ORDER BY misc_index`, batchID); err != nil {
+		return nil, fmt.Errorf("select misc additions: %w", err)
+	}
+
+	additions := make([]batch.MiscAddition, len(rows))
+	for i, row := range rows {
+		additions[i] = row.ToDomain()
+	}
+
+	return additions, nil
+}
+
+// measurements returns the measurements of the batch, by time then ID.
+func (r *LogbookRepository) measurements(ctx context.Context, batchID int64) ([]batch.Measurement, error) {
+	var rows []entity.BatchMeasurement
+	if err := r.db.SelectContext(ctx, &rows, `
+		SELECT id, batch_id, stage, taken_at, point, description, volume_l, temperature_c, ph,
+		       gravity, gravity_unit
+		FROM batch_measurement
+		WHERE batch_id = $1
+		ORDER BY taken_at, id`, batchID); err != nil {
+		return nil, fmt.Errorf("select measurements: %w", err)
+	}
+
+	measurements := make([]batch.Measurement, len(rows))
+	for i, row := range rows {
+		measurements[i] = row.ToDomain()
+	}
+
+	return measurements, nil
+}
+
+// events returns the events of the batch, by planned start day then ID.
+func (r *LogbookRepository) events(ctx context.Context, batchID int64) ([]batch.Event, error) {
+	var rows []entity.BatchEvent
+	if err := r.db.SelectContext(ctx, &rows, `
+		SELECT id, batch_id, kind, start_day, end_day, started_at, ended_at, description, temperature_c,
+		       hop_index, yeast_g, generation, hydrated
+		FROM batch_event
+		WHERE batch_id = $1
+		ORDER BY start_day, id`, batchID); err != nil {
+		return nil, fmt.Errorf("select events: %w", err)
+	}
+
+	events := make([]batch.Event, len(rows))
+	for i, row := range rows {
+		events[i] = row.ToDomain()
+	}
+
+	return events, nil
+}
+
+// conditioning returns the conditioning of the batch, or nil when none is
+// recorded.
+func (r *LogbookRepository) conditioning(ctx context.Context, batchID int64) (*batch.Conditioning, error) {
+	var row entity.BatchConditioning
+	if err := r.db.GetContext(ctx, &row, `
+		SELECT batch_id, days, temperature_c, ended_on, notes
+		FROM batch_conditioning
+		WHERE batch_id = $1`, batchID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil //nolint:nilnil // no conditioning recorded
+		}
+
+		return nil, fmt.Errorf("select conditioning: %w", err)
+	}
+
+	c := row.ToDomain()
+
+	return &c, nil
 }
 
 // packaging returns the packaging of the batch, or nil when none is recorded.

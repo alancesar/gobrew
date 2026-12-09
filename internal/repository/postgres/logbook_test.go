@@ -165,6 +165,14 @@ func TestLogbookRepository_UnknownBatch(t *testing.T) {
 	if _, err := repository.CreateEvent(ctx, -1, batch.Event{Kind: batch.KrausenEvent}); !errors.Is(err, usecase.ErrNotFound) {
 		t.Errorf("CreateEvent(-1) error = %v, want %v", err, usecase.ErrNotFound)
 	}
+
+	if err := repository.SaveConditioning(ctx, -1, batch.Conditioning{Days: 7}); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("SaveConditioning(-1) error = %v, want %v", err, usecase.ErrNotFound)
+	}
+
+	if err := repository.DeleteConditioning(ctx, -1); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("DeleteConditioning(-1) error = %v, want %v", err, usecase.ErrNotFound)
+	}
 }
 
 func TestLogbookRepository_Events(t *testing.T) {
@@ -565,6 +573,85 @@ func TestLogbookRepository_Packaging(t *testing.T) {
 	}
 }
 
+func TestLogbookRepository_Conditioning(t *testing.T) {
+	t.Parallel()
+
+	db := open(t)
+	ctx := t.Context()
+	uc, _, b := logbookOf(t)
+
+	// Zero celsius must round-trip as 0 °C, not NULL.
+	ended := batch.Date(time.Date(2026, time.December, 19, 0, 0, 0, 0, time.UTC))
+	full := batch.Conditioning{
+		Days:        7,
+		Temperature: new(temperature.NewInCelsius(0)),
+		EndedOn:     ended,
+		Notes:       "Barril a 0 °C por 7 dias",
+	}
+	saveConditioning(t, uc, b.ID, full)
+	assertConditioning(t, getLog(t, uc, b.ID).Conditioning, full)
+
+	// Upsert with notes only clears days, temperature and ended_on back to NULL.
+	notesOnly := batch.Conditioning{
+		Notes: "Garrafas: 2 a 3 semanas em temperatura ambiente.",
+	}
+	saveConditioning(t, uc, b.ID, notesOnly)
+	assertConditioning(t, getLog(t, uc, b.ID).Conditioning, notesOnly)
+
+	// Set batch dates and forced carbonation to verify report integration.
+	batchUC := usecase.NewBatch(postgres.NewBatchRepository(db), noPhotos{})
+	b.BrewedOn = batch.Date(time.Date(2026, time.November, 28, 0, 0, 0, 0, time.UTC))
+	b.PackagedOn = batch.Date(time.Date(2026, time.December, 12, 0, 0, 0, 0, time.UTC))
+	if _, err := batchUC.Update(ctx, b); err != nil {
+		t.Fatalf("Batch.Update() error = %v", err)
+	}
+
+	saveCarbonation(t, uc, b.ID, batch.Carbonation{
+		Method:      batch.ForcedCarbonation,
+		Pressure:    new(pressure.NewInBar(0.83)),
+		Temperature: new(temperature.NewInCelsius(4)),
+		Days:        7,
+	})
+
+	rep, err := uc.Report(ctx, b.ID, time.Date(2026, time.December, 19, 12, 0, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatalf("Report() error = %v", err)
+	}
+
+	if rep.Conditioning.Status != batch.DoneStep || rep.Conditioning.Days != 7 ||
+		rep.Conditioning.Temperature == nil || !same(rep.Conditioning.Temperature.InCelsius(), 4) ||
+		!rep.Conditioning.ReadyOn.Equal(ended) {
+		t.Errorf("Report().Conditioning = %+v, want done, 7 days, 4 °C, ready %v", rep.Conditioning, ended)
+	}
+
+	if err := uc.DeleteConditioning(ctx, b.ID); err != nil {
+		t.Fatalf("DeleteConditioning() error = %v", err)
+	}
+
+	if err := uc.DeleteConditioning(ctx, b.ID); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("DeleteConditioning(again) error = %v, want %v", err, usecase.ErrNotFound)
+	}
+
+	if got := getLog(t, uc, b.ID).Conditioning; got != nil {
+		t.Errorf("Get().Conditioning = %+v, want nil after delete", got)
+	}
+
+	// Re-save and verify ON DELETE CASCADE when the batch is deleted.
+	saveConditioning(t, uc, b.ID, full)
+
+	if err := batchUC.Delete(ctx, b.ID); err != nil {
+		t.Fatalf("Delete(batch with conditioning) error = %v", err)
+	}
+}
+
+func saveConditioning(t *testing.T, uc *usecase.Logbook, batchID int64, c batch.Conditioning) {
+	t.Helper()
+
+	if err := uc.SaveConditioning(t.Context(), batchID, c); err != nil {
+		t.Fatalf("SaveConditioning() error = %v", err)
+	}
+}
+
 func savePackaging(t *testing.T, uc *usecase.Logbook, batchID int64, p batch.Packaging) {
 	t.Helper()
 
@@ -740,6 +827,19 @@ func assertPackaging(t *testing.T, got *batch.Packaging, want batch.Packaging) {
 		!sameValue(got.BottleSize, want.BottleSize, volume.Volume.InLiters) ||
 		!sameValue(got.Losses, want.Losses, volume.Volume.InLiters) {
 		t.Errorf("packaging = %+v, want %+v", *got, want)
+	}
+}
+
+func assertConditioning(t *testing.T, got *batch.Conditioning, want batch.Conditioning) {
+	t.Helper()
+
+	if got == nil {
+		t.Fatalf("conditioning = nil, want %+v", want)
+	}
+
+	if got.Days != want.Days || !got.EndedOn.Equal(want.EndedOn) || got.Notes != want.Notes ||
+		!sameValue(got.Temperature, want.Temperature, temperature.Temperature.InCelsius) {
+		t.Errorf("conditioning = %+v, want %+v", *got, want)
 	}
 }
 
