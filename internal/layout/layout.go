@@ -1,8 +1,8 @@
 // Package layout checks the parts of the file layout that golangci-lint's
 // decorder, grouper and funcorder leave out: exported types before
-// unexported ones in the type block, entities in entity.go, constructor
-// names, and constructors, then methods, then functions, each exported before
-// unexported.
+// unexported ones in the type block, where entities are declared,
+// constructor names, and constructors, then methods, then functions, each
+// exported before unexported.
 package layout
 
 import (
@@ -23,9 +23,10 @@ const (
 	doc = `check declaration order, where entities are declared, and constructor names
 
 Inside a type (...) block, exported types come before unexported ones.
-An entity, a struct with a field tagged db or gorm, is declared in a file
-named entity.go together with its constructors and methods, and entity.go
-declares nothing else; test files are exempt.
+An entity, a struct with a field tagged db or gorm, is declared in package
+entity, in a file of its own named after it in snake_case (BatchEvent in
+batch_event.go), together with its constructors and methods; test files are
+exempt.
 Functions come in this order: constructors, exported methods, unexported
 methods, exported functions, unexported functions. A constructor is a
 function named New, or New followed by an upper-case letter (new for
@@ -33,7 +34,7 @@ unexported ones), whose first result is a type of the package or a pointer
 to one. The constructor of a type named after its package is New or
 New<Suffix>, never New<Type>; any other type's is New<Type>[<Suffix>].`
 
-	entityFile = "entity.go"
+	entityPackage = "entity"
 
 	constructor kind = iota
 	exportedMethod
@@ -88,7 +89,7 @@ func (c checker) checkFile(file *ast.File) {
 
 	filename := c.pass.Fset.Position(file.Pos()).Filename
 	entities := !strings.HasSuffix(filename, "_test.go")
-	inEntityFile := filepath.Base(filename) == entityFile
+	base := filepath.Base(filename)
 
 	for _, decl := range file.Decls {
 		switch decl := decl.(type) {
@@ -97,13 +98,13 @@ func (c checker) checkFile(file *ast.File) {
 				c.checkTypeBlock(decl)
 
 				if entities {
-					c.checkEntities(decl, inEntityFile)
+					c.checkEntities(decl, base)
 				}
 			}
 		case *ast.FuncDecl:
 			k, owner := c.kindOf(decl)
 			if entities {
-				c.checkEntityFunc(decl, k, owner, inEntityFile)
+				c.checkEntityFunc(decl, k, owner, base)
 			}
 
 			if k < last {
@@ -136,36 +137,36 @@ func (c checker) checkTypeBlock(decl *ast.GenDecl) {
 	}
 }
 
-// checkEntities reports entities declared outside entity.go and other types
-// declared in it.
-func (c checker) checkEntities(decl *ast.GenDecl, inEntityFile bool) {
+// checkEntities reports entities declared outside package entity or outside
+// the file named after them.
+func (c checker) checkEntities(decl *ast.GenDecl, base string) {
 	for _, spec := range decl.Specs {
 		typeSpec, ok := spec.(*ast.TypeSpec)
-		if !ok {
+		if !ok || !isEntity(typeSpec) {
 			continue
 		}
 
 		name := typeSpec.Name.Name
-		switch entity := isEntity(typeSpec); {
-		case entity && !inEntityFile:
-			c.pass.Reportf(typeSpec.Pos(), "entity %s should be declared in %s", name, entityFile)
-		case !entity && inEntityFile:
-			c.pass.Reportf(typeSpec.Pos(), "type %s is not an entity and should not be declared in %s",
-				name, entityFile)
+		if c.pkgName != entityPackage {
+			c.pass.Reportf(typeSpec.Pos(), "entity %s should be declared in package %s", name, entityPackage)
+		}
+
+		if file := entityFile(name); base != file {
+			c.pass.Reportf(typeSpec.Pos(), "entity %s should be declared in %s", name, file)
 		}
 	}
 }
 
 // checkEntityFunc reports a constructor or method of an entity declared
-// outside entity.go, and any other function declared in it.
-func (c checker) checkEntityFunc(decl *ast.FuncDecl, k kind, owner string, inEntityFile bool) {
-	switch entity := c.entities[owner]; {
-	case entity && !inEntityFile:
+// outside the entity's file.
+func (c checker) checkEntityFunc(decl *ast.FuncDecl, k kind, owner, base string) {
+	if !c.entities[owner] {
+		return
+	}
+
+	if file := entityFile(owner); base != file {
 		c.pass.Reportf(decl.Pos(), "%s %s of entity %s should be declared in %s",
-			k, decl.Name.Name, owner, entityFile)
-	case !entity && inEntityFile:
-		c.pass.Reportf(decl.Pos(), "%s %s is not a constructor or method of an entity and should not be declared in %s",
-			k, decl.Name.Name, entityFile)
+			k, decl.Name.Name, owner, file)
 	}
 }
 
@@ -300,6 +301,28 @@ func constructorPrefix(name string) (string, bool) {
 	}
 
 	return "", false
+}
+
+// entityFile returns the name of the file an entity is declared in: its
+// name in snake_case, keeping initialisms together (HTTPServer in
+// http_server.go).
+func entityFile(name string) string {
+	runes := []rune(name)
+
+	var b strings.Builder
+	for i, r := range runes {
+		if i > 0 && unicode.IsUpper(r) {
+			prev := runes[i-1]
+			nextLower := i+1 < len(runes) && unicode.IsLower(runes[i+1])
+			if unicode.IsLower(prev) || unicode.IsDigit(prev) || (unicode.IsUpper(prev) && nextLower) {
+				b.WriteByte('_')
+			}
+		}
+
+		b.WriteRune(unicode.ToLower(r))
+	}
+
+	return b.String() + ".go"
 }
 
 // entities returns the names of the entities declared in the package's

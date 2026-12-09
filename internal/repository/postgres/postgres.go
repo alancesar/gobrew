@@ -11,49 +11,21 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	// Registers the "pgx" database/sql driver.
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/jmoiron/sqlx"
 
-	"gobrew/pkg/batch"
-	"gobrew/pkg/measure/density"
-	"gobrew/pkg/recipe/style"
 	"gobrew/pkg/usecase"
 )
 
-const (
-	// sgUnit and brixUnit are the gravity_unit values: a hydrometer reading
-	// in SG, a refractometer reading in Brix.
-	sgUnit   = "sg"
-	brixUnit = "brix"
-)
-
 var (
-	// gravityUnits maps a density unit symbol to its gravity_unit value.
-	gravityUnits = map[string]string{
-		density.SG.Symbol():   sgUnit,
-		density.Brix.Symbol(): brixUnit,
-	}
-
 	// likeEscaper escapes the ILIKE wildcards with the default escape
 	// character, the backslash.
 	likeEscaper = strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`)
 )
-
-type (
-	// textArray scans a PostgreSQL text[] column.
-	textArray []string
-)
-
-// Scan reads a text[] value; NULL gives nil.
-func (a *textArray) Scan(src any) error {
-	return pgtype.NewMap().SQLScanner((*[]string)(a)).Scan(src)
-}
 
 // Open connects to the database at url
 // ("postgres://user:password@host:5432/db?sslmode=disable") and checks the
@@ -97,54 +69,6 @@ func affected(result sql.Result) error {
 	}
 
 	return nil
-}
-
-// nullString returns NULL for an empty string.
-func nullString(s string) sql.NullString {
-	return sql.NullString{String: s, Valid: s != ""}
-}
-
-// nullPositive returns NULL for zero, the value the domain uses for "not
-// given".
-func nullPositive(v float64) sql.NullFloat64 {
-	return sql.NullFloat64{Float64: v, Valid: v != 0}
-}
-
-// nullFloat returns a valid value, zero included.
-func nullFloat(v float64) sql.NullFloat64 {
-	return sql.NullFloat64{Float64: v, Valid: true}
-}
-
-// nullPositiveInt returns NULL for zero, the value the domain uses for "not
-// given".
-func nullPositiveInt(v int64) sql.NullInt64 {
-	return sql.NullInt64{Int64: v, Valid: v != 0}
-}
-
-// nullDate returns NULL for the zero time, the value the domain uses for "not
-// given".
-func nullDate(t time.Time) sql.NullTime {
-	return sql.NullTime{Time: t, Valid: !t.IsZero()}
-}
-
-// dateOf returns the day of a DATE column at midnight UTC, or the zero time
-// for NULL.
-func dateOf(t sql.NullTime) time.Time {
-	if !t.Valid {
-		return time.Time{}
-	}
-
-	return batch.Date(t.Time)
-}
-
-// rangeOf returns the range from minimum to maximum, or nil when either is
-// NULL.
-func rangeOf(minimum, maximum sql.NullFloat64) *style.Range[float64] {
-	if !minimum.Valid || !maximum.Valid {
-		return nil
-	}
-
-	return &style.Range[float64]{Min: minimum.Float64, Max: maximum.Float64}
 }
 
 // likePattern returns an ILIKE pattern that matches s anywhere, with the

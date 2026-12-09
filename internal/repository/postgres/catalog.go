@@ -6,6 +6,7 @@ import (
 
 	"github.com/jmoiron/sqlx"
 
+	"gobrew/internal/repository/postgres/entity"
 	"gobrew/pkg/catalog"
 )
 
@@ -81,7 +82,7 @@ func NewCatalogRepository(db *sqlx.DB) *CatalogRepository {
 // then name. The search matches part of the name or the whole BJCP code,
 // ignoring case; category and tag are matched by name.
 func (r *CatalogRepository) ListStyles(ctx context.Context, filter catalog.StyleFilter) ([]catalog.Style, error) {
-	var rows []catalogStyleRow
+	var rows []entity.CatalogStyle
 	if err := r.db.SelectContext(ctx, &rows, selectStyle+`
 WHERE ($1 = '' OR s.name ILIKE $2 OR s.bjcp_id = upper($1))
   AND ($3 = '' OR sc.name = $3)
@@ -94,7 +95,7 @@ ORDER BY s.bjcp_id, s.name`,
 
 	styles := make([]catalog.Style, len(rows))
 	for i, row := range rows {
-		styles[i] = row.toDomain()
+		styles[i] = row.ToDomain()
 	}
 
 	return styles, nil
@@ -103,12 +104,12 @@ ORDER BY s.bjcp_id, s.name`,
 // GetStyle returns the style with the slug, or an error wrapping
 // [usecase.ErrNotFound].
 func (r *CatalogRepository) GetStyle(ctx context.Context, slug string) (catalog.Style, error) {
-	var row catalogStyleRow
+	var row entity.CatalogStyle
 	if err := r.db.GetContext(ctx, &row, selectStyle+" WHERE s.slug = $1", slug); err != nil {
 		return catalog.Style{}, fmt.Errorf("select style: %w", notFound(err))
 	}
 
-	return row.toDomain(), nil
+	return row.ToDomain(), nil
 }
 
 // ListHops returns the hops that match the filter, ordered by name, then
@@ -116,7 +117,7 @@ func (r *CatalogRepository) GetStyle(ctx context.Context, slug string) (catalog.
 // ignoring case; purpose, flavor, flavor category and alpha level are
 // matched by name.
 func (r *CatalogRepository) ListHops(ctx context.Context, filter catalog.HopFilter) ([]catalog.Hop, error) {
-	var rows []catalogHopRow
+	var rows []entity.CatalogHop
 	if err := r.db.SelectContext(ctx, &rows, selectHop+`
 WHERE ($1 = '' OR h.name ILIKE $2 OR EXISTS (SELECT 1 FROM unnest(h.alt_names) a WHERE a ILIKE $2))
   AND ($3 = '' OR EXISTS (SELECT 1 FROM hop_purposes hp JOIN hop_purpose p ON p.id = hp.purpose_id
@@ -135,7 +136,7 @@ ORDER BY h.name, h.slug`,
 
 	hops := make([]catalog.Hop, len(rows))
 	for i, row := range rows {
-		hops[i] = row.toDomain()
+		hops[i] = row.ToDomain()
 	}
 
 	return hops, nil
@@ -144,12 +145,12 @@ ORDER BY h.name, h.slug`,
 // GetHop returns the hop with the slug, or an error wrapping
 // [usecase.ErrNotFound].
 func (r *CatalogRepository) GetHop(ctx context.Context, slug string) (catalog.Hop, error) {
-	var row catalogHopRow
+	var row entity.CatalogHop
 	if err := r.db.GetContext(ctx, &row, selectHop+" WHERE h.slug = $1", slug); err != nil {
 		return catalog.Hop{}, fmt.Errorf("select hop: %w", notFound(err))
 	}
 
-	return row.toDomain(), nil
+	return row.ToDomain(), nil
 }
 
 // ListFermentables returns the fermentables that match the filter, ordered
@@ -158,7 +159,7 @@ func (r *CatalogRepository) GetHop(ctx context.Context, slug string) (catalog.Ho
 func (r *CatalogRepository) ListFermentables(
 	ctx context.Context, filter catalog.FermentableFilter,
 ) ([]catalog.Fermentable, error) {
-	var rows []catalogFermentableRow
+	var rows []entity.CatalogFermentable
 	if err := r.db.SelectContext(ctx, &rows, selectFermentable+`
 WHERE ($1 = '' OR f.name ILIKE $2)
   AND ($3 = '' OR fc.name = $3)
@@ -170,7 +171,7 @@ ORDER BY f.name, f.slug`,
 
 	fermentables := make([]catalog.Fermentable, len(rows))
 	for i, row := range rows {
-		fermentables[i] = row.toDomain()
+		fermentables[i] = row.ToDomain()
 	}
 
 	return fermentables, nil
@@ -179,12 +180,12 @@ ORDER BY f.name, f.slug`,
 // GetFermentable returns the fermentable with the slug, or an error wrapping
 // [usecase.ErrNotFound].
 func (r *CatalogRepository) GetFermentable(ctx context.Context, slug string) (catalog.Fermentable, error) {
-	var row catalogFermentableRow
+	var row entity.CatalogFermentable
 	if err := r.db.GetContext(ctx, &row, selectFermentable+" WHERE f.slug = $1", slug); err != nil {
 		return catalog.Fermentable{}, fmt.Errorf("select fermentable: %w", notFound(err))
 	}
 
-	return row.toDomain(), nil
+	return row.ToDomain(), nil
 }
 
 // ListYeasts returns the yeasts that match the filter, ordered by
@@ -192,7 +193,7 @@ func (r *CatalogRepository) GetFermentable(ctx context.Context, slug string) (ca
 // name, of an alternative name or of the product code, ignoring case;
 // laboratory and type are matched by name.
 func (r *CatalogRepository) ListYeasts(ctx context.Context, filter catalog.YeastFilter) ([]catalog.Yeast, error) {
-	var rows []catalogYeastRow
+	var rows []entity.CatalogYeast
 	if err := r.db.SelectContext(ctx, &rows, selectYeast+`
 WHERE ($1 = '' OR y.name ILIKE $2 OR y.product ILIKE $2
        OR EXISTS (SELECT 1 FROM unnest(y.alt_names) a WHERE a ILIKE $2))
@@ -206,7 +207,7 @@ ORDER BY yl.name, y.product, y.name, y.slug`,
 
 	yeasts := make([]catalog.Yeast, len(rows))
 	for i, row := range rows {
-		yeasts[i] = row.toDomain()
+		yeasts[i] = row.ToDomain()
 	}
 
 	return yeasts, nil
@@ -215,24 +216,24 @@ ORDER BY yl.name, y.product, y.name, y.slug`,
 // GetYeast returns the yeast with the slug, or an error wrapping
 // [usecase.ErrNotFound].
 func (r *CatalogRepository) GetYeast(ctx context.Context, slug string) (catalog.Yeast, error) {
-	var row catalogYeastRow
+	var row entity.CatalogYeast
 	if err := r.db.GetContext(ctx, &row, selectYeast+" WHERE y.slug = $1", slug); err != nil {
 		return catalog.Yeast{}, fmt.Errorf("select yeast: %w", notFound(err))
 	}
 
-	return row.toDomain(), nil
+	return row.ToDomain(), nil
 }
 
 // ListGlassware returns every glass, ordered by name.
 func (r *CatalogRepository) ListGlassware(ctx context.Context) ([]catalog.Glassware, error) {
-	var rows []glasswareRow
+	var rows []entity.Glassware
 	if err := r.db.SelectContext(ctx, &rows, selectGlassware+" ORDER BY name"); err != nil {
 		return nil, fmt.Errorf("select glassware: %w", err)
 	}
 
 	glassware := make([]catalog.Glassware, len(rows))
 	for i, row := range rows {
-		glassware[i] = row.toDomain()
+		glassware[i] = row.ToDomain()
 	}
 
 	return glassware, nil
@@ -241,10 +242,10 @@ func (r *CatalogRepository) ListGlassware(ctx context.Context) ([]catalog.Glassw
 // DefaultGlassware returns the glass served when the style recommends none, or
 // there is no style, or an error wrapping [usecase.ErrNotFound].
 func (r *CatalogRepository) DefaultGlassware(ctx context.Context) (catalog.Glassware, error) {
-	var row glasswareRow
+	var row entity.Glassware
 	if err := r.db.GetContext(ctx, &row, selectGlassware+" WHERE is_default"); err != nil {
 		return catalog.Glassware{}, fmt.Errorf("select default glassware: %w", notFound(err))
 	}
 
-	return row.toDomain(), nil
+	return row.ToDomain(), nil
 }

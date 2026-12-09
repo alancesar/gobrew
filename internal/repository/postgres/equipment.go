@@ -6,6 +6,7 @@ import (
 
 	"github.com/jmoiron/sqlx"
 
+	"gobrew/internal/repository/postgres/entity"
 	"gobrew/pkg/recipe/equipment"
 )
 
@@ -31,7 +32,7 @@ func NewEquipmentRepository(db *sqlx.DB) *EquipmentRepository {
 
 // Create stores the profile, ignoring its ID, and returns the new ID.
 func (r *EquipmentRepository) Create(ctx context.Context, p equipment.Profile) (int64, error) {
-	row := profileRow{Name: p.Name, equipmentRow: newEquipmentRow(p)}
+	row := entity.NewEquipmentProfile(p)
 
 	query, args, err := r.db.BindNamed(`
 		INSERT INTO equipment_profile (name, batch_size_l, pre_boil_volume_l, post_boil_volume_l,
@@ -54,24 +55,24 @@ func (r *EquipmentRepository) Create(ctx context.Context, p equipment.Profile) (
 // Get returns the profile with the ID, or an error wrapping
 // [usecase.ErrNotFound].
 func (r *EquipmentRepository) Get(ctx context.Context, id int64) (equipment.Profile, error) {
-	var row profileRow
+	var row entity.EquipmentProfile
 	if err := r.db.GetContext(ctx, &row, selectProfile+" WHERE id = $1", id); err != nil {
 		return equipment.Profile{}, fmt.Errorf("select equipment profile: %w", notFound(err))
 	}
 
-	return row.toDomain(row.ID, row.Name), nil
+	return row.ToDomain(), nil
 }
 
 // List returns every profile, ordered by ID.
 func (r *EquipmentRepository) List(ctx context.Context) ([]equipment.Profile, error) {
-	var rows []profileRow
+	var rows []entity.EquipmentProfile
 	if err := r.db.SelectContext(ctx, &rows, selectProfile+" ORDER BY id"); err != nil {
 		return nil, fmt.Errorf("select equipment profiles: %w", err)
 	}
 
 	profiles := make([]equipment.Profile, len(rows))
 	for i, row := range rows {
-		profiles[i] = row.toDomain(row.ID, row.Name)
+		profiles[i] = row.ToDomain()
 	}
 
 	return profiles, nil
@@ -80,7 +81,7 @@ func (r *EquipmentRepository) List(ctx context.Context) ([]equipment.Profile, er
 // Update replaces the profile with the ID of p, or returns an error wrapping
 // [usecase.ErrNotFound]. Recipes copied from it keep their own values.
 func (r *EquipmentRepository) Update(ctx context.Context, p equipment.Profile) error {
-	row := profileRow{ID: p.ID, Name: p.Name, equipmentRow: newEquipmentRow(p)}
+	row := entity.NewEquipmentProfile(p)
 
 	result, err := r.db.NamedExecContext(ctx, `
 		UPDATE equipment_profile

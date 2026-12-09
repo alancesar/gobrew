@@ -8,6 +8,7 @@ import (
 
 	"github.com/jmoiron/sqlx"
 
+	"gobrew/internal/repository/postgres/entity"
 	"gobrew/pkg/recipe"
 	"gobrew/pkg/usecase"
 )
@@ -163,9 +164,7 @@ func (r *RecipeRepository) Update(ctx context.Context, rec recipe.Recipe) (err e
 		return err
 	}
 
-	row := newRecipeRow(rec, styleID)
-
-	row.ID = rec.ID
+	row := entity.NewRecipe(rec, styleID)
 
 	result, err := tx.NamedExecContext(ctx, `
 		UPDATE recipe
@@ -223,12 +222,12 @@ func (r *RecipeRepository) Delete(ctx context.Context, id int64) error {
 // Get returns the recipe with the ID, with its style's ranges, or an error
 // wrapping [usecase.ErrNotFound].
 func (r *RecipeRepository) Get(ctx context.Context, id int64) (recipe.Recipe, error) {
-	var row recipeRow
+	var row entity.Recipe
 	if err := r.db.GetContext(ctx, &row, selectRecipe+" WHERE r.id = $1", id); err != nil {
 		return recipe.Recipe{}, fmt.Errorf("select recipe: %w", notFound(err))
 	}
 
-	recipes, err := r.load(ctx, []recipeRow{row})
+	recipes, err := r.load(ctx, []entity.Recipe{row})
 	if err != nil {
 		return recipe.Recipe{}, err
 	}
@@ -243,7 +242,7 @@ func (r *RecipeRepository) Get(ctx context.Context, id int64) (recipe.Recipe, er
 // by slug. Only the latest version is matched: a recipe is not listed for
 // what an older version had.
 func (r *RecipeRepository) List(ctx context.Context, filter recipe.Filter) ([]recipe.Recipe, error) {
-	var rows []recipeRow
+	var rows []entity.Recipe
 	if err := r.db.SelectContext(ctx, &rows, selectRecipe+" WHERE "+latestVersion+`
   AND ($1 = '' OR r.name ILIKE $2 OR s.name ILIKE $2 OR s.bjcp_id = upper($1)
        OR EXISTS (SELECT 1 FROM recipe_fermentable rf WHERE rf.recipe_id = r.id AND rf.name ILIKE $2)
@@ -263,7 +262,7 @@ ORDER BY COALESCE(r.origin_id, r.id)`,
 // ListVersions returns every version of the recipe with the ID, ordered by
 // version, or an error wrapping [usecase.ErrNotFound].
 func (r *RecipeRepository) ListVersions(ctx context.Context, id int64) ([]recipe.Recipe, error) {
-	var rows []recipeRow
+	var rows []entity.Recipe
 	if err := r.db.SelectContext(ctx, &rows, selectRecipe+`
 		WHERE COALESCE(r.origin_id, r.id) = (SELECT COALESCE(origin_id, id) FROM recipe WHERE id = $1)
 		ORDER BY r.version`, id); err != nil {
@@ -278,7 +277,7 @@ func (r *RecipeRepository) ListVersions(ctx context.Context, id int64) ([]recipe
 }
 
 // load builds the recipes of rows, reading their ingredients.
-func (r *RecipeRepository) load(ctx context.Context, rows []recipeRow) ([]recipe.Recipe, error) {
+func (r *RecipeRepository) load(ctx context.Context, rows []entity.Recipe) ([]recipe.Recipe, error) {
 	if len(rows) == 0 {
 		return []recipe.Recipe{}, nil
 	}
@@ -288,20 +287,12 @@ func (r *RecipeRepository) load(ctx context.Context, rows []recipeRow) ([]recipe
 	ids := make([]int64, len(rows))
 
 	for i, row := range rows {
-		recipes[i] = recipe.Recipe{
-			ID:        row.ID,
-			Origin:    row.OriginID.Int64,
-			Version:   row.Version,
-			Name:      row.Name,
-			Style:     row.styleRow.toDomain(),
-			Equipment: row.equipmentRow.toDomain(row.ProfileID.Int64, row.ProfileName.String),
-			Notes:     row.Notes,
-		}
+		recipes[i] = row.ToDomain()
 		index[row.ID] = &recipes[i]
 		ids[i] = row.ID
 	}
 
-	var fermentables []fermentableRow
+	var fermentables []entity.RecipeFermentable
 	if err := r.selectIn(ctx, &fermentables, `
 		SELECT rf.recipe_id, rf.position, f.slug, rf.name, rf.category, rf.maltster, rf.country,
 		       rf.quantity_g, rf.color, rf.ppg, rf.late_addition
@@ -313,10 +304,10 @@ func (r *RecipeRepository) load(ctx context.Context, rows []recipeRow) ([]recipe
 
 	for _, f := range fermentables {
 		rec := index[f.RecipeID]
-		rec.Fermentables = append(rec.Fermentables, f.toDomain())
+		rec.Fermentables = append(rec.Fermentables, f.ToDomain())
 	}
 
-	var hops []hopRow
+	var hops []entity.RecipeHop
 	if err := r.selectIn(ctx, &hops, `
 		SELECT rh.recipe_id, rh.position, h.slug, rh.name, rh.country, rh.quantity_g, rh.alpha_acids,
 		       rh.form, rh.application, rh.duration
@@ -328,10 +319,10 @@ func (r *RecipeRepository) load(ctx context.Context, rows []recipeRow) ([]recipe
 
 	for _, h := range hops {
 		rec := index[h.RecipeID]
-		rec.Hops = append(rec.Hops, h.toDomain())
+		rec.Hops = append(rec.Hops, h.ToDomain())
 	}
 
-	var misc []miscRow
+	var misc []entity.RecipeMisc
 	if err := r.selectIn(ctx, &misc, `
 		SELECT recipe_id, position, name, type, use, amount, unit, duration, notes
 		FROM recipe_misc
@@ -341,10 +332,10 @@ func (r *RecipeRepository) load(ctx context.Context, rows []recipeRow) ([]recipe
 
 	for _, m := range misc {
 		rec := index[m.RecipeID]
-		rec.Misc = append(rec.Misc, m.toDomain())
+		rec.Misc = append(rec.Misc, m.ToDomain())
 	}
 
-	var yeasts []yeastRow
+	var yeasts []entity.RecipeYeast
 	if err := r.selectIn(ctx, &yeasts, `
 		SELECT ry.recipe_id, y.slug, ry.name, ry.laboratory, ry.product, ry.quantity_g,
 		       ry.starter_volume_l, ry.form, ry.attenuation_min, ry.attenuation_max,
@@ -356,7 +347,7 @@ func (r *RecipeRepository) load(ctx context.Context, rows []recipeRow) ([]recipe
 	}
 
 	for _, y := range yeasts {
-		index[y.RecipeID].Yeast = y.toDomain()
+		index[y.RecipeID].Yeast = y.ToDomain()
 	}
 
 	return recipes, nil
@@ -430,7 +421,7 @@ func insertRecipe(ctx context.Context, tx *sqlx.Tx, rec recipe.Recipe, origin sq
 		return 0, err
 	}
 
-	row := newRecipeRow(rec, styleID)
+	row := entity.NewRecipe(rec, styleID)
 	row.OriginID, row.Version = origin, version
 
 	query, args, err := tx.BindNamed(`
@@ -469,21 +460,9 @@ func insertIngredients(ctx context.Context, tx *sqlx.Tx, id int64, rec recipe.Re
 			return err
 		}
 
-		rows := make([]fermentableRow, len(rec.Fermentables))
+		rows := make([]entity.RecipeFermentable, len(rec.Fermentables))
 		for i, f := range rec.Fermentables {
-			rows[i] = fermentableRow{
-				RecipeID:      id,
-				Position:      i + 1,
-				FermentableID: catalogID(catalog, f.Slug),
-				Name:          f.Name,
-				Category:      string(f.Category),
-				Maltster:      nullString(f.Maltster),
-				Country:       nullString(f.Country),
-				Quantity:      f.Quantity.InGrams(),
-				Color:         f.Color.InLovibond(),
-				PPG:           f.PPG,
-				LateAddition:  f.LateAddition,
-			}
+			rows[i] = entity.NewRecipeFermentable(id, i+1, catalogID(catalog, f.Slug), f)
 		}
 
 		if _, err := tx.NamedExecContext(ctx, `
@@ -506,20 +485,9 @@ func insertIngredients(ctx context.Context, tx *sqlx.Tx, id int64, rec recipe.Re
 			return err
 		}
 
-		rows := make([]hopRow, len(rec.Hops))
+		rows := make([]entity.RecipeHop, len(rec.Hops))
 		for i, h := range rec.Hops {
-			rows[i] = hopRow{
-				RecipeID:    id,
-				Position:    i + 1,
-				HopID:       catalogID(catalog, h.Slug),
-				Name:        h.Name,
-				Country:     nullString(h.Country),
-				Quantity:    h.Quantity.InGrams(),
-				AlphaAcids:  h.AlphaAcids,
-				Form:        string(h.Form),
-				Application: string(h.Application.Type),
-				Duration:    h.Application.Duration,
-			}
+			rows[i] = entity.NewRecipeHop(id, i+1, catalogID(catalog, h.Slug), h)
 		}
 
 		if _, err := tx.NamedExecContext(ctx, `
@@ -548,21 +516,8 @@ func insertIngredients(ctx context.Context, tx *sqlx.Tx, id int64, rec recipe.Re
 		                          temperature_min_c, temperature_max_c, flocculation)
 		VALUES (:recipe_id, :yeast_id, :name, :laboratory, :product, :quantity_g,
 		        :starter_volume_l, :form, :attenuation_min, :attenuation_max,
-		        :temperature_min_c, :temperature_max_c, :flocculation)`, yeastRow{
-		RecipeID:       id,
-		YeastID:        catalogID(yeasts, y.Slug),
-		Name:           y.Name,
-		Laboratory:     y.Laboratory,
-		Product:        y.Product,
-		Quantity:       nullPositive(y.Quantity.InGrams()),
-		Starter:        nullPositive(y.Starter.InLiters()),
-		Form:           string(y.Form),
-		AttenuationMin: y.Attenuation.Min,
-		AttenuationMax: y.Attenuation.Max,
-		TemperatureMin: y.Temperature.Min.InCelsius(),
-		TemperatureMax: y.Temperature.Max.InCelsius(),
-		Flocculation:   string(y.Flocculation),
-	}); err != nil {
+		        :temperature_min_c, :temperature_max_c, :flocculation)`,
+		entity.NewRecipeYeast(id, catalogID(yeasts, y.Slug), y)); err != nil {
 		return fmt.Errorf("insert yeast: %w", err)
 	}
 
@@ -576,9 +531,9 @@ func insertMisc(ctx context.Context, tx *sqlx.Tx, id int64, misc []recipe.Misc) 
 		return nil
 	}
 
-	rows := make([]miscRow, len(misc))
+	rows := make([]entity.RecipeMisc, len(misc))
 	for i, m := range misc {
-		rows[i] = newMiscRow(id, i+1, m)
+		rows[i] = entity.NewRecipeMisc(id, i+1, m)
 	}
 
 	if _, err := tx.NamedExecContext(ctx, `

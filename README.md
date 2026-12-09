@@ -47,13 +47,13 @@ after cloning to restore them into `.agents/skills/`, linked into
 | `pkg/batch`       | The batch: one brew of a recipe, with its number and dates; its status (planned, brew day, fermenting, conditioning, completed) and day Dn come from the dates. |
 | `pkg/numeric`     | Float formatting, rounding and comparison helpers.                                                      |
 | `pkg/usecase`     | Use cases that validate and store recipes, equipment profiles and batches (create, get, list, update, delete), with the repository interfaces. A recipe used by a batch is not changed: an update stores its next version. |
-| `internal/repository/postgres` | PostgreSQL repositories for the use cases, with sqlx and the pgx driver.                        |
+| `internal/repository/postgres` | PostgreSQL repositories for the use cases, with sqlx and the pgx driver; db entities in `internal/repository/postgres/entity`. |
 | `seed/`           | PostgreSQL schema and data for the style, hop, fermentable, yeast and glassware catalogs, and the schema for equipment profiles, recipes and batches. |
 | `cmd/stylegen`    | Generator of `seed/style_insert.sql` from the BJCP guidelines and `seed/style_overrides.csv` (see [Catalog ingestion](#catalog-ingestion)). |
 | `cmd/fermentablegen` | Generator of `seed/fermentable_insert.sql` from Brewer's Friend's fermentables table, extracted into `seed/fermentable_pages.csv` (see [Catalog ingestion](#catalog-ingestion)). |
 | `cmd/hopgen`      | Generator of `seed/hop_insert.sql` from beer-analytics' hop pages, extracted into `seed/hop_pages.csv`, with its `hops.csv` and `flavors.csv` (see [Catalog ingestion](#catalog-ingestion)). |
 | `cmd/yeastgen`    | Generator of `seed/yeast_insert.sql` from beer-analytics' yeast pages, extracted into `seed/yeast_pages.csv` (see [Catalog ingestion](#catalog-ingestion)). |
-| `internal/layout`, `cmd/layout` | Analyzer for the file layout golangci-lint does not check: declaration order, constructor names and entities in `entity.go` (run by `make lint`). |
+| `internal/layout`, `cmd/layout` | Analyzer for the file layout golangci-lint does not check: declaration order, constructor names and where entities are declared (run by `make lint`). |
 
 ## Gravity
 

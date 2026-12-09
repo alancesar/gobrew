@@ -10,6 +10,7 @@ import (
 
 	"github.com/jmoiron/sqlx"
 
+	"gobrew/internal/repository/postgres/entity"
 	"gobrew/pkg/batch"
 	"gobrew/pkg/usecase"
 )
@@ -44,7 +45,7 @@ func (r *LogbookRepository) Get(ctx context.Context, batchID int64) (batch.Log, 
 		return batch.Log{}, fmt.Errorf("select batch: %w", usecase.ErrNotFound)
 	}
 
-	var steps []stepRow
+	var steps []entity.BatchStep
 	if err := r.db.SelectContext(ctx, &steps, `
 		SELECT batch_id, stage, started_at, completed_at
 		FROM batch_step
@@ -52,7 +53,7 @@ func (r *LogbookRepository) Get(ctx context.Context, batchID int64) (batch.Log, 
 		return batch.Log{}, fmt.Errorf("select steps: %w", err)
 	}
 
-	var additions []hopAdditionRow
+	var additions []entity.BatchHopAddition
 	if err := r.db.SelectContext(ctx, &additions, `
 		SELECT batch_id, hop_index, added_at
 		FROM batch_hop_addition
@@ -61,7 +62,7 @@ func (r *LogbookRepository) Get(ctx context.Context, batchID int64) (batch.Log, 
 		return batch.Log{}, fmt.Errorf("select hop additions: %w", err)
 	}
 
-	var miscAdditions []miscAdditionRow
+	var miscAdditions []entity.BatchMiscAddition
 	if err := r.db.SelectContext(ctx, &miscAdditions, `
 		SELECT batch_id, misc_index, added_at
 		FROM batch_misc_addition
@@ -70,7 +71,7 @@ func (r *LogbookRepository) Get(ctx context.Context, batchID int64) (batch.Log, 
 		return batch.Log{}, fmt.Errorf("select misc additions: %w", err)
 	}
 
-	var measurements []measurementRow
+	var measurements []entity.BatchMeasurement
 	if err := r.db.SelectContext(ctx, &measurements, `
 		SELECT id, batch_id, stage, taken_at, point, description, volume_l, temperature_c, ph,
 		       gravity, gravity_unit
@@ -80,7 +81,7 @@ func (r *LogbookRepository) Get(ctx context.Context, batchID int64) (batch.Log, 
 		return batch.Log{}, fmt.Errorf("select measurements: %w", err)
 	}
 
-	var events []eventRow
+	var events []entity.BatchEvent
 	if err := r.db.SelectContext(ctx, &events, `
 		SELECT id, batch_id, kind, start_day, end_day, started_at, ended_at, description, temperature_c,
 		       hop_index, yeast_g, generation, hydrated
@@ -111,7 +112,7 @@ func (r *LogbookRepository) Get(ctx context.Context, batchID int64) (batch.Log, 
 	}
 
 	for i, row := range steps {
-		log.Steps[i] = row.toDomain()
+		log.Steps[i] = row.ToDomain()
 	}
 
 	slices.SortFunc(log.Steps, func(a, b batch.StepLog) int {
@@ -119,19 +120,19 @@ func (r *LogbookRepository) Get(ctx context.Context, batchID int64) (batch.Log, 
 	})
 
 	for i, row := range additions {
-		log.HopAdditions[i] = row.toDomain()
+		log.HopAdditions[i] = row.ToDomain()
 	}
 
 	for i, row := range miscAdditions {
-		log.MiscAdditions[i] = row.toDomain()
+		log.MiscAdditions[i] = row.ToDomain()
 	}
 
 	for i, row := range measurements {
-		log.Measurements[i] = row.toDomain()
+		log.Measurements[i] = row.ToDomain()
 	}
 
 	for i, row := range events {
-		log.Events[i] = row.toDomain()
+		log.Events[i] = row.ToDomain()
 	}
 
 	return log, nil
@@ -145,7 +146,7 @@ func (r *LogbookRepository) SaveStep(ctx context.Context, batchID int64, s batch
 		VALUES (:batch_id, :stage, :started_at, :completed_at)
 		ON CONFLICT (batch_id, stage)
 		DO UPDATE SET started_at = EXCLUDED.started_at, completed_at = EXCLUDED.completed_at`,
-		newStepRow(batchID, s))
+		entity.NewBatchStep(batchID, s))
 	if err != nil {
 		return fmt.Errorf("upsert step: %w", unknownBatch(err))
 	}
@@ -177,7 +178,7 @@ func (r *LogbookRepository) SaveHopAddition(ctx context.Context, batchID int64, 
 		VALUES (:batch_id, :hop_index, :added_at)
 		ON CONFLICT (batch_id, hop_index)
 		DO UPDATE SET added_at = EXCLUDED.added_at`,
-		newHopAdditionRow(batchID, a))
+		entity.NewBatchHopAddition(batchID, a))
 	if err != nil {
 		return fmt.Errorf("upsert hop addition: %w", unknownBatch(err))
 	}
@@ -209,7 +210,7 @@ func (r *LogbookRepository) SaveMiscAddition(ctx context.Context, batchID int64,
 		VALUES (:batch_id, :misc_index, :added_at)
 		ON CONFLICT (batch_id, misc_index)
 		DO UPDATE SET added_at = EXCLUDED.added_at`,
-		newMiscAdditionRow(batchID, a))
+		entity.NewBatchMiscAddition(batchID, a))
 	if err != nil {
 		return fmt.Errorf("upsert misc addition: %w", unknownBatch(err))
 	}
@@ -242,7 +243,7 @@ func (r *LogbookRepository) CreateMeasurement(ctx context.Context, batchID int64
 		                               temperature_c, ph, gravity, gravity_unit)
 		VALUES (:batch_id, :stage, :taken_at, :point, :description, :volume_l, :temperature_c, :ph,
 		        :gravity, :gravity_unit)
-		RETURNING id`, newMeasurementRow(batchID, m))
+		RETURNING id`, entity.NewBatchMeasurement(batchID, m))
 	if err != nil {
 		return 0, fmt.Errorf("bind measurement: %w", err)
 	}
@@ -263,7 +264,7 @@ func (r *LogbookRepository) UpdateMeasurement(ctx context.Context, batchID int64
 		SET stage = :stage, taken_at = :taken_at, point = :point, description = :description,
 		    volume_l = :volume_l, temperature_c = :temperature_c, ph = :ph, gravity = :gravity,
 		    gravity_unit = :gravity_unit
-		WHERE id = :id AND batch_id = :batch_id`, newMeasurementRow(batchID, m))
+		WHERE id = :id AND batch_id = :batch_id`, entity.NewBatchMeasurement(batchID, m))
 	if err != nil {
 		return fmt.Errorf("update measurement: %w", err)
 	}
@@ -298,7 +299,7 @@ func (r *LogbookRepository) CreateEvent(ctx context.Context, batchID int64, e ba
 		                         temperature_c, hop_index, yeast_g, generation, hydrated)
 		VALUES (:batch_id, :kind, :start_day, :end_day, :started_at, :ended_at, :description,
 		        :temperature_c, :hop_index, :yeast_g, :generation, :hydrated)
-		RETURNING id`, newEventRow(batchID, e))
+		RETURNING id`, entity.NewBatchEvent(batchID, e))
 	if err != nil {
 		return 0, fmt.Errorf("bind event: %w", err)
 	}
@@ -319,7 +320,7 @@ func (r *LogbookRepository) UpdateEvent(ctx context.Context, batchID int64, e ba
 		SET kind = :kind, start_day = :start_day, end_day = :end_day, started_at = :started_at,
 		    ended_at = :ended_at, description = :description, temperature_c = :temperature_c,
 		    hop_index = :hop_index, yeast_g = :yeast_g, generation = :generation, hydrated = :hydrated
-		WHERE id = :id AND batch_id = :batch_id`, newEventRow(batchID, e))
+		WHERE id = :id AND batch_id = :batch_id`, entity.NewBatchEvent(batchID, e))
 	if err != nil {
 		return fmt.Errorf("update event: %w", err)
 	}
@@ -353,7 +354,7 @@ func (r *LogbookRepository) CreateIncident(ctx context.Context, batchID int64, i
 	query, args, err := r.db.BindNamed(`
 		INSERT INTO batch_incident (batch_id, stage, occurred_at, title, description, severity)
 		VALUES (:batch_id, :stage, :occurred_at, :title, :description, :severity)
-		RETURNING id`, newIncidentRow(batchID, i))
+		RETURNING id`, entity.NewBatchIncident(batchID, i))
 	if err != nil {
 		return 0, fmt.Errorf("bind incident: %w", err)
 	}
@@ -373,7 +374,7 @@ func (r *LogbookRepository) UpdateIncident(ctx context.Context, batchID int64, i
 		UPDATE batch_incident
 		SET stage = :stage, occurred_at = :occurred_at, title = :title, description = :description,
 		    severity = :severity
-		WHERE id = :id AND batch_id = :batch_id`, newIncidentRow(batchID, i))
+		WHERE id = :id AND batch_id = :batch_id`, entity.NewBatchIncident(batchID, i))
 	if err != nil {
 		return fmt.Errorf("update incident: %w", err)
 	}
@@ -409,7 +410,7 @@ func (r *LogbookRepository) CreatePhoto(ctx context.Context, batchID, incidentID
 		SELECT id, :object_key, :content_type, :uploaded_at
 		FROM batch_incident
 		WHERE id = :incident_id AND batch_id = :batch_id
-		RETURNING id`, newPhotoRow(batchID, incidentID, p))
+		RETURNING id`, entity.NewBatchIncidentPhoto(batchID, incidentID, p))
 	if err != nil {
 		return 0, fmt.Errorf("bind photo: %w", err)
 	}
@@ -455,7 +456,7 @@ func (r *LogbookRepository) SaveCarbonation(ctx context.Context, batchID int64, 
 		              temperature_c = EXCLUDED.temperature_c, elevation_m = EXCLUDED.elevation_m,
 		              target_volumes = EXCLUDED.target_volumes, sugar = EXCLUDED.sugar,
 		              volume_l = EXCLUDED.volume_l, days = EXCLUDED.days`,
-		newCarbonationRow(batchID, c))
+		entity.NewBatchCarbonation(batchID, c))
 	if err != nil {
 		return fmt.Errorf("upsert carbonation: %w", unknownBatch(err))
 	}
@@ -481,7 +482,7 @@ func (r *LogbookRepository) DeleteCarbonation(ctx context.Context, batchID int64
 // carbonation returns the carbonation of the batch, or nil when none is
 // recorded.
 func (r *LogbookRepository) carbonation(ctx context.Context, batchID int64) (*batch.Carbonation, error) {
-	var row carbonationRow
+	var row entity.BatchCarbonation
 	if err := r.db.GetContext(ctx, &row, `
 		SELECT batch_id, method, pressure_bar, temperature_c, elevation_m,
 		       target_volumes, sugar, volume_l, days
@@ -494,7 +495,7 @@ func (r *LogbookRepository) carbonation(ctx context.Context, batchID int64) (*ba
 		return nil, fmt.Errorf("select carbonation: %w", err)
 	}
 
-	c := row.toDomain()
+	c := row.ToDomain()
 
 	return &c, nil
 }
@@ -502,7 +503,7 @@ func (r *LogbookRepository) carbonation(ctx context.Context, batchID int64) (*ba
 // incidents returns the incidents of the batch by time, then ID, each with
 // its photos by ID.
 func (r *LogbookRepository) incidents(ctx context.Context, batchID int64) ([]batch.Incident, error) {
-	var rows []incidentRow
+	var rows []entity.BatchIncident
 	if err := r.db.SelectContext(ctx, &rows, `
 		SELECT id, batch_id, stage, occurred_at, title, description, severity
 		FROM batch_incident
@@ -511,7 +512,7 @@ func (r *LogbookRepository) incidents(ctx context.Context, batchID int64) ([]bat
 		return nil, fmt.Errorf("select incidents: %w", err)
 	}
 
-	var photos []photoRow
+	var photos []entity.BatchIncidentPhoto
 	if err := r.db.SelectContext(ctx, &photos, `
 		SELECT p.id, i.batch_id, p.incident_id, p.object_key, p.content_type, p.uploaded_at
 		FROM batch_incident_photo p
@@ -523,13 +524,13 @@ func (r *LogbookRepository) incidents(ctx context.Context, batchID int64) ([]bat
 
 	byIncident := map[int64][]batch.Photo{}
 	for _, row := range photos {
-		byIncident[row.IncidentID] = append(byIncident[row.IncidentID], row.toDomain())
+		byIncident[row.IncidentID] = append(byIncident[row.IncidentID], row.ToDomain())
 	}
 
 	incidents := make([]batch.Incident, len(rows))
 
 	for i, row := range rows {
-		incidents[i] = row.toDomain()
+		incidents[i] = row.ToDomain()
 		incidents[i].Photos = byIncident[row.ID]
 	}
 
