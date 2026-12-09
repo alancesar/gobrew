@@ -21,7 +21,8 @@ SELECT r.id, COALESCE(r.origin_id, r.id) AS origin_id, r.version, r.name, r.note
        s.slug AS style_slug, s.bjcp_id AS style_bjcp_id, s.name AS style_name,
        sc.name AS style_category,
        s.og_min, s.og_max, s.fg_min, s.fg_max, s.bitterness_min, s.bitterness_max,
-       s.color_min, s.color_max, s.alcohol_by_volume_min, s.alcohol_by_volume_max
+       s.color_min, s.color_max, s.alcohol_by_volume_min, s.alcohol_by_volume_max,
+       s.carbonation_min, s.carbonation_max
 FROM recipe r
 LEFT JOIN equipment_profile ep ON ep.id = r.equipment_profile_id
 LEFT JOIN style s ON s.id = r.style_id

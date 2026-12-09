@@ -29,6 +29,7 @@ type (
 	Report struct {
 		Brew         BrewReport
 		Fermentation FermentationReport
+		Carbonation  CarbonationReport
 		// Incidents holds the incidents of the log, in order, with their
 		// day.
 		Incidents []IncidentState
@@ -133,6 +134,7 @@ func NewReport(b Batch, rec recipe.Recipe, log Log, now time.Time) (Report, erro
 	return Report{
 		Brew:         brew,
 		Fermentation: newFermentationReport(b, rec, stats, log),
+		Carbonation:  newCarbonationReport(rec, log),
 		Incidents:    incidentStates(b, log),
 	}, nil
 }

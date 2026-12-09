@@ -319,6 +319,23 @@ glasses.
   28D Straight Sour Beer, 29D Grape Ale, 30D Specialty Spice Beer and the
   five local styles (X1-X5).
 
+### Carbonation
+
+The BJCP 2021 guidelines describe carbonation qualitatively in each style's
+*Mouthfeel* section, not as numeric volumes of CO₂ in *Vital Statistics*.
+
+- **Applied:** `style.carbonation_min` and `style.carbonation_max` (volumes of
+  CO₂) come from `seed/style_overrides.csv` for all 107 styles with fixed vital
+  statistics, following standard brewing style tables (BeerSmith, Brewer's
+  Friend, Palmer) cross-checked against each style's BJCP *Mouthfeel*
+  description (e.g. `18B American Pale Ale` 2.2–2.7, `15B Irish Stout` 1.6–2.0,
+  `10A Weissbier` 3.3–4.5). The 20 styles whose vital statistics vary with the
+  base beer (`27A Kellerbier` and the 19 specialty styles without numeric ranges
+  in categories 28–34) stay `NULL`.
+- **Open:** review individual ranges for British cask vs. bottled/kegged styles
+  (currently using standard bottled/kegged targets such as 1.5–2.0 for Bitters)
+  and local styles (X1–X5).
+
 ### Origins that are not countries
 
 The 2015 source gave origins as names; they were mapped to ISO 3166-1

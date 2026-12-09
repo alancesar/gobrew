@@ -238,11 +238,11 @@ func TestParseStats_MissingRange(t *testing.T) {
 func TestBuild(t *testing.T) {
 	t.Parallel()
 	g := parseSample(t)
-	overrides, err := ReadOverrides(strings.NewReader("bjcp_id,name,slug,country,glassware\n" +
-		"01A,American Light Lager,american-light-lager,USA,shaker\n" +
-		"21B,Specialty IPA - Black IPA,specialty-ipa-black-ipa,USA,tulip\n" +
-		"27A,Sahti,sahti,FIN,\n" +
-		"X1,Dorada Pampeana,dorada-pampeana,ARG,\n"))
+	overrides, err := ReadOverrides(strings.NewReader("bjcp_id,name,slug,country,glassware,carbonation_min,carbonation_max\n" +
+		"01A,American Light Lager,american-light-lager,USA,shaker,2.5,2.8\n" +
+		"21B,Specialty IPA - Black IPA,specialty-ipa-black-ipa,USA,tulip,2.2,2.7\n" +
+		"27A,Sahti,sahti,FIN,,1.5,2.0\n" +
+		"X1,Dorada Pampeana,dorada-pampeana,ARG,,2.3,2.7\n"))
 	if err != nil {
 		t.Fatalf("ReadOverrides: %v", err)
 	}
@@ -273,9 +273,9 @@ func TestBuild(t *testing.T) {
 func TestBuild_OverridesMustMatch(t *testing.T) {
 	t.Parallel()
 	g := parseSample(t)
-	overrides, err := ReadOverrides(strings.NewReader("bjcp_id,name,slug,country,glassware\n" +
-		"01A,American Light Lager,american-light-lager,USA,\n" +
-		"07C,Pale Kellerbier,pale-kellerbier,DEU,\n"))
+	overrides, err := ReadOverrides(strings.NewReader("bjcp_id,name,slug,country,glassware,carbonation_min,carbonation_max\n" +
+		"01A,American Light Lager,american-light-lager,USA,,2.5,2.8\n" +
+		"07C,Pale Kellerbier,pale-kellerbier,DEU,,,\n"))
 	if err != nil {
 		t.Fatalf("ReadOverrides: %v", err)
 	}
@@ -290,14 +290,30 @@ func TestBuild_OverridesMustMatch(t *testing.T) {
 	}
 }
 
+func TestReadOverrides_BadCarbonation(t *testing.T) {
+	t.Parallel()
+	header := "bjcp_id,name,slug,country,glassware,carbonation_min,carbonation_max\n"
+	for _, row := range []string{
+		"01A,American Light Lager,american-light-lager,USA,shaker,2.5,\n",
+		"01A,American Light Lager,american-light-lager,USA,shaker,,2.8\n",
+		"01A,American Light Lager,american-light-lager,USA,shaker,2.8,2.5\n",
+		"01A,American Light Lager,american-light-lager,USA,shaker,0,2.5\n",
+		"01A,American Light Lager,american-light-lager,USA,shaker,abc,2.5\n",
+	} {
+		if _, err := ReadOverrides(strings.NewReader(header + row)); err == nil {
+			t.Errorf("ReadOverrides(%q): want an error", row)
+		}
+	}
+}
+
 func TestWriteSQL(t *testing.T) {
 	t.Parallel()
 	g := parseSample(t)
-	overrides, err := ReadOverrides(strings.NewReader("bjcp_id,name,slug,country,glassware\n" +
-		"01A,American Light Lager,american-light-lager,USA,shaker\n" +
-		"21B,Specialty IPA - Black IPA,specialty-ipa-black-ipa,USA,\n" +
-		"27A,Sahti,sahti,FIN,\n" +
-		"X1,Dorada Pampeana,dorada-pampeana,ARG,\n"))
+	overrides, err := ReadOverrides(strings.NewReader("bjcp_id,name,slug,country,glassware,carbonation_min,carbonation_max\n" +
+		"01A,American Light Lager,american-light-lager,USA,shaker,2.5,2.8\n" +
+		"21B,Specialty IPA - Black IPA,specialty-ipa-black-ipa,USA,,,\n" +
+		"27A,Sahti,sahti,FIN,,1.5,2.0\n" +
+		"X1,Dorada Pampeana,dorada-pampeana,ARG,,2.3,2.7\n"))
 	if err != nil {
 		t.Fatalf("ReadOverrides: %v", err)
 	}
@@ -312,7 +328,8 @@ func TestWriteSQL(t *testing.T) {
 	sql := sb.String()
 	for _, want := range []string{
 		"('american-light-lager', '01A', 1, NULL, 'American Light Lager', 'USA', 0.028, 0.042, " +
-			"1.028, 1.04, 0.998, 1.008, 8, 12, 2, 3, NULL, ",
+			"1.028, 1.04, 0.998, 1.008, 8, 12, 2, 3, 2.5, 2.8, NULL, ",
+		"25, 40, " + strings.Repeat("NULL, ", 3), // blank carbonation_min, carbonation_max and notes
 		"(SELECT id FROM glassware WHERE slug = 'shaker')),",
 		"('dorada-pampeana', 'X1', NULL, 18, 'Dorada Pampeana', 'ARG', 0.043, 0.055, ",
 		"('sahti', 1, 'Now made by several breweries')\n) AS v (slug, position, name)",

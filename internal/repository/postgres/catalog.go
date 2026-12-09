@@ -15,6 +15,7 @@ SELECT s.slug AS style_slug, s.bjcp_id AS style_bjcp_id, s.name AS style_name,
        sc.name AS style_category, ssc.name AS suggested_category, s.country,
        s.og_min, s.og_max, s.fg_min, s.fg_max, s.bitterness_min, s.bitterness_max,
        s.color_min, s.color_max, s.alcohol_by_volume_min, s.alcohol_by_volume_max,
+       s.carbonation_min, s.carbonation_max,
        g.slug AS glassware_slug, g.name AS glassware_name, g.is_default AS glassware_default,
        ARRAY(SELECT t.name FROM style_tags st JOIN style_tag t ON t.id = st.tag_id
              WHERE st.style_id = s.id ORDER BY t.name) AS tags,

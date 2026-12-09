@@ -1,6 +1,7 @@
 package carbonation
 
 import (
+	"errors"
 	"math"
 	"testing"
 
@@ -20,6 +21,30 @@ func TestSugarConstants(t *testing.T) {
 	}
 	if Sucrose.String() != "sucrose" || Dextrose.String() != "dextrose" {
 		t.Errorf("unexpected names %q, %q", Sucrose, Dextrose)
+	}
+}
+
+func TestParseSugar(t *testing.T) {
+	t.Parallel()
+
+	for name, want := range map[string]Sugar{
+		"sucrose":  Sucrose,
+		"dextrose": Dextrose,
+	} {
+		got, err := ParseSugar(name)
+		if err != nil {
+			t.Fatalf("ParseSugar(%q) error = %v", name, err)
+		}
+
+		if got != want {
+			t.Errorf("ParseSugar(%q) = %+v, want %+v", name, got, want)
+		}
+	}
+
+	for _, bad := range []string{"", "honey", "Sucrose"} {
+		if _, err := ParseSugar(bad); !errors.Is(err, ErrUnknownSugar) {
+			t.Errorf("ParseSugar(%q) error = %v, want %v", bad, err, ErrUnknownSugar)
+		}
 	}
 }
 

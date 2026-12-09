@@ -186,8 +186,17 @@ charts (TODO.md, item 17).
   two days apart, mark it "Estável" (`FermentationReport.Stability`). The FG
   is a measurement with the final `Point`, corrected like a reading and
   compared with the recipe's (`FermentationReport.FinalGravity`).
-- 🟡 Carbonation: the calculation exists (section 1). Missing: the step itself,
-  keg or bottles, and the style's target vol CO₂.
+- ✅ **Carbonation**: `batch.Carbonation` records either forced carbonation
+  in a keg (pressure, beer temperature, optional elevation override, days) or
+  bottle priming (target vol CO₂, sugar, optional temperature and volume
+  overrides, days), stored in `batch_carbonation` via `Logbook.SaveCarbonation`
+  and `DeleteCarbonation`. `style.Style.Carbonation` holds the style's target
+  vol CO₂ range (seeded from `seed/style_overrides.csv` for the 107 styles with
+  fixed vital statistics). `CarbonationReport` computes the dissolved CO₂ or
+  residual CO₂ and priming sugar (falling back to the recipe's equipment
+  elevation, highest fermentation temperature measurement and fermenter/batch
+  volume when omitted) and checks it against the style's range
+  (`style.Style.CheckCarbonation`).
 - **Packaging**: date, keg volume, bottles × size, losses, batch label.
 - **Conditioning**: progress and notes.
 - **Batch result**: real ABV against the expected one, ABW, attenuation,
@@ -222,7 +231,8 @@ charts (TODO.md, item 17).
    summary and projection, the fermentation events, the incidents with
    their photos in object storage, the "misc" recipe ingredients (Whirlfloc,
    nutrients) and their boil additions, the end of fermentation and the
-   final gravity; ❌ packaging, tasting.
+   final gravity, carbonation (keg forced or bottle priming, with the styles'
+   target vol CO₂ ranges); ❌ packaging, tasting.
 3. API, then the web and mobile app.
 
 ## Code review: what can be fixed in code

@@ -101,6 +101,8 @@ type (
 		Events []Event
 		// Incidents is ordered by the time they occurred.
 		Incidents []Incident
+		// Carbonation is how the batch was carbonated; nil while not recorded.
+		Carbonation *Carbonation
 	}
 
 	// StepLog records when a brew-day step started and was completed. A

@@ -1,128 +1,128 @@
-bjcp_id,name,slug,country,glassware
-01A,American Light Lager,american-light-lager,USA,shaker
-01B,American Lager,american-lager,USA,shaker
-01C,Cream Ale,cream-ale,USA,
-01D,American Wheat Beer,american-wheat-beer,USA,
-02A,International Pale Lager,international-pale-lager,,shaker
-02B,International Amber Lager,international-amber-lager,,
-02C,International Dark Lager,international-dark-lager,,
-03A,Czech Pale Lager,czech-pale-lager,CZE,pilsner
-03B,Czech Premium Pale Lager,czech-premium-pale-lager,CZE,pilsner
-03C,Czech Amber Lager,czech-amber-lager,CZE,pilsner
-03D,Czech Dark Lager,czech-dark-lager,CZE,pilsner
-04A,Munich Helles,munich-helles,DEU,mug
-04B,Festbier,festbier,DEU,mug
-04C,Helles Bock,helles-bock,DEU,
-05A,German Leichtbier,german-leichtbier,DEU,
-05B,Kölsch,koelsch,DEU,stange
-05C,German Helles Exportbier,german-helles-exportbier,DEU,
-05D,German Pils,german-pils,DEU,pilsner
-06A,Märzen,maerzen,DEU,mug
-06B,Rauchbier,rauchbier,DEU,
-06C,Dunkles Bock,dunkles-bock,DEU,
-07A,Vienna Lager,vienna-lager,AUT,mug
-07B,Altbier,altbier,DEU,stange
-08A,Munich Dunkel,munich-dunkel,DEU,
-08B,Schwarzbier,schwarzbier,DEU,
-09A,Doppelbock,doppelbock,DEU,
-09B,Eisbock,eisbock,DEU,
-09C,Baltic Porter,baltic-porter,,snifter
-10A,Weissbier,weissbier,DEU,weizen
-10B,Dunkles Weissbier,dunkles-weissbier,DEU,weizen
-10C,Weizenbock,weizenbock,DEU,
-11A,Ordinary Bitter,ordinary-bitter,GBR,pint
-11B,Best Bitter,best-bitter,GBR,pint
-11C,Strong Bitter,strong-bitter,GBR,pint
-12A,British Golden Ale,british-golden-ale,GBR,
-12B,Australian Sparkling Ale,australian-sparkling-ale,AUS,
-12C,English IPA,english-ipa,GBR,tulip
-13A,Dark Mild,dark-mild,GBR,
-13B,British Brown Ale,british-brown-ale,GBR,
-13C,English Porter,english-porter,GBR,pint
-14A,Scottish Light,scottish-light,GBR,
-14B,Scottish Heavy,scottish-heavy,GBR,
-14C,Scottish Export,scottish-export,GBR,
-15A,Irish Red Ale,irish-red-ale,IRL,
-15B,Irish Stout,irish-stout,IRL,pint
-15C,Irish Extra Stout,irish-extra-stout,IRL,pint
-16A,Sweet Stout,sweet-stout,GBR,pint
-16B,Oatmeal Stout,oatmeal-stout,GBR,pint
-16C,Tropical Stout,tropical-stout,GBR,pint
-16D,Foreign Extra Stout,foreign-extra-stout,GBR,pint
-17A,British Strong Ale,british-strong-ale,GBR,
-17B,Old Ale,old-ale,GBR,
-17C,Wee Heavy,wee-heavy,GBR,
-17D,English Barley Wine,english-barleywine,GBR,snifter
-18A,Blonde Ale,blonde-ale,USA,
-18B,American Pale Ale,american-pale-ale,USA,pint
-19A,American Amber Ale,american-amber-ale,USA,pint
-19B,California Common,california-common,USA,
-19C,American Brown Ale,american-brown-ale,USA,
-20A,American Porter,american-porter,USA,pint
-20B,American Stout,american-stout,USA,pint
-20C,Imperial Stout,imperial-stout,GBR,snifter
-21A,American IPA,american-ipa,USA,tulip
-21B,Specialty IPA - Belgian IPA,specialty-ipa-belgian-ipa,USA,tulip
-21B,Specialty IPA - Black IPA,specialty-ipa-black-ipa,USA,tulip
-21B,Specialty IPA - Brown IPA,specialty-ipa-brown-ipa,USA,tulip
-21B,Specialty IPA - Brut IPA,specialty-ipa-brut-ipa,USA,tulip
-21B,Specialty IPA - Red IPA,specialty-ipa-red-ipa,USA,tulip
-21B,Specialty IPA - Rye IPA,specialty-ipa-rye-ipa,USA,tulip
-21B,Specialty IPA - White IPA,specialty-ipa-white-ipa,USA,tulip
-21C,Hazy IPA,hazy-ipa,USA,tulip
-22A,Double IPA,double-ipa,USA,ipa-glass
-22B,American Strong Ale,american-strong-ale,USA,
-22C,American Barleywine,american-barleywine,USA,snifter
-22D,Wheatwine,wheatwine,USA,
-23A,Berliner Weisse,berliner-weisse,DEU,flute
-23B,Flanders Red Ale,flanders-red-ale,BEL,flute
-23C,Oud Bruin,oud-bruin,BEL,flute
-23D,Lambic,lambic,BEL,flute
-23E,Gueuze,gueuze,BEL,flute
-23F,Fruit Lambic,fruit-lambic,BEL,flute
-23G,Gose,gose,DEU,
-24A,Witbier,witbier,BEL,tumbler
-24B,Belgian Pale Ale,belgian-pale-ale,BEL,tulip
-24C,Bière de Garde,biere-de-garde,FRA,
-25A,Belgian Blond Ale,belgian-blond-ale,BEL,tulip
-25B,Saison,saison,BEL,tulip
-25C,Belgian Golden Strong Ale,belgian-golden-strong-ale,BEL,tulip
-26A,Belgian Single,belgian-single,BEL,chalice
-26B,Belgian Dubbel,belgian-dubbel,BEL,chalice
-26C,Belgian Tripel,belgian-tripel,BEL,chalice
-26D,Belgian Dark Strong Ale,belgian-dark-strong-ale,BEL,tulip
-27A,Kellerbier,kellerbier,DEU,
-27A,Kentucky Common,kentucky-common,USA,
-27A,Lichtenhainer,lichtenhainer,DEU,
-27A,London Brown Ale,london-brown-ale,GBR,
-27A,Piwo Grodziskie,piwo-grodziskie,POL,
-27A,Pre-Prohibition Lager,pre-prohibition-lager,USA,
-27A,Pre-Prohibition Porter,pre-prohibition-porter,USA,
-27A,Roggenbier,roggenbier,DEU,
-27A,Sahti,sahti,FIN,
-28A,Brett Beer,brett-beer,,
-28B,Mixed-Fermentation Sour Beer,mixed-fermentation-sour-beer,,
-28C,Wild Specialty Beer,wild-specialty-beer,,
-28D,Straight Sour Beer,straight-sour-beer,,
-29A,Fruit Beer,fruit-beer,,flute
-29B,Fruit and Spice Beer,fruit-and-spice-beer,,
-29C,Specialty Fruit Beer,specialty-fruit-beer,,
-29D,Grape Ale,grape-ale,,
-30A,"Spice, Herb, or Vegetable Beer",spice-herb-or-vegetable-beer,,
-30B,Autumn Seasonal Beer,autumn-seasonal-beer,,
-30C,Winter Seasonal Beer,winter-seasonal-beer,,
-30D,Specialty Spice Beer,specialty-spice-beer,,
-31A,Alternative Grain Beer,alternative-grain-beer,,
-31B,Alternative Sugar Beer,alternative-sugar-beer,,
-32A,Classic Style Smoked Beer,classic-style-smoked-beer,,
-32B,Specialty Smoked Beer,specialty-smoked-beer,,
-33A,Wood-Aged Beer,wood-aged-beer,,
-33B,Specialty Wood-Aged Beer,specialty-wood-aged-beer,,
-34A,Commercial Specialty Beer,commercial-specialty-beer,,
-34B,Mixed-Style Beer,mixed-style-beer,,
-34C,Experimental Beer,experimental-beer,,
-X1,Dorada Pampeana,dorada-pampeana,ARG,
-X2,IPA Argenta,ipa-argenta,ARG,
-X3,Italian Grape Ale,italian-grape-ale,ITA,
-X4,Catharina Sour,catharina-sour,BRA,
-X5,New Zealand Pilsner,new-zealand-pilsner,NZL,
+bjcp_id,name,slug,country,glassware,carbonation_min,carbonation_max
+01A,American Light Lager,american-light-lager,USA,shaker,2.5,2.8
+01B,American Lager,american-lager,USA,shaker,2.5,2.8
+01C,Cream Ale,cream-ale,USA,,2.5,2.8
+01D,American Wheat Beer,american-wheat-beer,USA,,2.3,2.7
+02A,International Pale Lager,international-pale-lager,,shaker,2.4,2.8
+02B,International Amber Lager,international-amber-lager,,,2.4,2.7
+02C,International Dark Lager,international-dark-lager,,,2.4,2.7
+03A,Czech Pale Lager,czech-pale-lager,CZE,pilsner,2.3,2.7
+03B,Czech Premium Pale Lager,czech-premium-pale-lager,CZE,pilsner,2.3,2.7
+03C,Czech Amber Lager,czech-amber-lager,CZE,pilsner,2.2,2.6
+03D,Czech Dark Lager,czech-dark-lager,CZE,pilsner,2.2,2.6
+04A,Munich Helles,munich-helles,DEU,mug,2.3,2.7
+04B,Festbier,festbier,DEU,mug,2.4,2.7
+04C,Helles Bock,helles-bock,DEU,,2.2,2.7
+05A,German Leichtbier,german-leichtbier,DEU,,2.5,2.8
+05B,Kölsch,koelsch,DEU,stange,2.4,2.8
+05C,German Helles Exportbier,german-helles-exportbier,DEU,,2.4,2.7
+05D,German Pils,german-pils,DEU,pilsner,2.4,2.8
+06A,Märzen,maerzen,DEU,mug,2.3,2.7
+06B,Rauchbier,rauchbier,DEU,,2.2,2.6
+06C,Dunkles Bock,dunkles-bock,DEU,,2.2,2.7
+07A,Vienna Lager,vienna-lager,AUT,mug,2.4,2.6
+07B,Altbier,altbier,DEU,stange,2.2,2.8
+08A,Munich Dunkel,munich-dunkel,DEU,,2.2,2.7
+08B,Schwarzbier,schwarzbier,DEU,,2.2,2.7
+09A,Doppelbock,doppelbock,DEU,,2.2,2.6
+09B,Eisbock,eisbock,DEU,,2.0,2.5
+09C,Baltic Porter,baltic-porter,,snifter,2.2,2.6
+10A,Weissbier,weissbier,DEU,weizen,3.3,4.5
+10B,Dunkles Weissbier,dunkles-weissbier,DEU,weizen,3.3,4.5
+10C,Weizenbock,weizenbock,DEU,,3.0,4.0
+11A,Ordinary Bitter,ordinary-bitter,GBR,pint,1.5,2.0
+11B,Best Bitter,best-bitter,GBR,pint,1.5,2.0
+11C,Strong Bitter,strong-bitter,GBR,pint,1.5,2.1
+12A,British Golden Ale,british-golden-ale,GBR,,2.0,2.5
+12B,Australian Sparkling Ale,australian-sparkling-ale,AUS,,2.5,3.2
+12C,English IPA,english-ipa,GBR,tulip,1.8,2.3
+13A,Dark Mild,dark-mild,GBR,,1.5,2.0
+13B,British Brown Ale,british-brown-ale,GBR,,1.5,2.2
+13C,English Porter,english-porter,GBR,pint,1.7,2.3
+14A,Scottish Light,scottish-light,GBR,,1.5,2.1
+14B,Scottish Heavy,scottish-heavy,GBR,,1.5,2.1
+14C,Scottish Export,scottish-export,GBR,,1.5,2.1
+15A,Irish Red Ale,irish-red-ale,IRL,,2.0,2.5
+15B,Irish Stout,irish-stout,IRL,pint,1.6,2.0
+15C,Irish Extra Stout,irish-extra-stout,IRL,pint,1.8,2.3
+16A,Sweet Stout,sweet-stout,GBR,pint,2.0,2.4
+16B,Oatmeal Stout,oatmeal-stout,GBR,pint,2.0,2.4
+16C,Tropical Stout,tropical-stout,GBR,pint,2.2,2.6
+16D,Foreign Extra Stout,foreign-extra-stout,GBR,pint,2.2,2.6
+17A,British Strong Ale,british-strong-ale,GBR,,1.5,2.2
+17B,Old Ale,old-ale,GBR,,1.5,2.2
+17C,Wee Heavy,wee-heavy,GBR,,1.5,2.2
+17D,English Barley Wine,english-barleywine,GBR,snifter,1.5,2.2
+18A,Blonde Ale,blonde-ale,USA,,2.3,2.7
+18B,American Pale Ale,american-pale-ale,USA,pint,2.2,2.7
+19A,American Amber Ale,american-amber-ale,USA,pint,2.2,2.7
+19B,California Common,california-common,USA,,2.4,2.8
+19C,American Brown Ale,american-brown-ale,USA,,2.0,2.5
+20A,American Porter,american-porter,USA,pint,1.8,2.5
+20B,American Stout,american-stout,USA,pint,2.0,2.6
+20C,Imperial Stout,imperial-stout,GBR,snifter,1.8,2.3
+21A,American IPA,american-ipa,USA,tulip,2.2,2.7
+21B,Specialty IPA - Belgian IPA,specialty-ipa-belgian-ipa,USA,tulip,2.5,3.2
+21B,Specialty IPA - Black IPA,specialty-ipa-black-ipa,USA,tulip,2.2,2.7
+21B,Specialty IPA - Brown IPA,specialty-ipa-brown-ipa,USA,tulip,2.2,2.7
+21B,Specialty IPA - Brut IPA,specialty-ipa-brut-ipa,USA,tulip,2.6,3.2
+21B,Specialty IPA - Red IPA,specialty-ipa-red-ipa,USA,tulip,2.2,2.7
+21B,Specialty IPA - Rye IPA,specialty-ipa-rye-ipa,USA,tulip,2.2,2.7
+21B,Specialty IPA - White IPA,specialty-ipa-white-ipa,USA,tulip,2.4,2.9
+21C,Hazy IPA,hazy-ipa,USA,tulip,2.2,2.6
+22A,Double IPA,double-ipa,USA,ipa-glass,2.2,2.7
+22B,American Strong Ale,american-strong-ale,USA,,2.2,2.6
+22C,American Barleywine,american-barleywine,USA,snifter,1.8,2.4
+22D,Wheatwine,wheatwine,USA,,2.0,2.6
+23A,Berliner Weisse,berliner-weisse,DEU,flute,3.0,3.8
+23B,Flanders Red Ale,flanders-red-ale,BEL,flute,2.0,2.5
+23C,Oud Bruin,oud-bruin,BEL,flute,2.0,2.5
+23D,Lambic,lambic,BEL,flute,1.5,2.2
+23E,Gueuze,gueuze,BEL,flute,3.0,4.5
+23F,Fruit Lambic,fruit-lambic,BEL,flute,2.6,3.8
+23G,Gose,gose,DEU,,2.6,3.3
+24A,Witbier,witbier,BEL,tumbler,2.4,3.2
+24B,Belgian Pale Ale,belgian-pale-ale,BEL,tulip,2.2,2.7
+24C,Bière de Garde,biere-de-garde,FRA,,2.3,2.8
+25A,Belgian Blond Ale,belgian-blond-ale,BEL,tulip,2.5,3.2
+25B,Saison,saison,BEL,tulip,2.8,3.5
+25C,Belgian Golden Strong Ale,belgian-golden-strong-ale,BEL,tulip,2.8,3.5
+26A,Belgian Single,belgian-single,BEL,chalice,2.6,3.2
+26B,Belgian Dubbel,belgian-dubbel,BEL,chalice,2.5,3.2
+26C,Belgian Tripel,belgian-tripel,BEL,chalice,2.8,3.5
+26D,Belgian Dark Strong Ale,belgian-dark-strong-ale,BEL,tulip,2.5,3.2
+27A,Kellerbier,kellerbier,DEU,,,
+27A,Kentucky Common,kentucky-common,USA,,2.3,2.7
+27A,Lichtenhainer,lichtenhainer,DEU,,2.5,3.2
+27A,London Brown Ale,london-brown-ale,GBR,,1.5,2.2
+27A,Piwo Grodziskie,piwo-grodziskie,POL,,3.0,3.8
+27A,Pre-Prohibition Lager,pre-prohibition-lager,USA,,2.5,2.8
+27A,Pre-Prohibition Porter,pre-prohibition-porter,USA,,2.0,2.5
+27A,Roggenbier,roggenbier,DEU,,2.8,3.5
+27A,Sahti,sahti,FIN,,1.5,2.0
+28A,Brett Beer,brett-beer,,,,
+28B,Mixed-Fermentation Sour Beer,mixed-fermentation-sour-beer,,,,
+28C,Wild Specialty Beer,wild-specialty-beer,,,,
+28D,Straight Sour Beer,straight-sour-beer,,,2.5,3.2
+29A,Fruit Beer,fruit-beer,,flute,,
+29B,Fruit and Spice Beer,fruit-and-spice-beer,,,,
+29C,Specialty Fruit Beer,specialty-fruit-beer,,,,
+29D,Grape Ale,grape-ale,,,2.4,3.2
+30A,"Spice, Herb, or Vegetable Beer",spice-herb-or-vegetable-beer,,,,
+30B,Autumn Seasonal Beer,autumn-seasonal-beer,,,,
+30C,Winter Seasonal Beer,winter-seasonal-beer,,,,
+30D,Specialty Spice Beer,specialty-spice-beer,,,,
+31A,Alternative Grain Beer,alternative-grain-beer,,,,
+31B,Alternative Sugar Beer,alternative-sugar-beer,,,,
+32A,Classic Style Smoked Beer,classic-style-smoked-beer,,,,
+32B,Specialty Smoked Beer,specialty-smoked-beer,,,,
+33A,Wood-Aged Beer,wood-aged-beer,,,,
+33B,Specialty Wood-Aged Beer,specialty-wood-aged-beer,,,,
+34A,Commercial Specialty Beer,commercial-specialty-beer,,,,
+34B,Mixed-Style Beer,mixed-style-beer,,,,
+34C,Experimental Beer,experimental-beer,,,,
+X1,Dorada Pampeana,dorada-pampeana,ARG,,2.3,2.7
+X2,IPA Argenta,ipa-argenta,ARG,,2.2,2.7
+X3,Italian Grape Ale,italian-grape-ale,ITA,,2.4,3.2
+X4,Catharina Sour,catharina-sour,BRA,,2.6,3.3
+X5,New Zealand Pilsner,new-zealand-pilsner,NZL,,2.5,2.8

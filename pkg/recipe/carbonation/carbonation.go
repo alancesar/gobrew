@@ -3,6 +3,9 @@
 package carbonation
 
 import (
+	"errors"
+	"fmt"
+
 	"gobrew/pkg/measure/mass"
 	"gobrew/pkg/measure/temperature"
 	"gobrew/pkg/measure/volume"
@@ -43,10 +46,19 @@ const (
 
 // Predefined priming sugars.
 var (
+	// ErrUnknownSugar is returned, wrapped, by [ParseSugar] for a name that
+	// does not match a predefined priming sugar.
+	ErrUnknownSugar = errors.New("unknown priming sugar")
+
 	// Sucrose is table sugar.
 	Sucrose = Sugar{name: "sucrose", gramsPerLiterPerVolume: sucroseGramsPerLiterPerVolume}
 	// Dextrose is corn sugar (dextrose monohydrate).
 	Dextrose = Sugar{name: "dextrose", gramsPerLiterPerVolume: dextroseGramsPerLiterPerVolume}
+
+	sugars = map[string]Sugar{
+		Sucrose.name:  Sucrose,
+		Dextrose.name: Dextrose,
+	}
 )
 
 type (
@@ -68,6 +80,17 @@ func (s Sugar) String() string {
 // to add one volume of CO₂.
 func (s Sugar) GramsPerLiterPerVolume() float64 {
 	return s.gramsPerLiterPerVolume
+}
+
+// ParseSugar returns the predefined [Sugar] with the given name ("sucrose" or
+// "dextrose"), or an error wrapping [ErrUnknownSugar].
+func ParseSugar(name string) (Sugar, error) {
+	s, ok := sugars[name]
+	if !ok {
+		return Sugar{}, fmt.Errorf("%w: %q", ErrUnknownSugar, name)
+	}
+
+	return s, nil
 }
 
 // ResidualCO2 returns the volumes of CO₂ already dissolved in the beer after

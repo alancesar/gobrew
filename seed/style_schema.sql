@@ -10,6 +10,7 @@
 --   alcohol_by_volume_min / _max      -> alcohol.Strength.AlcoholByVolume, decimal
 --                                        fraction: 0.042 means 4.2%
 --   bitterness_min / bitterness_max   -> IBU, as returned by hop.Hops.ExpectedBitterness
+--   carbonation_min / carbonation_max -> target dissolved CO₂, in volumes of CO₂
 --
 -- style_category and style_tag are filled by style_insert.sql, from the guidelines;
 -- glassware is filled here; the shaker is the default glass. style_category.id is the BJCP category number, the first
@@ -52,6 +53,8 @@ CREATE TABLE style (
     bitterness_max             SMALLINT     CHECK (bitterness_max >= 0),
     color_min                  NUMERIC(4,1) CHECK (color_min >= 0),
     color_max                  NUMERIC(4,1) CHECK (color_max >= 0),
+    carbonation_min            NUMERIC(3,2) CHECK (carbonation_min > 0),
+    carbonation_max            NUMERIC(3,2) CHECK (carbonation_max > 0),
     vital_statistics_notes     TEXT,
     overall_impression         TEXT         NOT NULL,
     aroma                      TEXT         NOT NULL,
@@ -71,7 +74,9 @@ CREATE TABLE style (
     CHECK (og_min <= og_max),
     CHECK (fg_min <= fg_max),
     CHECK (bitterness_min <= bitterness_max),
-    CHECK (color_min <= color_max)
+    CHECK (color_min <= color_max),
+    CHECK ((carbonation_min IS NULL) = (carbonation_max IS NULL)),
+    CHECK (carbonation_min <= carbonation_max)
 );
 
 CREATE TABLE style_commercial_example (
@@ -114,6 +119,8 @@ COMMENT ON COLUMN style.bitterness_min         IS 'Lowest bitterness, in IBU';
 COMMENT ON COLUMN style.bitterness_max         IS 'Highest bitterness, in IBU';
 COMMENT ON COLUMN style.color_min              IS 'Lowest color, in SRM (color.Color)';
 COMMENT ON COLUMN style.color_max              IS 'Highest color, in SRM (color.Color)';
+COMMENT ON COLUMN style.carbonation_min        IS 'Lowest target carbonation, in volumes of CO₂';
+COMMENT ON COLUMN style.carbonation_max        IS 'Highest target carbonation, in volumes of CO₂';
 COMMENT ON COLUMN style.vital_statistics_notes IS 'Vital statistics given as text, or the ranges per variant (25B Saison)';
 COMMENT ON COLUMN style.introduction           IS 'Introductory paragraph that precedes the style description in the BJCP guidelines';
 COMMENT ON COLUMN style.entry_instructions     IS 'What a competition entrant must specify; sub-styles of 21B and 27A without their own inherit it from their parent';

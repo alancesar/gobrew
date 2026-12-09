@@ -143,6 +143,37 @@ func TestStyle_Check_partialRanges(t *testing.T) {
 	}
 }
 
+func TestStyle_CheckCarbonation(t *testing.T) {
+	t.Parallel()
+
+	apa := americanPaleAle()
+
+	tests := []struct {
+		name    string
+		style   style.Style
+		volumes float64
+		want    style.Verdict
+	}{
+		{"inside", apa, 2.40, style.Within},
+		{"lower limit inclusive", apa, 2.2, style.Within},
+		{"upper limit inclusive", apa, 2.7, style.Within},
+		{"float noise on upper limit", apa, 2.7000000001, style.Within},
+		{"below", apa, 2.1, style.Below},
+		{"above", apa, 2.8, style.Above},
+		{"undefined range", style.Style{ID: "28A"}, 2.5, style.Unknown},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := tt.style.CheckCarbonation(tt.volumes); got != tt.want {
+				t.Errorf("CheckCarbonation(%v) = %v, want %v", tt.volumes, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestVerdict_String(t *testing.T) {
 	t.Parallel()
 
@@ -171,5 +202,6 @@ func americanPaleAle() style.Style {
 		Bitterness:      &style.Range[float64]{Min: 30, Max: 50},
 		Color:           &style.Range[color.Color]{Min: color.NewInSRM(5), Max: color.NewInSRM(10)},
 		AlcoholByVolume: &style.Range[float64]{Min: 0.045, Max: 0.062},
+		Carbonation:     &style.Range[float64]{Min: 2.2, Max: 2.7},
 	}
 }

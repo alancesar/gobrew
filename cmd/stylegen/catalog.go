@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -25,11 +26,13 @@ var (
 
 type (
 	// Override holds what the guidelines do not give: a stable slug, the
-	// country of origin and the recommended glass.
+	// country of origin, the recommended glass and the target carbonation
+	// range in volumes of CO₂.
 	Override struct {
-		Slug      string
-		Country   string
-		Glassware string
+		Slug        string
+		Country     string
+		Glassware   string
+		Carbonation *Range
 	}
 
 	// Row is a style ready to be written as SQL.
@@ -58,14 +61,14 @@ type (
 	overrideKey struct{ Code, Name string }
 )
 
-// ReadOverrides reads the CSV with the columns bjcp_id, name, slug, country
-// and glassware.
+// ReadOverrides reads the CSV with the columns bjcp_id, name, slug, country,
+// glassware, carbonation_min and carbonation_max.
 func ReadOverrides(r io.Reader) (map[overrideKey]Override, error) {
 	records, err := csv.NewReader(r).ReadAll()
 	if err != nil {
 		return nil, fmt.Errorf("overrides: %w", err)
 	}
-	want := []string{"bjcp_id", "name", "slug", "country", "glassware"}
+	want := []string{"bjcp_id", "name", "slug", "country", "glassware", "carbonation_min", "carbonation_max"}
 	if len(records) == 0 || !slices.Equal(records[0], want) {
 		return nil, fmt.Errorf("overrides: header must be %s", strings.Join(want, ","))
 	}
@@ -75,7 +78,11 @@ func ReadOverrides(r io.Reader) (map[overrideKey]Override, error) {
 		if _, dup := out[k]; dup {
 			return nil, fmt.Errorf("overrides: %s %s appears twice", k.Code, k.Name)
 		}
-		out[k] = Override{Slug: rec[2], Country: rec[3], Glassware: rec[4]}
+		carb, err := parseCarbonation(rec[5], rec[6])
+		if err != nil {
+			return nil, fmt.Errorf("overrides: %s %s: %w", k.Code, k.Name, err)
+		}
+		out[k] = Override{Slug: rec[2], Country: rec[3], Glassware: rec[4], Carbonation: carb}
 	}
 	return out, nil
 }
@@ -178,4 +185,19 @@ func splitTags(text string) []string {
 		}
 	}
 	return out
+}
+
+func parseCarbonation(minText, maxText string) (*Range, error) {
+	if minText == "" && maxText == "" {
+		return nil, nil //nolint:nilnil // blank columns mean no range
+	}
+	if minText == "" || maxText == "" {
+		return nil, fmt.Errorf("carbonation needs both bounds, got %q–%q", minText, maxText)
+	}
+	lo, err1 := strconv.ParseFloat(minText, 64)
+	hi, err2 := strconv.ParseFloat(maxText, 64)
+	if err1 != nil || err2 != nil || lo <= 0 || hi <= 0 || lo > hi {
+		return nil, fmt.Errorf("bad carbonation range %q–%q", minText, maxText)
+	}
+	return &Range{Min: lo, Max: hi}, nil
 }

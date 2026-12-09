@@ -12,14 +12,19 @@ no HTTP API or app yet.
 ## Commands
 
 ```sh
+make skills  # npx skills install: restore the agent skills pinned in skills-lock.json
 make build   # go build ./...
 make test    # go test -race ./...
+make cover   # go test -race -coverprofile=coverage.out ./...
 make lint    # golangci-lint run ./... (v2, .golangci.yml), then cmd/layout
 make fmt     # golangci-lint fmt ./...
+make check   # build, lint and test
+make vuln    # govulncheck ./...
 make db-up   # docker compose up: PostgreSQL loaded with seed/ (empty volume only) and RustFS
+make db-reset          # db-down + db-up
 make test-integration  # repository and storage tests against them, via DATABASE_URL and S3_*
 make db-down # docker compose down -v
-npx skills install  # restore the agent skills pinned in skills-lock.json
+make seed    # regenerate seed/*_insert.sql (seed-styles, seed-fermentables, seed-hops, seed-yeasts)
 ```
 
 The agent skills are not committed: `npx skills install` restores them into
@@ -64,14 +69,19 @@ database and bucket.
   crash; planned as days Dn, done as start and end times) and the
   incidents (`Incident`: stage, time, title, description, severity, and
   its `Photo`s, each an object key and an image type in
-  `batch.PhotoTypes`). `batch.NewReport` derives everything compared
+  `batch.PhotoTypes`), and the carbonation step (`Carbonation`: forced
+  carbonation in a keg or bottle priming, at most one per batch). `batch.NewReport` derives everything compared
   with the recipe (planned vs. actual, efficiency so far, steps done; the
   fermentation readings corrected, attenuation and ABV so far, temperature
   against the yeast's range or the target of an event in progress, the
   projection with `fermentation.Fit`, the events' status and days, the
   incidents' days, the end of fermentation (`Stability`: the latest
   reading against the most recent one at least two days before, within
-  half a point) and the final gravity (the final point, corrected)); none
+  half a point), the final gravity (the final point, corrected) and the
+  carbonation (`CarbonationReport`: dissolved CO₂ volumes for forced
+  carbonation, or residual CO₂ and priming sugar mass for priming, with
+  fallbacks for omitted elevation, highest fermentation temperature and
+  volume, checked against `style.Style.Carbonation`)); none
   of it is stored.
 - `pkg/catalog`: the read-only catalog entries (`Style`, the BJCP sheet
   around a `style.Style`; `Hop`; `Fermentable`; `Yeast`, with its
@@ -90,7 +100,8 @@ database and bucket.
   `List` shows the latest version of each recipe that matches a
   `recipe.Filter` (search by the name of the recipe, its style or BJCP code,
   or an ingredient; the style's slug). `Logbook` saves and
-  deletes the steps, hop and misc additions, measurements, events and incidents of a
+  deletes the steps, hop and misc additions, measurements, events, incidents
+  and carbonation of a
   batch, and `Logbook.Report` builds its report with the recipe version it
   brews. Photos go through `PhotoStorage`: the app never sends the file to
   the backend. `Logbook.RequestPhotoUpload` returns a key
@@ -106,7 +117,7 @@ database and bucket.
   `ListGlassware` and `DefaultGlassware`
   (the glass of a recipe without a style).
 - `internal/repository/postgres`: the repositories, with sqlx on the pgx
-  `database/sql` driver. Values are stored in liters, grams, °C and °L;
+  `database/sql` driver. Values are stored in liters, grams, °C, bar and °L;
   zero optional values (post-boil volume, yeast amount, starter, maltster,
   country) are NULL. A recipe refers to its style by `style.Style.Slug` and
   reads the style's ranges back; fermentables, hops and the yeast refer to
@@ -114,7 +125,8 @@ database and bucket.
   copied from. A batch's number is the next of its recipe, computed in its
   `INSERT`; zero dates are NULL. `LogbookRepository` stores the log in
   `batch_step`, `batch_hop_addition`, `batch_misc_addition`, `batch_measurement`,
-  `batch_event`, `batch_incident` and `batch_incident_photo`, deleted with
+  `batch_event`, `batch_incident`, `batch_incident_photo` and
+  `batch_carbonation`, deleted with
   the batch; a measurement value not measured is NULL (0 °C is a value). Each recipe version is its own `recipe`
   row: `origin_id` is NULL in version 1 and read back as
   `COALESCE(origin_id, id)`. `CatalogRepository` reads the seeded catalogs;

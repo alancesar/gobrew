@@ -9,9 +9,11 @@ import (
 	"gobrew/pkg/measure/color"
 	"gobrew/pkg/measure/density"
 	"gobrew/pkg/measure/mass"
+	"gobrew/pkg/measure/pressure"
 	"gobrew/pkg/measure/temperature"
 	"gobrew/pkg/measure/volume"
 	"gobrew/pkg/recipe"
+	"gobrew/pkg/recipe/carbonation"
 	"gobrew/pkg/recipe/equipment"
 	"gobrew/pkg/recipe/fermentable"
 	"gobrew/pkg/recipe/hop"
@@ -53,20 +55,22 @@ type (
 	}
 
 	styleRow struct {
-		Slug          sql.NullString  `db:"style_slug"`
-		BJCPID        sql.NullString  `db:"style_bjcp_id"`
-		Name          sql.NullString  `db:"style_name"`
-		Category      sql.NullString  `db:"style_category"`
-		OGMin         sql.NullFloat64 `db:"og_min"`
-		OGMax         sql.NullFloat64 `db:"og_max"`
-		FGMin         sql.NullFloat64 `db:"fg_min"`
-		FGMax         sql.NullFloat64 `db:"fg_max"`
-		BitternessMin sql.NullFloat64 `db:"bitterness_min"`
-		BitternessMax sql.NullFloat64 `db:"bitterness_max"`
-		ColorMin      sql.NullFloat64 `db:"color_min"`
-		ColorMax      sql.NullFloat64 `db:"color_max"`
-		ABVMin        sql.NullFloat64 `db:"alcohol_by_volume_min"`
-		ABVMax        sql.NullFloat64 `db:"alcohol_by_volume_max"`
+		Slug           sql.NullString  `db:"style_slug"`
+		BJCPID         sql.NullString  `db:"style_bjcp_id"`
+		Name           sql.NullString  `db:"style_name"`
+		Category       sql.NullString  `db:"style_category"`
+		OGMin          sql.NullFloat64 `db:"og_min"`
+		OGMax          sql.NullFloat64 `db:"og_max"`
+		FGMin          sql.NullFloat64 `db:"fg_min"`
+		FGMax          sql.NullFloat64 `db:"fg_max"`
+		BitternessMin  sql.NullFloat64 `db:"bitterness_min"`
+		BitternessMax  sql.NullFloat64 `db:"bitterness_max"`
+		ColorMin       sql.NullFloat64 `db:"color_min"`
+		ColorMax       sql.NullFloat64 `db:"color_max"`
+		ABVMin         sql.NullFloat64 `db:"alcohol_by_volume_min"`
+		ABVMax         sql.NullFloat64 `db:"alcohol_by_volume_max"`
+		CarbonationMin sql.NullFloat64 `db:"carbonation_min"`
+		CarbonationMax sql.NullFloat64 `db:"carbonation_max"`
 	}
 
 	fermentableRow struct {
@@ -218,6 +222,19 @@ type (
 		Key         string    `db:"object_key"`
 		ContentType string    `db:"content_type"`
 		UploadedAt  time.Time `db:"uploaded_at"`
+	}
+
+	// carbonationRow is a batch_carbonation row.
+	carbonationRow struct {
+		BatchID       int64           `db:"batch_id"`
+		Method        string          `db:"method"`
+		Pressure      sql.NullFloat64 `db:"pressure_bar"`
+		Temperature   sql.NullFloat64 `db:"temperature_c"`
+		Elevation     sql.NullFloat64 `db:"elevation_m"`
+		TargetVolumes sql.NullFloat64 `db:"target_volumes"`
+		Sugar         sql.NullString  `db:"sugar"`
+		Volume        sql.NullFloat64 `db:"volume_l"`
+		Days          sql.NullInt64   `db:"days"`
 	}
 
 	// catalogStyleRow is a row of the style catalog, with its ranges in the
@@ -466,6 +483,39 @@ func newPhotoRow(batchID, incidentID int64, p batch.Photo) photoRow {
 	}
 }
 
+// newCarbonationRow returns the row of the carbonation of the batch, in bar,
+// °C, meters and liters; omitted values and zero days are NULL.
+func newCarbonationRow(batchID int64, c batch.Carbonation) carbonationRow {
+	row := carbonationRow{
+		BatchID: batchID,
+		Method:  string(c.Method),
+		Sugar:   nullString(c.Sugar.String()),
+		Days:    nullPositiveInt(int64(c.Days)),
+	}
+
+	if c.Pressure != nil {
+		row.Pressure = nullFloat(c.Pressure.InBar())
+	}
+
+	if c.Temperature != nil {
+		row.Temperature = nullFloat(c.Temperature.InCelsius())
+	}
+
+	if c.Elevation != nil {
+		row.Elevation = nullFloat(*c.Elevation)
+	}
+
+	if c.TargetVolumes != nil {
+		row.TargetVolumes = nullFloat(*c.TargetVolumes)
+	}
+
+	if c.Volume != nil {
+		row.Volume = nullFloat(c.Volume.InLiters())
+	}
+
+	return row
+}
+
 func (r equipmentRow) toDomain(id int64, name string) equipment.Profile {
 	p := equipment.Profile{
 		ID:                id,
@@ -515,6 +565,10 @@ func (r styleRow) toDomain() style.Style {
 
 	if r.ABVMin.Valid && r.ABVMax.Valid {
 		s.AlcoholByVolume = &style.Range[float64]{Min: r.ABVMin.Float64, Max: r.ABVMax.Float64}
+	}
+
+	if r.CarbonationMin.Valid && r.CarbonationMax.Valid {
+		s.Carbonation = &style.Range[float64]{Min: r.CarbonationMin.Float64, Max: r.CarbonationMax.Float64}
 	}
 
 	return s
@@ -702,6 +756,44 @@ func (r incidentRow) toDomain() batch.Incident {
 
 func (r photoRow) toDomain() batch.Photo {
 	return batch.Photo{ID: r.ID, Key: r.Key, ContentType: r.ContentType, UploadedAt: r.UploadedAt}
+}
+
+func (r carbonationRow) toDomain() batch.Carbonation {
+	c := batch.Carbonation{
+		Method: batch.CarbonationMethod(r.Method),
+		Days:   int(r.Days.Int64),
+	}
+
+	if r.Pressure.Valid {
+		p := pressure.NewInBar(r.Pressure.Float64)
+		c.Pressure = &p
+	}
+
+	if r.Temperature.Valid {
+		t := temperature.NewInCelsius(r.Temperature.Float64)
+		c.Temperature = &t
+	}
+
+	if r.Elevation.Valid {
+		c.Elevation = &r.Elevation.Float64
+	}
+
+	if r.TargetVolumes.Valid {
+		c.TargetVolumes = &r.TargetVolumes.Float64
+	}
+
+	if r.Sugar.Valid {
+		if s, err := carbonation.ParseSugar(r.Sugar.String); err == nil {
+			c.Sugar = s
+		}
+	}
+
+	if r.Volume.Valid {
+		v := volume.NewInLiter(r.Volume.Float64)
+		c.Volume = &v
+	}
+
+	return c
 }
 
 func (r catalogStyleRow) toDomain() catalog.Style {

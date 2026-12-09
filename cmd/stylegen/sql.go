@@ -13,8 +13,8 @@ const (
 -- do not edit by hand. Requires style_schema.sql.
 --
 -- Text fields, vital statistics, commercial examples, tags and entry instructions come
--- from the guidelines. slug, country (ISO 3166-1 alpha-3) and glassware_id come from
--- seed/style_overrides.csv.
+-- from the guidelines. slug, country (ISO 3166-1 alpha-3), glassware_id and target
+-- carbonation (vol CO₂) come from seed/style_overrides.csv.
 -- ABV is a decimal fraction (alcohol_by_volume_*). Styles whose statistics vary with
 -- the base beer keep NULL ranges and the text in vital_statistics_notes. 25B Saison
 -- keeps the envelope of its variant ranges; the variants are in vital_statistics_notes.
@@ -59,9 +59,9 @@ func writeTags(sb *strings.Builder, tags []string) {
 func writeStyles(sb *strings.Builder, rows []Row) {
 	sb.WriteString("\nINSERT INTO style (slug, bjcp_id, category_id, suggested_category_id, name, " +
 		"country, alcohol_by_volume_min, alcohol_by_volume_max, og_min, og_max, fg_min, fg_max, " +
-		"bitterness_min, bitterness_max, color_min, color_max, vital_statistics_notes, " +
-		"overall_impression, aroma, appearance, flavor, mouthfeel, comments, history, " +
-		"characteristic_ingredients, style_comparison, introduction, entry_instructions, " +
+		"bitterness_min, bitterness_max, color_min, color_max, carbonation_min, carbonation_max, " +
+		"vital_statistics_notes, overall_impression, aroma, appearance, flavor, mouthfeel, comments, " +
+		"history, characteristic_ingredients, style_comparison, introduction, entry_instructions, " +
 		"glassware_id) VALUES\n")
 	for i, r := range rows {
 		values := []string{
@@ -69,6 +69,11 @@ func writeStyles(sb *strings.Builder, rows []Row) {
 			quote(r.Name), optional(r.Country),
 		}
 		values = append(values, statValues(r.Stats)...)
+		if r.Carbonation != nil {
+			values = append(values, formatNumber(r.Carbonation.Min), formatNumber(r.Carbonation.Max))
+		} else {
+			values = append(values, "NULL", "NULL")
+		}
 		values = append(values, optional(r.Stats.Notes))
 		for _, f := range []string{
 			labelOverallImpression, labelAroma, labelAppearance, labelFlavor, labelMouthfeel,
