@@ -58,6 +58,12 @@ func (l *logs) Get(ctx context.Context, batchID int64) (batch.Log, error) {
 		cond = &c
 	}
 
+	var tasting *batch.Tasting
+	if log.Tasting != nil {
+		t := *log.Tasting
+		tasting = &t
+	}
+
 	return batch.Log{
 		Steps:         slices.Clone(log.Steps),
 		HopAdditions:  slices.Clone(log.HopAdditions),
@@ -68,6 +74,7 @@ func (l *logs) Get(ctx context.Context, batchID int64) (batch.Log, error) {
 		Carbonation:   carb,
 		Packaging:     pkg,
 		Conditioning:  cond,
+		Tasting:       tasting,
 	}, nil
 }
 
@@ -372,6 +379,32 @@ func (l *logs) DeleteConditioning(ctx context.Context, batchID int64) error {
 	}
 
 	log.Conditioning = nil
+
+	return nil
+}
+
+func (l *logs) SaveTasting(ctx context.Context, batchID int64, t batch.Tasting) error {
+	log, err := l.log(ctx, batchID)
+	if err != nil {
+		return err
+	}
+
+	log.Tasting = &t
+
+	return nil
+}
+
+func (l *logs) DeleteTasting(ctx context.Context, batchID int64) error {
+	log, err := l.log(ctx, batchID)
+	if err != nil {
+		return err
+	}
+
+	if log.Tasting == nil {
+		return fmt.Errorf("tasting of batch %d: %w", batchID, usecase.ErrNotFound)
+	}
+
+	log.Tasting = nil
 
 	return nil
 }

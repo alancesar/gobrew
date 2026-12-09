@@ -113,6 +113,43 @@ func (r *LogbookRepository) DeleteConditioning(ctx context.Context, batchID int6
 	return nil
 }
 
+// SaveTasting stores the tasting evaluation of the batch, replacing any
+// existing one. It returns an error wrapping [usecase.ErrNotFound] when no
+// batch has the ID.
+func (r *LogbookRepository) SaveTasting(ctx context.Context, batchID int64, t batch.Tasting) error {
+	_, err := r.db.NamedExecContext(ctx, `
+		INSERT INTO batch_tasting (batch_id, tasted_on, appearance, aroma, flavor, body, carbonation,
+		                           overall, impressions, next_time)
+		VALUES (:batch_id, :tasted_on, :appearance, :aroma, :flavor, :body, :carbonation,
+		        :overall, :impressions, :next_time)
+		ON CONFLICT (batch_id)
+		DO UPDATE SET tasted_on = EXCLUDED.tasted_on, appearance = EXCLUDED.appearance,
+		              aroma = EXCLUDED.aroma, flavor = EXCLUDED.flavor, body = EXCLUDED.body,
+		              carbonation = EXCLUDED.carbonation, overall = EXCLUDED.overall,
+		              impressions = EXCLUDED.impressions, next_time = EXCLUDED.next_time`,
+		entity.NewBatchTasting(batchID, t))
+	if err != nil {
+		return fmt.Errorf("upsert tasting: %w", unknownBatch(err))
+	}
+
+	return nil
+}
+
+// DeleteTasting removes the tasting evaluation of the batch, or returns an
+// error wrapping [usecase.ErrNotFound].
+func (r *LogbookRepository) DeleteTasting(ctx context.Context, batchID int64) error {
+	result, err := r.db.ExecContext(ctx, "DELETE FROM batch_tasting WHERE batch_id = $1", batchID)
+	if err != nil {
+		return fmt.Errorf("delete tasting: %w", err)
+	}
+
+	if err := affected(result); err != nil {
+		return fmt.Errorf("delete tasting: %w", err)
+	}
+
+	return nil
+}
+
 // carbonation returns the carbonation of the batch, or nil when none is
 // recorded.
 func (r *LogbookRepository) carbonation(ctx context.Context, batchID int64) (*batch.Carbonation, error) {
@@ -171,4 +208,25 @@ func (r *LogbookRepository) conditioning(ctx context.Context, batchID int64) (*b
 	c := row.ToDomain()
 
 	return &c, nil
+}
+
+// tasting returns the tasting evaluation of the batch, or nil when none is
+// recorded.
+func (r *LogbookRepository) tasting(ctx context.Context, batchID int64) (*batch.Tasting, error) {
+	var row entity.BatchTasting
+	if err := r.db.GetContext(ctx, &row, `
+		SELECT batch_id, tasted_on, appearance, aroma, flavor, body, carbonation,
+		       overall, impressions, next_time
+		FROM batch_tasting
+		WHERE batch_id = $1`, batchID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil //nolint:nilnil // no tasting recorded
+		}
+
+		return nil, fmt.Errorf("select tasting: %w", err)
+	}
+
+	t := row.ToDomain()
+
+	return &t, nil
 }

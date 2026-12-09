@@ -36,6 +36,26 @@ func nullFloat(v float64) sql.NullFloat64 {
 	return sql.NullFloat64{Float64: v, Valid: true}
 }
 
+// nullFloatPtr returns NULL for nil, or a valid value, zero included.
+func nullFloatPtr(v *float64) sql.NullFloat64 {
+	if v == nil {
+		return sql.NullFloat64{}
+	}
+
+	return nullFloat(*v)
+}
+
+// floatPtr returns a pointer to the float value, or nil for NULL.
+func floatPtr(v sql.NullFloat64) *float64 {
+	if !v.Valid {
+		return nil
+	}
+
+	f := v.Float64
+
+	return &f
+}
+
 // nullPositiveInt returns NULL for zero, the value the domain uses for "not
 // given".
 func nullPositiveInt(v int64) sql.NullInt64 {

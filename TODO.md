@@ -744,3 +744,31 @@ The "Resultado do lote" card of screen 05, derived by `batch.NewReport`
 - **App responsibilities:** formatting deltas (e.g., `+0,2 pp`) and rendering
   the beer color swatch (from `Recipe.Stats().Color`) remain in the app
   (item 17).
+
+## 25. Batch logbook: tasting — **decided**
+
+The "4 · Degustação" card of screen 05 (`batch.Tasting`), stored in
+`batch_tasting` and reported by `batch.NewReport` (`TastingReport`), which also
+feeds the "Concluído · nota" badge on screen 01.
+
+- **One tasting record per batch:** keyed by `batch_id` (`SaveTasting` /
+  `DeleteTasting`), like `batch_carbonation`, `batch_packaging` and
+  `batch_conditioning`. All fields are optional so notes or partial scores can
+  be saved progressively, and at least one field must be set.
+- **Scores in `[0, 5]`:** appearance, aroma, flavor, body, carbonation and an
+  optional explicit overall score are `*float64` (stored as `DOUBLE PRECISION`,
+  `NULL` when omitted) so an explicit `0` round-trips as `0`, not `NULL`. Any
+  finite value in `[0, 5]` is accepted (supporting half-point steps like `4.5`
+  and decimal overall ratings like `4.2`); step increments belong to the app.
+- **Overall score fallback:** when `Tasting.Overall` is omitted (`nil`),
+  `TastingReport.Overall` derives the unrounded arithmetic mean of the scored
+  criteria (e.g., `(5 + 4 + 4.5 + 4 + 4) / 5 = 4.3` on screen 05), remaining
+  `nil` when no criterion is scored. When set, `Tasting.Overall` overrides the
+  mean directly.
+- **Tasting date and age:** `Tasting.TastedOn` is a day at midnight UTC
+  (`batch.Date`). When omitted on a recorded tasting, `TastingReport.TastedOn`
+  falls back to `Batch.CompletedOn` without mutating the batch. `TastingReport`
+  derives `Day` (`Dn` from `Batch.BrewedOn`) and `DaysAfterPackaging` (whole
+  days from `Batch.PackagedOn` when `TastedOn >= PackagedOn`, e.g. `21` days ->
+  "3 semanas após o envase" on screen 05); relative formatting belongs to the
+  app.

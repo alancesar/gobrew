@@ -231,6 +231,80 @@ func TestLogbookRepository_Conditioning(t *testing.T) {
 	}
 }
 
+func TestLogbookRepository_Tasting(t *testing.T) {
+	t.Parallel()
+
+	db := open(t)
+	ctx := t.Context()
+	uc, _, b := logbookOf(t)
+
+	batchUC := usecase.NewBatch(postgres.NewBatchRepository(db), noPhotos{})
+	b.BrewedOn = batch.Date(time.Date(2026, time.November, 28, 0, 0, 0, 0, time.UTC))
+	b.PackagedOn = batch.Date(time.Date(2026, time.December, 12, 0, 0, 0, 0, time.UTC))
+	if _, err := batchUC.Update(ctx, b); err != nil {
+		t.Fatalf("Batch.Update() error = %v", err)
+	}
+
+	tasted := batch.Date(time.Date(2027, time.January, 2, 0, 0, 0, 0, time.UTC))
+	screen05 := batch.Tasting{
+		TastedOn:    tasted,
+		Appearance:  new(5.0),
+		Aroma:       new(4.0),
+		Flavor:      new(4.5),
+		Body:        new(4.0),
+		Carbonation: new(4.0),
+		Impressions: "Cítrico e floral do Cascade bem presente, final seco. Espuma firme, cor âmbar clara e límpida.",
+		NextTime:    "Subir o dry hop para 70 g e reduzir o Crystal 40 para 300 g.",
+	}
+	saveTasting(t, uc, b.ID, screen05)
+	assertTasting(t, getLog(t, uc, b.ID).Tasting, screen05)
+
+	rep, err := uc.Report(ctx, b.ID, time.Date(2027, time.January, 2, 12, 0, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatalf("Report() error = %v", err)
+	}
+
+	if !rep.Tasting.TastedOn.Equal(tasted) || rep.Tasting.Day == nil || *rep.Tasting.Day != 35 ||
+		rep.Tasting.DaysAfterPackaging == nil || *rep.Tasting.DaysAfterPackaging != 21 ||
+		rep.Tasting.Overall == nil || !same(*rep.Tasting.Overall, 4.3) {
+		t.Errorf("Report().Tasting = %+v, want tasted %v, D35, 21 days after packaging, overall 4.3", rep.Tasting, tasted)
+	}
+
+	// Explicit 0 score and explicit overall must round-trip as 0 / value, not NULL.
+	zeroScore := batch.Tasting{
+		Carbonation: new(0.0),
+		Overall:     new(1.5),
+	}
+	saveTasting(t, uc, b.ID, zeroScore)
+	assertTasting(t, getLog(t, uc, b.ID).Tasting, zeroScore)
+
+	// Upsert with notes only clears date and all scores back to NULL.
+	notesOnly := batch.Tasting{
+		NextTime: "Drop fermentation temp by 1 °C.",
+	}
+	saveTasting(t, uc, b.ID, notesOnly)
+	assertTasting(t, getLog(t, uc, b.ID).Tasting, notesOnly)
+
+	if err := uc.DeleteTasting(ctx, b.ID); err != nil {
+		t.Fatalf("DeleteTasting() error = %v", err)
+	}
+
+	if err := uc.DeleteTasting(ctx, b.ID); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("DeleteTasting(again) error = %v, want %v", err, usecase.ErrNotFound)
+	}
+
+	if got := getLog(t, uc, b.ID).Tasting; got != nil {
+		t.Errorf("Get().Tasting = %+v, want nil after delete", got)
+	}
+
+	// Re-save and verify ON DELETE CASCADE when the batch is deleted.
+	saveTasting(t, uc, b.ID, screen05)
+
+	if err := batchUC.Delete(ctx, b.ID); err != nil {
+		t.Fatalf("Delete(batch with tasting) error = %v", err)
+	}
+}
+
 func saveCarbonation(t *testing.T, uc *usecase.Logbook, batchID int64, c batch.Carbonation) {
 	t.Helper()
 
@@ -252,6 +326,14 @@ func saveConditioning(t *testing.T, uc *usecase.Logbook, batchID int64, c batch.
 
 	if err := uc.SaveConditioning(t.Context(), batchID, c); err != nil {
 		t.Fatalf("SaveConditioning() error = %v", err)
+	}
+}
+
+func saveTasting(t *testing.T, uc *usecase.Logbook, batchID int64, tasting batch.Tasting) {
+	t.Helper()
+
+	if err := uc.SaveTasting(t.Context(), batchID, tasting); err != nil {
+		t.Fatalf("SaveTasting() error = %v", err)
 	}
 }
 
@@ -297,5 +379,24 @@ func assertConditioning(t *testing.T, got *batch.Conditioning, want batch.Condit
 	if got.Days != want.Days || !got.EndedOn.Equal(want.EndedOn) || got.Notes != want.Notes ||
 		!sameValue(got.Temperature, want.Temperature, temperature.Temperature.InCelsius) {
 		t.Errorf("conditioning = %+v, want %+v", *got, want)
+	}
+}
+
+func assertTasting(t *testing.T, got *batch.Tasting, want batch.Tasting) {
+	t.Helper()
+
+	if got == nil {
+		t.Fatalf("tasting = nil, want %+v", want)
+	}
+
+	identity := func(v float64) float64 { return v }
+	if !got.TastedOn.Equal(want.TastedOn) || got.Impressions != want.Impressions || got.NextTime != want.NextTime ||
+		!sameValue(got.Appearance, want.Appearance, identity) ||
+		!sameValue(got.Aroma, want.Aroma, identity) ||
+		!sameValue(got.Flavor, want.Flavor, identity) ||
+		!sameValue(got.Body, want.Body, identity) ||
+		!sameValue(got.Carbonation, want.Carbonation, identity) ||
+		!sameValue(got.Overall, want.Overall, identity) {
+		t.Errorf("tasting = %+v, want %+v", *got, want)
 	}
 }
