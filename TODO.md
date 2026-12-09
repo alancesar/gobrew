@@ -772,3 +772,42 @@ feeds the "Concluído · nota" badge on screen 01.
   days from `Batch.PackagedOn` when `TastedOn >= PackagedOn`, e.g. `21` days ->
   "3 semanas após o envase" on screen 05); relative formatting belongs to the
   app.
+
+## 26. Batch logbook: maturation — **decided**
+
+The optional "Maturação" card of screen 04 (`batch.Maturation` and
+`batch.MaturationAddition`), stored in `batch_maturation` and
+`batch_maturation_addition` and reported by `batch.NewReport`
+(`MaturationReport`).
+
+- **One maturation record per batch:** keyed by `batch_id` (`SaveMaturation` /
+  `DeleteMaturation`), holding optional vessel (`primary`, `secondary`,
+  `barrel`), barrel details (`Barrel`, allowed for `barrel` only), start date
+  (`StartedOn`, midnight UTC via `batch.Date`), target duration (`Days`),
+  target/cellar temperature (`Temperature`), explicit completion day
+  (`EndedOn`, requiring `StartedOn` and `EndedOn >= StartedOn`) and notes. At
+  least one field must be set.
+- **Completion vs. `ReadyOn`:** unlike conditioning (where beer stays in the
+  keg/bottles and reaching `ReadyOn` marks it `done`), maturation physically
+  keeps beer in the secondary vessel or barrel until moved or packaged.
+  `MaturationReport.Status` becomes `done` only when `Maturation.EndedOn` is
+  set or `Batch.PackagedOn` is set (on or after `StartedOn`). Once `now`
+  reaches `ReadyOn` before then, `Status` stays `current`, `RemainingDays`
+  reaches `0`, `Progress` clamps to `1.0`, and `ElapsedDays` keeps counting
+  actual days in the vessel.
+- **Maturation additions:** `batch.MaturationAddition` (`AddMaturationAddition`,
+  `UpdateMaturationAddition`, `DeleteMaturationAddition`) supports both an
+  optional link to a `recipe.SecondaryMisc` (`Misc *int`, falling back in the
+  report to the recipe's name, amount and unit when omitted) and ad-hoc
+  additions (required `Name`, optional paired `Amount` and `Unit` in `g`, `ml`,
+  `item`). Multiple additions may reference the same `Misc` index (allowing
+  split doses). `MaturationAdditionState` derives `AddedDay`, `RemovedDay` and
+  `ContactDays` (stopping at `RemovedAt`, else `EndedOn` when done, else
+  `now`).
+- **pH, gravity and temperature reuse `batch_measurement`:** no separate pH
+  table is added. `MaturationReport` surfaces `MaturationStage` measurements as
+  `Readings` (gravity corrected like fermentation readings), `PHReadings`
+  (with latest `PH` for sour beers) and latest `Temperature` checked against
+  `Maturation.Temperature ± 1 °C`. `MaturationReport.Active` is true whenever
+  a maturation record, maturation addition or maturation-stage measurement
+  exists, keeping inactive batches cleanly idle even after packaging.

@@ -99,6 +99,12 @@ type (
 		Measurements []Measurement
 		// Events is ordered by their planned start day.
 		Events []Event
+		// Maturation is the optional maturation step after fermentation; nil
+		// while not recorded.
+		Maturation *Maturation
+		// MaturationAdditions holds the ingredients added during maturation,
+		// ordered by addition time.
+		MaturationAdditions []MaturationAddition
 		// Incidents is ordered by the time they occurred.
 		Incidents []Incident
 		// Carbonation is how the batch was carbonated; nil while not recorded.

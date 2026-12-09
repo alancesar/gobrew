@@ -29,6 +29,7 @@ type (
 	Report struct {
 		Brew         BrewReport
 		Fermentation FermentationReport
+		Maturation   MaturationReport
 		Carbonation  CarbonationReport
 		Packaging    PackagingReport
 		Conditioning ConditioningReport
@@ -140,6 +141,7 @@ func NewReport(b Batch, rec recipe.Recipe, log Log, now time.Time) (Report, erro
 	return Report{
 		Brew:         brew,
 		Fermentation: fermentation,
+		Maturation:   newMaturationReport(b, rec, stats, log, now),
 		Carbonation:  newCarbonationReport(rec, log),
 		Packaging:    newPackagingReport(b, log),
 		Conditioning: newConditioningReport(b, log, now),

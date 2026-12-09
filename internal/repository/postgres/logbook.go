@@ -13,7 +13,8 @@ import (
 type (
 	// LogbookRepository stores what is recorded for a batch in the
 	// batch_step, batch_hop_addition, batch_misc_addition,
-	// batch_measurement, batch_event, batch_incident, batch_incident_photo,
+	// batch_measurement, batch_event, batch_maturation,
+	// batch_maturation_addition, batch_incident, batch_incident_photo,
 	// batch_carbonation, batch_packaging, batch_conditioning and
 	// batch_tasting tables.
 	LogbookRepository struct {
@@ -66,6 +67,16 @@ func (r *LogbookRepository) Get(ctx context.Context, batchID int64) (batch.Log, 
 		return batch.Log{}, err
 	}
 
+	mat, err := r.maturation(ctx, batchID)
+	if err != nil {
+		return batch.Log{}, err
+	}
+
+	matAdditions, err := r.maturationAdditions(ctx, batchID)
+	if err != nil {
+		return batch.Log{}, err
+	}
+
 	incidents, err := r.incidents(ctx, batchID)
 	if err != nil {
 		return batch.Log{}, err
@@ -92,16 +103,18 @@ func (r *LogbookRepository) Get(ctx context.Context, batchID int64) (batch.Log, 
 	}
 
 	return batch.Log{
-		Steps:         steps,
-		HopAdditions:  additions,
-		MiscAdditions: miscAdditions,
-		Measurements:  measurements,
-		Events:        events,
-		Incidents:     incidents,
-		Carbonation:   carb,
-		Packaging:     pkg,
-		Conditioning:  cond,
-		Tasting:       tasting,
+		Steps:               steps,
+		HopAdditions:        additions,
+		MiscAdditions:       miscAdditions,
+		Measurements:        measurements,
+		Events:              events,
+		Maturation:          mat,
+		MaturationAdditions: matAdditions,
+		Incidents:           incidents,
+		Carbonation:         carb,
+		Packaging:           pkg,
+		Conditioning:        cond,
+		Tasting:             tasting,
 	}, nil
 }
 

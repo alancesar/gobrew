@@ -69,7 +69,13 @@ database and bucket.
   and an optional `Point` such as pre-boil or OG; a gravity in Brix is a
   refractometer reading) and the events (`Event`: pitch with the yeast
   details, krausen, dry hop by index in the recipe, diacetyl rest, cold
-  crash; planned as days Dn, done as start and end times) and the
+  crash; planned as days Dn, done as start and end times), the optional
+  maturation step (`Maturation`: vessel/racking — primary, secondary or wood
+  barrel — barrel details, start date, target days, temperature, explicit
+  completion date and notes, at most one per batch) and its additions
+  (`MaturationAddition`: fruit, coffee, vanilla, oak, linked to a
+  `recipe.SecondaryMisc` or ad hoc, with `AddedAt`, optional `RemovedAt` and
+  notes) and the
   incidents (`Incident`: stage, time, title, description, severity, and
   its `Photo`s, each an object key and an image type in
   `batch.PhotoTypes`), the carbonation step (`Carbonation`: forced
@@ -88,7 +94,11 @@ database and bucket.
   projection with `fermentation.Fit`, the events' status and days, the
   incidents' days, the end of fermentation (`Stability`: the latest
   reading against the most recent one at least two days before, within
-  half a point), the final gravity (the final point, corrected), the
+  half a point), the final gravity (the final point, corrected), the optional
+  maturation (`MaturationReport`: active flag, status — done on `EndedOn` or
+  `Batch.PackagedOn`, timeline days/progress, resolved additions with contact
+  days, maturation-stage corrected gravity readings, pH readings for sour beers
+  and temperature against target ±1 °C), the
   carbonation (`CarbonationReport`: dissolved CO₂ volumes for forced
   carbonation, or residual CO₂ and priming sugar mass for priming, with
   fallbacks for omitted elevation, highest fermentation temperature and
@@ -122,7 +132,8 @@ database and bucket.
   `List` shows the latest version of each recipe that matches a
   `recipe.Filter` (search by the name of the recipe, its style or BJCP code,
   or an ingredient; the style's slug). `Logbook` saves and
-  deletes the steps, hop and misc additions, measurements, events, incidents,
+  deletes the steps, hop and misc additions, measurements, events, maturation
+  and its additions, incidents,
   carbonation, packaging, conditioning and tasting of a
   batch, and `Logbook.Report` builds its report with the recipe version it
   brews. Photos go through `PhotoStorage`: the app never sends the file to
@@ -149,7 +160,8 @@ database and bucket.
   copied from. A batch's number is the next of its recipe, computed in its
   `INSERT`; zero dates are NULL. `LogbookRepository` stores the log in
   `batch_step`, `batch_hop_addition`, `batch_misc_addition`, `batch_measurement`,
-  `batch_event`, `batch_incident`, `batch_incident_photo`,
+  `batch_event`, `batch_maturation`, `batch_maturation_addition`,
+  `batch_incident`, `batch_incident_photo`,
   `batch_carbonation`, `batch_packaging`, `batch_conditioning` and
   `batch_tasting`, deleted with
   the batch; a measurement value not measured is NULL (0 °C is a value). Each recipe version is its own `recipe`

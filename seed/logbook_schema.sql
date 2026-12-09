@@ -55,6 +55,28 @@
 --   generation    -> Generation; pitch only, NULL when not given
 --   hydrated      -> Hydrated; pitch only
 --
+-- batch_maturation -> batch.Maturation, at most one row per batch:
+--   vessel        -> Vessel (primary, secondary, barrel); NULL when not given
+--   barrel        -> Barrel; barrel only, empty when not given
+--   started_on    -> StartedOn, day maturation or racking began; NULL when not
+--                    started
+--   days          -> Days, target duration in days; NULL when not given
+--   temperature_c -> Temperature, target or cellar temperature in °C; NULL
+--                    when not given
+--   ended_on      -> EndedOn, explicit completion date; NULL when not ended
+--   notes         -> Notes; empty when not given
+--
+-- batch_maturation_addition -> batch.MaturationAddition, ingredients added
+-- during maturation (fruit, coffee, vanilla, oak):
+--   misc_index -> Misc, optional index of a secondary misc in the recipe the
+--                 batch brews (from 0); NULL for an ad-hoc addition
+--   name       -> Name; required when misc_index is NULL
+--   amount     -> Amount, in unit; NULL when omitted (paired with unit)
+--   unit       -> Unit (g, ml, item); NULL when omitted (paired with amount)
+--   added_at   -> AddedAt
+--   removed_at -> RemovedAt; NULL while still in or not removed
+--   notes      -> Notes; empty when not given
+--
 -- batch_incident -> batch.Incident, something that went wrong:
 --   stage       -> Stage, as batch_measurement
 --   occurred_at -> OccurredAt
@@ -173,6 +195,34 @@ CREATE TABLE batch_event (
     CHECK (kind = 'pitch' OR (yeast_g IS NULL AND generation IS NULL AND NOT hydrated))
 );
 
+CREATE TABLE batch_maturation (
+    batch_id      BIGINT           PRIMARY KEY REFERENCES batch (id) ON DELETE CASCADE,
+    vessel        TEXT             CHECK (vessel IN ('primary', 'secondary', 'barrel')),
+    barrel        TEXT             NOT NULL DEFAULT '',
+    started_on    DATE,
+    days          SMALLINT         CHECK (days > 0),
+    temperature_c DOUBLE PRECISION,
+    ended_on      DATE             CHECK (ended_on IS NULL OR (started_on IS NOT NULL AND ended_on >= started_on)),
+    notes         TEXT             NOT NULL DEFAULT '',
+    CHECK (vessel = 'barrel' OR btrim(barrel) = ''),
+    CHECK (vessel IS NOT NULL OR started_on IS NOT NULL OR days IS NOT NULL
+        OR temperature_c IS NOT NULL OR ended_on IS NOT NULL OR btrim(notes) <> '')
+);
+
+CREATE TABLE batch_maturation_addition (
+    id         BIGINT           GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    batch_id   BIGINT           NOT NULL REFERENCES batch (id) ON DELETE CASCADE,
+    misc_index SMALLINT         CHECK (misc_index >= 0),
+    name       TEXT             NOT NULL DEFAULT '',
+    amount     DOUBLE PRECISION CHECK (amount > 0),
+    unit       TEXT             CHECK (unit IN ('g', 'ml', 'item')),
+    added_at   TIMESTAMPTZ      NOT NULL,
+    removed_at TIMESTAMPTZ      CHECK (removed_at IS NULL OR removed_at >= added_at),
+    notes      TEXT             NOT NULL DEFAULT '',
+    CHECK (misc_index IS NOT NULL OR btrim(name) <> ''),
+    CHECK ((amount IS NULL) = (unit IS NULL))
+);
+
 CREATE TABLE batch_incident (
     id          BIGINT      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     batch_id    BIGINT      NOT NULL REFERENCES batch (id) ON DELETE CASCADE,
@@ -266,6 +316,7 @@ CREATE INDEX batch_measurement_batch ON batch_measurement (batch_id, taken_at);
 CREATE UNIQUE INDEX batch_event_pitch ON batch_event (batch_id) WHERE kind = 'pitch';
 CREATE UNIQUE INDEX batch_event_hop ON batch_event (batch_id, hop_index) WHERE hop_index IS NOT NULL;
 CREATE INDEX batch_event_batch ON batch_event (batch_id, start_day);
+CREATE INDEX batch_maturation_addition_batch ON batch_maturation_addition (batch_id, added_at);
 CREATE INDEX batch_incident_batch ON batch_incident (batch_id, occurred_at);
 CREATE INDEX batch_incident_photo_incident ON batch_incident_photo (incident_id, id);
 
@@ -274,6 +325,18 @@ COMMENT ON COLUMN batch_measurement.point      IS 'Planned value the measurement
 COMMENT ON COLUMN batch_measurement.gravity    IS 'Reading in gravity_unit: SG from a hydrometer, Brix from a refractometer';
 COMMENT ON COLUMN batch_event.start_day        IS 'Planned first day Dn, from the brew day (D0)';
 COMMENT ON COLUMN batch_event.hop_index        IS 'Index of the dry hop in the recipe the batch brews, from 0';
+COMMENT ON COLUMN batch_maturation.vessel      IS 'Maturation container: primary, secondary or barrel; NULL when not given';
+COMMENT ON COLUMN batch_maturation.barrel      IS 'Wood barrel details (wood, toast, previous spirit or wine); barrel vessel only';
+COMMENT ON COLUMN batch_maturation.started_on  IS 'Day maturation or racking started; NULL when not started';
+COMMENT ON COLUMN batch_maturation.days        IS 'Target maturation duration in days; NULL when not given';
+COMMENT ON COLUMN batch_maturation.temperature_c IS 'Target or cellar maturation temperature, in °C; NULL when not given';
+COMMENT ON COLUMN batch_maturation.ended_on    IS 'Explicit maturation completion day; NULL when not explicitly ended';
+COMMENT ON COLUMN batch_maturation.notes       IS 'Maturation notes; empty when not given';
+COMMENT ON COLUMN batch_maturation_addition.misc_index IS 'Optional index of a secondary misc in the recipe the batch brews, from 0';
+COMMENT ON COLUMN batch_maturation_addition.name       IS 'Ingredient added during maturation; required when misc_index is NULL';
+COMMENT ON COLUMN batch_maturation_addition.amount     IS 'Quantity added, in unit; NULL when omitted';
+COMMENT ON COLUMN batch_maturation_addition.unit       IS 'Unit of amount: g, ml or item; NULL when omitted';
+COMMENT ON COLUMN batch_maturation_addition.removed_at IS 'When the addition was removed; NULL while still in or not removed';
 COMMENT ON COLUMN batch_incident_photo.object_key IS 'Name of the photo in the object storage bucket';
 COMMENT ON COLUMN batch_carbonation.pressure_bar   IS 'Regulator gauge pressure, in bar (forced carbonation only)';
 COMMENT ON COLUMN batch_carbonation.temperature_c  IS 'Beer temperature for forced carbonation, or highest fermentation temperature for priming, in °C';
