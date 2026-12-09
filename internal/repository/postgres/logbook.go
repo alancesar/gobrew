@@ -18,8 +18,8 @@ import (
 type (
 	// LogbookRepository stores what is recorded for a batch in the
 	// batch_step, batch_hop_addition, batch_misc_addition,
-	// batch_measurement, batch_event, batch_incident, batch_incident_photo and
-	// batch_carbonation tables.
+	// batch_measurement, batch_event, batch_incident, batch_incident_photo,
+	// batch_carbonation and batch_packaging tables.
 	LogbookRepository struct {
 		db *sqlx.DB
 	}
@@ -45,12 +45,9 @@ func (r *LogbookRepository) Get(ctx context.Context, batchID int64) (batch.Log, 
 		return batch.Log{}, fmt.Errorf("select batch: %w", usecase.ErrNotFound)
 	}
 
-	var steps []entity.BatchStep
-	if err := r.db.SelectContext(ctx, &steps, `
-		SELECT batch_id, stage, started_at, completed_at
-		FROM batch_step
-		WHERE batch_id = $1`, batchID); err != nil {
-		return batch.Log{}, fmt.Errorf("select steps: %w", err)
+	steps, err := r.steps(ctx, batchID)
+	if err != nil {
+		return batch.Log{}, err
 	}
 
 	var additions []entity.BatchHopAddition
@@ -101,23 +98,21 @@ func (r *LogbookRepository) Get(ctx context.Context, batchID int64) (batch.Log, 
 		return batch.Log{}, err
 	}
 
+	pkg, err := r.packaging(ctx, batchID)
+	if err != nil {
+		return batch.Log{}, err
+	}
+
 	log := batch.Log{
-		Steps:         make([]batch.StepLog, len(steps)),
+		Steps:         steps,
 		HopAdditions:  make([]batch.HopAddition, len(additions)),
 		MiscAdditions: make([]batch.MiscAddition, len(miscAdditions)),
 		Measurements:  make([]batch.Measurement, len(measurements)),
 		Events:        make([]batch.Event, len(events)),
 		Incidents:     incidents,
 		Carbonation:   carb,
+		Packaging:     pkg,
 	}
-
-	for i, row := range steps {
-		log.Steps[i] = row.ToDomain()
-	}
-
-	slices.SortFunc(log.Steps, func(a, b batch.StepLog) int {
-		return cmp.Compare(slices.Index(batch.BrewDay, a.Stage), slices.Index(batch.BrewDay, b.Stage))
-	})
 
 	for i, row := range additions {
 		log.HopAdditions[i] = row.ToDomain()
@@ -477,6 +472,80 @@ func (r *LogbookRepository) DeleteCarbonation(ctx context.Context, batchID int64
 	}
 
 	return nil
+}
+
+// SavePackaging stores the packaging of the batch, replacing any existing one.
+// It returns an error wrapping [usecase.ErrNotFound] when no batch has the ID.
+func (r *LogbookRepository) SavePackaging(ctx context.Context, batchID int64, p batch.Packaging) error {
+	_, err := r.db.NamedExecContext(ctx, `
+		INSERT INTO batch_packaging (batch_id, keg_volume_l, bottle_count, bottle_size_l, losses_l, label)
+		VALUES (:batch_id, :keg_volume_l, :bottle_count, :bottle_size_l, :losses_l, :label)
+		ON CONFLICT (batch_id)
+		DO UPDATE SET keg_volume_l = EXCLUDED.keg_volume_l, bottle_count = EXCLUDED.bottle_count,
+		              bottle_size_l = EXCLUDED.bottle_size_l, losses_l = EXCLUDED.losses_l,
+		              label = EXCLUDED.label`,
+		entity.NewBatchPackaging(batchID, p))
+	if err != nil {
+		return fmt.Errorf("upsert packaging: %w", unknownBatch(err))
+	}
+
+	return nil
+}
+
+// DeletePackaging removes the packaging of the batch, or returns an error
+// wrapping [usecase.ErrNotFound].
+func (r *LogbookRepository) DeletePackaging(ctx context.Context, batchID int64) error {
+	result, err := r.db.ExecContext(ctx, "DELETE FROM batch_packaging WHERE batch_id = $1", batchID)
+	if err != nil {
+		return fmt.Errorf("delete packaging: %w", err)
+	}
+
+	if err := affected(result); err != nil {
+		return fmt.Errorf("delete packaging: %w", err)
+	}
+
+	return nil
+}
+
+// steps returns the brew-day steps of the batch, in brew-day order.
+func (r *LogbookRepository) steps(ctx context.Context, batchID int64) ([]batch.StepLog, error) {
+	var rows []entity.BatchStep
+	if err := r.db.SelectContext(ctx, &rows, `
+		SELECT batch_id, stage, started_at, completed_at
+		FROM batch_step
+		WHERE batch_id = $1`, batchID); err != nil {
+		return nil, fmt.Errorf("select steps: %w", err)
+	}
+
+	steps := make([]batch.StepLog, len(rows))
+	for i, row := range rows {
+		steps[i] = row.ToDomain()
+	}
+
+	slices.SortFunc(steps, func(a, b batch.StepLog) int {
+		return cmp.Compare(slices.Index(batch.BrewDay, a.Stage), slices.Index(batch.BrewDay, b.Stage))
+	})
+
+	return steps, nil
+}
+
+// packaging returns the packaging of the batch, or nil when none is recorded.
+func (r *LogbookRepository) packaging(ctx context.Context, batchID int64) (*batch.Packaging, error) {
+	var row entity.BatchPackaging
+	if err := r.db.GetContext(ctx, &row, `
+		SELECT batch_id, keg_volume_l, bottle_count, bottle_size_l, losses_l, label
+		FROM batch_packaging
+		WHERE batch_id = $1`, batchID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil //nolint:nilnil // no packaging recorded
+		}
+
+		return nil, fmt.Errorf("select packaging: %w", err)
+	}
+
+	p := row.ToDomain()
+
+	return &p, nil
 }
 
 // carbonation returns the carbonation of the batch, or nil when none is

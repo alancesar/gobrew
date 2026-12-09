@@ -76,6 +76,12 @@ type (
 		// DeleteCarbonation removes the carbonation of the batch, or returns
 		// an error wrapping [ErrNotFound].
 		DeleteCarbonation(ctx context.Context, batchID int64) error
+		// SavePackaging stores the packaging of the batch, replacing any
+		// existing one.
+		SavePackaging(ctx context.Context, batchID int64, p batch.Packaging) error
+		// DeletePackaging removes the packaging of the batch, or returns an
+		// error wrapping [ErrNotFound].
+		DeletePackaging(ctx context.Context, batchID int64) error
 	}
 
 	// Logbook records what happens to a batch and compares it with its
@@ -467,6 +473,31 @@ func (u *Logbook) SaveCarbonation(ctx context.Context, batchID int64, c batch.Ca
 func (u *Logbook) DeleteCarbonation(ctx context.Context, batchID int64) error {
 	if err := u.logs.DeleteCarbonation(ctx, batchID); err != nil {
 		return fmt.Errorf("delete carbonation of batch %d: %w", batchID, err)
+	}
+
+	return nil
+}
+
+// SavePackaging validates the packaging and stores it, replacing any existing
+// one. It returns the error of [batch.Packaging.Validate], or an error
+// wrapping [ErrNotFound].
+func (u *Logbook) SavePackaging(ctx context.Context, batchID int64, p batch.Packaging) error {
+	if err := p.Validate(); err != nil {
+		return err
+	}
+
+	if err := u.logs.SavePackaging(ctx, batchID, p); err != nil {
+		return fmt.Errorf("save packaging of batch %d: %w", batchID, err)
+	}
+
+	return nil
+}
+
+// DeletePackaging removes the packaging of the batch, or returns an error
+// wrapping [ErrNotFound].
+func (u *Logbook) DeletePackaging(ctx context.Context, batchID int64) error {
+	if err := u.logs.DeletePackaging(ctx, batchID); err != nil {
+		return fmt.Errorf("delete packaging of batch %d: %w", batchID, err)
 	}
 
 	return nil

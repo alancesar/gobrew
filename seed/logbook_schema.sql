@@ -80,6 +80,15 @@
 --   sugar          -> Sugar (sucrose, dextrose); priming only
 --   volume_l       -> Volume, in liters; optional override for priming
 --   days           -> Days; NULL when not given
+--
+-- batch_packaging -> batch.Packaging, at most one row per batch (the
+-- packaging date lives on batch.packaged_on):
+--   keg_volume_l  -> KegVolume, in liters; NULL when none
+--   bottle_count  -> BottleCount; NULL when none (paired with bottle_size_l)
+--   bottle_size_l -> BottleSize, in liters; NULL when none
+--   losses_l      -> Losses, in liters; NULL falls back in the report to
+--                    fermenter volume minus packaged volume
+--   label         -> Label; empty when not given
 
 BEGIN;
 
@@ -188,6 +197,17 @@ CREATE TABLE batch_carbonation (
     )
 );
 
+CREATE TABLE batch_packaging (
+    batch_id      BIGINT           PRIMARY KEY REFERENCES batch (id) ON DELETE CASCADE,
+    keg_volume_l  DOUBLE PRECISION CHECK (keg_volume_l > 0),
+    bottle_count  INTEGER          CHECK (bottle_count > 0),
+    bottle_size_l DOUBLE PRECISION CHECK (bottle_size_l > 0),
+    losses_l      DOUBLE PRECISION CHECK (losses_l >= 0),
+    label         TEXT             NOT NULL DEFAULT '',
+    CHECK ((bottle_count IS NULL) = (bottle_size_l IS NULL)),
+    CHECK (keg_volume_l IS NOT NULL OR bottle_count IS NOT NULL OR losses_l IS NOT NULL OR btrim(label) <> '')
+);
+
 CREATE UNIQUE INDEX batch_measurement_point ON batch_measurement (batch_id, point) WHERE point IS NOT NULL;
 CREATE INDEX batch_measurement_batch ON batch_measurement (batch_id, taken_at);
 CREATE UNIQUE INDEX batch_event_pitch ON batch_event (batch_id) WHERE kind = 'pitch';
@@ -209,5 +229,10 @@ COMMENT ON COLUMN batch_carbonation.target_volumes IS 'Target dissolved CO₂, i
 COMMENT ON COLUMN batch_carbonation.sugar          IS 'Priming sugar: sucrose or dextrose (priming only)';
 COMMENT ON COLUMN batch_carbonation.volume_l       IS 'Beer volume override for priming, in liters; NULL uses the fermenter measurement or recipe batch size';
 COMMENT ON COLUMN batch_carbonation.days           IS 'Carbonation or conditioning duration in days; NULL when not given';
+COMMENT ON COLUMN batch_packaging.keg_volume_l     IS 'Volume packaged in a keg, in liters; NULL when none';
+COMMENT ON COLUMN batch_packaging.bottle_count     IS 'Number of bottles filled; NULL when none';
+COMMENT ON COLUMN batch_packaging.bottle_size_l    IS 'Volume of each bottle, in liters; NULL when none';
+COMMENT ON COLUMN batch_packaging.losses_l         IS 'Packaging losses, in liters; NULL falls back in the report to fermenter volume minus packaged volume';
+COMMENT ON COLUMN batch_packaging.label            IS 'Batch label or code (e.g. PQ-07); empty when not given';
 
 COMMIT;

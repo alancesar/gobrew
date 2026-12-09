@@ -103,6 +103,8 @@ type (
 		Incidents []Incident
 		// Carbonation is how the batch was carbonated; nil while not recorded.
 		Carbonation *Carbonation
+		// Packaging is how the batch was packaged; nil while not recorded.
+		Packaging *Packaging
 	}
 
 	// StepLog records when a brew-day step started and was completed. A

@@ -64,6 +64,12 @@ func (l *logs) Get(ctx context.Context, batchID int64) (batch.Log, error) {
 		carb = &c
 	}
 
+	var pkg *batch.Packaging
+	if log.Packaging != nil {
+		p := *log.Packaging
+		pkg = &p
+	}
+
 	return batch.Log{
 		Steps:         slices.Clone(log.Steps),
 		HopAdditions:  slices.Clone(log.HopAdditions),
@@ -72,6 +78,7 @@ func (l *logs) Get(ctx context.Context, batchID int64) (batch.Log, error) {
 		Events:        slices.Clone(log.Events),
 		Incidents:     incidents,
 		Carbonation:   carb,
+		Packaging:     pkg,
 	}, nil
 }
 
@@ -324,6 +331,32 @@ func (l *logs) DeleteCarbonation(ctx context.Context, batchID int64) error {
 	}
 
 	log.Carbonation = nil
+
+	return nil
+}
+
+func (l *logs) SavePackaging(ctx context.Context, batchID int64, p batch.Packaging) error {
+	log, err := l.log(ctx, batchID)
+	if err != nil {
+		return err
+	}
+
+	log.Packaging = &p
+
+	return nil
+}
+
+func (l *logs) DeletePackaging(ctx context.Context, batchID int64) error {
+	log, err := l.log(ctx, batchID)
+	if err != nil {
+		return err
+	}
+
+	if log.Packaging == nil {
+		return fmt.Errorf("packaging of batch %d: %w", batchID, usecase.ErrNotFound)
+	}
+
+	log.Packaging = nil
 
 	return nil
 }
@@ -681,6 +714,78 @@ func TestLogbook_CarbonationErrors(t *testing.T) {
 		"save unknown batch":   uc.SaveCarbonation(ctx, -1, forced),
 		"delete missing":       uc.DeleteCarbonation(ctx, b.ID),
 		"delete unknown batch": uc.DeleteCarbonation(ctx, -1),
+	} {
+		if !errors.Is(err, usecase.ErrNotFound) {
+			t.Errorf("%s: error = %v, want %v", name, err, usecase.ErrNotFound)
+		}
+	}
+}
+
+func TestLogbook_Packaging(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	uc, b, _ := logbook(t)
+
+	pkg := batch.Packaging{
+		KegVolume:   new(volume.NewInLiter(19)),
+		BottleCount: 6,
+		BottleSize:  new(volume.New(600, volume.Milliliter)),
+		Losses:      new(volume.NewInLiter(0.9)),
+		Label:       "PQ-07",
+	}
+	if err := uc.SavePackaging(ctx, b.ID, pkg); err != nil {
+		t.Fatalf("SavePackaging() error = %v", err)
+	}
+
+	rep, err := uc.Report(ctx, b.ID, brewDay(12, 0))
+	if err != nil {
+		t.Fatalf("Report() error = %v", err)
+	}
+
+	if rep.Packaging.TotalVolume == nil || rep.Packaging.TotalVolume.InLiters() < 22.59 ||
+		rep.Packaging.TotalVolume.InLiters() > 22.61 {
+		t.Errorf("Report().Packaging.TotalVolume = %v, want 22.6 L", rep.Packaging.TotalVolume)
+	}
+
+	updated := batch.Packaging{
+		KegVolume: new(volume.NewInLiter(18.5)),
+		Label:     "PQ-07B",
+	}
+	if err := uc.SavePackaging(ctx, b.ID, updated); err != nil {
+		t.Fatalf("SavePackaging(replace) error = %v", err)
+	}
+
+	log, err := uc.Get(ctx, b.ID)
+	if err != nil {
+		t.Fatalf("Get() error = %v", err)
+	}
+
+	if log.Packaging == nil || log.Packaging.Label != "PQ-07B" || log.Packaging.BottleCount != 0 {
+		t.Errorf("Get().Packaging = %+v, want replaced keg-only packaging", log.Packaging)
+	}
+
+	if err := uc.DeletePackaging(ctx, b.ID); err != nil {
+		t.Errorf("DeletePackaging() error = %v", err)
+	}
+}
+
+func TestLogbook_PackagingErrors(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	uc, b, _ := logbook(t)
+
+	valid := batch.Packaging{KegVolume: new(volume.NewInLiter(19))}
+
+	if err := uc.SavePackaging(ctx, b.ID, batch.Packaging{}); !errors.Is(err, batch.ErrInvalidLog) {
+		t.Errorf("SavePackaging(empty) error = %v, want %v", err, batch.ErrInvalidLog)
+	}
+
+	for name, err := range map[string]error{
+		"save unknown batch":   uc.SavePackaging(ctx, -1, valid),
+		"delete missing":       uc.DeletePackaging(ctx, b.ID),
+		"delete unknown batch": uc.DeletePackaging(ctx, -1),
 	} {
 		if !errors.Is(err, usecase.ErrNotFound) {
 			t.Errorf("%s: error = %v, want %v", name, err, usecase.ErrNotFound)
