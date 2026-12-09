@@ -14,7 +14,8 @@ type (
 	// LogbookRepository stores what is recorded for a batch in the
 	// batch_step, batch_hop_addition, batch_misc_addition,
 	// batch_measurement, batch_event, batch_incident, batch_incident_photo,
-	// batch_carbonation, batch_packaging and batch_conditioning tables.
+	// batch_carbonation, batch_packaging, batch_conditioning and
+	// batch_tasting tables.
 	LogbookRepository struct {
 		db *sqlx.DB
 	}
@@ -85,6 +86,11 @@ func (r *LogbookRepository) Get(ctx context.Context, batchID int64) (batch.Log, 
 		return batch.Log{}, err
 	}
 
+	tasting, err := r.tasting(ctx, batchID)
+	if err != nil {
+		return batch.Log{}, err
+	}
+
 	return batch.Log{
 		Steps:         steps,
 		HopAdditions:  additions,
@@ -95,6 +101,7 @@ func (r *LogbookRepository) Get(ctx context.Context, batchID int64) (batch.Log, 
 		Carbonation:   carb,
 		Packaging:     pkg,
 		Conditioning:  cond,
+		Tasting:       tasting,
 	}, nil
 }
 

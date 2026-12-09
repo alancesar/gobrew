@@ -8,9 +8,9 @@ import (
 )
 
 type (
-	// PackagingLogRepository stores the carbonation, packaging and conditioning
-	// of a batch. Each method returns an error wrapping [ErrNotFound] when no
-	// batch has the ID.
+	// PackagingLogRepository stores the carbonation, packaging, conditioning
+	// and tasting of a batch. Each method returns an error wrapping
+	// [ErrNotFound] when no batch has the ID.
 	PackagingLogRepository interface {
 		// SaveCarbonation stores the carbonation of the batch, replacing any
 		// existing one.
@@ -30,6 +30,12 @@ type (
 		// DeleteConditioning removes the conditioning of the batch, or returns
 		// an error wrapping [ErrNotFound].
 		DeleteConditioning(ctx context.Context, batchID int64) error
+		// SaveTasting stores the tasting evaluation of the batch, replacing
+		// any existing one.
+		SaveTasting(ctx context.Context, batchID int64, t batch.Tasting) error
+		// DeleteTasting removes the tasting evaluation of the batch, or returns
+		// an error wrapping [ErrNotFound].
+		DeleteTasting(ctx context.Context, batchID int64) error
 	}
 )
 
@@ -103,6 +109,31 @@ func (u *Logbook) SaveConditioning(ctx context.Context, batchID int64, c batch.C
 func (u *Logbook) DeleteConditioning(ctx context.Context, batchID int64) error {
 	if err := u.logs.DeleteConditioning(ctx, batchID); err != nil {
 		return fmt.Errorf("delete conditioning of batch %d: %w", batchID, err)
+	}
+
+	return nil
+}
+
+// SaveTasting validates the tasting evaluation and stores it, replacing any
+// existing one. It returns the error of [batch.Tasting.Validate], or an error
+// wrapping [ErrNotFound].
+func (u *Logbook) SaveTasting(ctx context.Context, batchID int64, t batch.Tasting) error {
+	if err := t.Validate(); err != nil {
+		return err
+	}
+
+	if err := u.logs.SaveTasting(ctx, batchID, t); err != nil {
+		return fmt.Errorf("save tasting of batch %d: %w", batchID, err)
+	}
+
+	return nil
+}
+
+// DeleteTasting removes the tasting evaluation of the batch, or returns an
+// error wrapping [ErrNotFound].
+func (u *Logbook) DeleteTasting(ctx context.Context, batchID int64) error {
+	if err := u.logs.DeleteTasting(ctx, batchID); err != nil {
+		return fmt.Errorf("delete tasting of batch %d: %w", batchID, err)
 	}
 
 	return nil

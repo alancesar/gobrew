@@ -234,3 +234,94 @@ func TestLogbook_ConditioningErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestLogbook_Tasting(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	uc, b, _ := logbook(t)
+
+	tasted := batch.Date(time.Date(2027, time.January, 2, 0, 0, 0, 0, time.UTC))
+	tasting := batch.Tasting{
+		TastedOn:    tasted,
+		Appearance:  new(5.0),
+		Aroma:       new(4.0),
+		Flavor:      new(4.5),
+		Body:        new(4.0),
+		Carbonation: new(4.0),
+		Impressions: "Cítrico e floral do Cascade bem presente, final seco.",
+		NextTime:    "Subir o dry hop para 70 g e reduzir o Crystal 40 para 300 g.",
+	}
+	if err := uc.SaveTasting(ctx, b.ID, tasting); err != nil {
+		t.Fatalf("SaveTasting() error = %v", err)
+	}
+
+	rep, err := uc.Report(ctx, b.ID, brewDay(12, 0))
+	if err != nil {
+		t.Fatalf("Report() error = %v", err)
+	}
+
+	if !rep.Tasting.TastedOn.Equal(tasted) {
+		t.Errorf("Report().Tasting.TastedOn = %v, want %v", rep.Tasting.TastedOn, tasted)
+	}
+
+	assertFloatPtr(t, "Report().Tasting.Overall", rep.Tasting.Overall, 4.3)
+
+	updated := batch.Tasting{
+		Overall:  new(4.6),
+		NextTime: "Keep the same hopping schedule.",
+	}
+	if err := uc.SaveTasting(ctx, b.ID, updated); err != nil {
+		t.Fatalf("SaveTasting(replace) error = %v", err)
+	}
+
+	log, err := uc.Get(ctx, b.ID)
+	if err != nil {
+		t.Fatalf("Get() error = %v", err)
+	}
+
+	if log.Tasting == nil {
+		t.Fatal("Get().Tasting = nil, want replaced tasting")
+	}
+
+	if !log.Tasting.TastedOn.IsZero() || log.Tasting.Appearance != nil || log.Tasting.NextTime != updated.NextTime {
+		t.Errorf("Get().Tasting = %+v, want cleared date/criteria and updated notes", *log.Tasting)
+	}
+
+	assertFloatPtr(t, "Get().Tasting.Overall", log.Tasting.Overall, 4.6)
+
+	if err := uc.DeleteTasting(ctx, b.ID); err != nil {
+		t.Errorf("DeleteTasting() error = %v", err)
+	}
+}
+
+func TestLogbook_TastingErrors(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	uc, b, _ := logbook(t)
+
+	valid := batch.Tasting{Overall: new(4.3)}
+
+	if err := uc.SaveTasting(ctx, b.ID, batch.Tasting{}); !errors.Is(err, batch.ErrInvalidLog) {
+		t.Errorf("SaveTasting(empty) error = %v, want %v", err, batch.ErrInvalidLog)
+	}
+
+	for name, err := range map[string]error{
+		"save unknown batch":   uc.SaveTasting(ctx, -1, valid),
+		"delete missing":       uc.DeleteTasting(ctx, b.ID),
+		"delete unknown batch": uc.DeleteTasting(ctx, -1),
+	} {
+		if !errors.Is(err, usecase.ErrNotFound) {
+			t.Errorf("%s: error = %v, want %v", name, err, usecase.ErrNotFound)
+		}
+	}
+}
+
+func assertFloatPtr(t *testing.T, name string, got *float64, want float64) {
+	t.Helper()
+
+	if got == nil || *got < want-1e-9 || *got > want+1e-9 {
+		t.Errorf("%s = %v, want %v", name, got, want)
+	}
+}

@@ -98,6 +98,19 @@
 --                    batch_carbonation.temperature_c for forced carbonation
 --   ended_on      -> EndedOn, explicit completion date; NULL when not ended
 --   notes         -> Notes; empty when not given
+--
+-- batch_tasting -> batch.Tasting, at most one row per batch:
+--   tasted_on   -> TastedOn, tasting date; NULL falls back in the report to
+--                  batch.completed_on
+--   appearance  -> Appearance, score in [0, 5]; NULL when not scored
+--   aroma       -> Aroma, score in [0, 5]; NULL when not scored
+--   flavor      -> Flavor, score in [0, 5]; NULL when not scored
+--   body        -> Body, score in [0, 5]; NULL when not scored
+--   carbonation -> Carbonation, score in [0, 5]; NULL when not scored
+--   overall     -> Overall, explicit score in [0, 5]; NULL falls back in the
+--                  report to the arithmetic mean of the scored criteria
+--   impressions -> Impressions; empty when not given
+--   next_time   -> NextTime; empty when not given
 
 BEGIN;
 
@@ -226,6 +239,28 @@ CREATE TABLE batch_conditioning (
     CHECK (days IS NOT NULL OR temperature_c IS NOT NULL OR ended_on IS NOT NULL OR btrim(notes) <> '')
 );
 
+CREATE TABLE batch_tasting (
+    batch_id    BIGINT           PRIMARY KEY REFERENCES batch (id) ON DELETE CASCADE,
+    tasted_on   DATE,
+    appearance  DOUBLE PRECISION CHECK (appearance >= 0 AND appearance <= 5),
+    aroma       DOUBLE PRECISION CHECK (aroma >= 0 AND aroma <= 5),
+    flavor      DOUBLE PRECISION CHECK (flavor >= 0 AND flavor <= 5),
+    body        DOUBLE PRECISION CHECK (body >= 0 AND body <= 5),
+    carbonation DOUBLE PRECISION CHECK (carbonation >= 0 AND carbonation <= 5),
+    overall     DOUBLE PRECISION CHECK (overall >= 0 AND overall <= 5),
+    impressions TEXT             NOT NULL DEFAULT '',
+    next_time   TEXT             NOT NULL DEFAULT '',
+    CHECK (tasted_on IS NOT NULL
+        OR appearance IS NOT NULL
+        OR aroma IS NOT NULL
+        OR flavor IS NOT NULL
+        OR body IS NOT NULL
+        OR carbonation IS NOT NULL
+        OR overall IS NOT NULL
+        OR btrim(impressions) <> ''
+        OR btrim(next_time) <> '')
+);
+
 CREATE UNIQUE INDEX batch_measurement_point ON batch_measurement (batch_id, point) WHERE point IS NOT NULL;
 CREATE INDEX batch_measurement_batch ON batch_measurement (batch_id, taken_at);
 CREATE UNIQUE INDEX batch_event_pitch ON batch_event (batch_id) WHERE kind = 'pitch';
@@ -256,5 +291,14 @@ COMMENT ON COLUMN batch_conditioning.days          IS 'Target conditioning durat
 COMMENT ON COLUMN batch_conditioning.temperature_c IS 'Conditioning temperature, in °C; NULL falls back in the report to forced carbonation temperature';
 COMMENT ON COLUMN batch_conditioning.ended_on      IS 'Explicit conditioning completion day; NULL when not explicitly ended';
 COMMENT ON COLUMN batch_conditioning.notes         IS 'Conditioning notes; empty when not given';
+COMMENT ON COLUMN batch_tasting.tasted_on          IS 'Day the batch was tasted; NULL falls back in the report to batch.completed_on';
+COMMENT ON COLUMN batch_tasting.appearance         IS 'Appearance score in [0, 5]; NULL when not scored';
+COMMENT ON COLUMN batch_tasting.aroma              IS 'Aroma score in [0, 5]; NULL when not scored';
+COMMENT ON COLUMN batch_tasting.flavor             IS 'Flavor score in [0, 5]; NULL when not scored';
+COMMENT ON COLUMN batch_tasting.body               IS 'Body / mouthfeel score in [0, 5]; NULL when not scored';
+COMMENT ON COLUMN batch_tasting.carbonation        IS 'Carbonation score in [0, 5]; NULL when not scored';
+COMMENT ON COLUMN batch_tasting.overall            IS 'Explicit overall score in [0, 5]; NULL falls back in the report to the mean of scored criteria';
+COMMENT ON COLUMN batch_tasting.impressions        IS 'Sensory tasting impressions; empty when not given';
+COMMENT ON COLUMN batch_tasting.next_time          IS 'Adjustments for the next brew; empty when not given';
 
 COMMIT;

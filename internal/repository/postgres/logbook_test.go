@@ -77,6 +77,14 @@ func TestLogbookRepository_UnknownBatch(t *testing.T) {
 	if err := repository.DeleteConditioning(ctx, -1); !errors.Is(err, usecase.ErrNotFound) {
 		t.Errorf("DeleteConditioning(-1) error = %v, want %v", err, usecase.ErrNotFound)
 	}
+
+	if err := repository.SaveTasting(ctx, -1, batch.Tasting{Overall: new(4.3)}); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("SaveTasting(-1) error = %v, want %v", err, usecase.ErrNotFound)
+	}
+
+	if err := repository.DeleteTasting(ctx, -1); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("DeleteTasting(-1) error = %v, want %v", err, usecase.ErrNotFound)
+	}
 }
 
 func TestLogbookRepository_DeleteBatch(t *testing.T) {

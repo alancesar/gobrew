@@ -219,8 +219,14 @@ charts (TODO.md, item 17).
   actual OG, FG, ABV, ABW and apparent attenuation (actual strength stays nil
   until `FinalPoint` is recorded or for degenerate OG values). Nothing new is
   stored; deltas belong to the app.
-- **Tasting**: scores for appearance, aroma, flavor, body and carbonation, an
-  overall score out of 5, impressions and "Na próxima vez".
+- ✅ **Tasting**: `batch.Tasting` records the optional tasting date
+  (`TastedOn`), scores in `[0, 5]` for appearance, aroma, flavor, body and
+  carbonation, an optional explicit overall score (`Overall`), impressions and
+  "Na próxima vez" (`NextTime`), at most one per batch, stored in
+  `batch_tasting` via `Logbook.SaveTasting` and `DeleteTasting`. `TastingReport`
+  falls back to `Batch.CompletedOn` for an omitted tasting date, derives `Day`
+  (`Dn`) and `DaysAfterPackaging`, and derives `Overall` as the unrounded
+  arithmetic mean of the scored criteria when not overridden.
 
 ## 4. App (all ❌)
 
@@ -253,7 +259,9 @@ charts (TODO.md, item 17).
    target vol CO₂ ranges), packaging (keg volume, bottles × size, losses and
    batch label), conditioning (progress, duration, temperature, end date and
    notes), batch result (planned vs. actual OG → FG, ABV, ABW and apparent
-   attenuation); ❌ tasting.
+   attenuation) and tasting (criteria scores in `[0, 5]`, overall score
+   override or mean, tasting date, impressions and next-time notes). Only the
+   optional maturation card remains in section 3.
 3. API, then the web and mobile app.
 
 ## Code review: what can be fixed in code

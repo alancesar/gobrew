@@ -108,6 +108,9 @@ type (
 		// Conditioning is how the batch was conditioned after packaging; nil
 		// while not recorded.
 		Conditioning *Conditioning
+		// Tasting is the sensory evaluation of the batch; nil while not
+		// recorded.
+		Tasting *Tasting
 	}
 
 	// StepLog records when a brew-day step started and was completed. A
