@@ -15,13 +15,19 @@ Requirements: Go 1.27+, Docker for the database, for linting
 Node.js (`npx`).
 
 ```sh
-npx skills install     # restore the agent skills pinned in skills-lock.json
+make skills            # restore the agent skills pinned in skills-lock.json
 make build             # compile every package
 make test              # run the tests with the race detector (database tests are skipped)
+make cover             # run tests with coverage (writes coverage.out)
 make lint              # run golangci-lint (.golangci.yml), then the file layout check (cmd/layout)
+make fmt               # format Go files with golangci-lint fmt
+make check             # build, lint and test
+make vuln              # scan dependencies for reachable CVEs (govulncheck)
 make db-up             # start PostgreSQL loaded with seed/ and RustFS (docker-compose.yml)
+make db-reset          # recreate the database and storage volumes (db-down + db-up)
 make test-integration  # run the repository and storage tests against them (DATABASE_URL, S3_*)
 make db-down           # stop it and drop its volume
+make seed              # regenerate every seed/*_insert.sql (or seed-styles, seed-fermentables, seed-hops, seed-yeasts)
 ```
 
 The agent skills (Claude Code and other coding agents) are not committed:
@@ -518,8 +524,22 @@ data-quality quirks in the upstream sources are documented in
 | Yeasts       | `cmd/yeastgen`       | beer-analytics yeast pages + `/yeasts/` index | `seed/yeast_pages.csv`     | `seed/yeast_insert.sql`       |
 
 Store temporary downloads (PDF, HTML pages and upstream CSVs) outside the
-repository (for example in `/tmp/gobrew-ingest`) and run every `go run` command
-from the repository root.
+repository (or in `tmp/ingest`, which is gitignored) and run every `go run`
+command from the repository root.
+
+To rebuild every `seed/*_insert.sql` from the committed CSVs (downloading and
+caching the BJCP 2021 PDF and `hops.csv`/`flavors.csv` in `tmp/ingest` on the
+first run):
+
+```sh
+make seed              # runs seed-styles, seed-fermentables, seed-hops and seed-yeasts
+```
+
+Individual targets are `make seed-styles`, `make seed-fermentables` (pass
+`HTML=/path/to/fermentables.html` to refresh `seed/fermentable_pages.csv`
+first), `make seed-hops` and `make seed-yeasts`. Remove `tmp/ingest` to force a
+fresh download of cached upstream files. The full manual steps for each catalog
+— including scraping fresh snapshots — are below.
 
 ### Styles (BJCP 2021)
 
@@ -640,8 +660,7 @@ regenerating any seed file (or changing a schema), recreate the volume and run
 the integration tests to verify the load:
 
 ```sh
-make db-down
-make db-up
+make db-reset          # runs make db-down && make db-up
 make test-integration
 ```
 

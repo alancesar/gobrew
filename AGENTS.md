@@ -12,14 +12,19 @@ no HTTP API or app yet.
 ## Commands
 
 ```sh
+make skills  # npx skills install: restore the agent skills pinned in skills-lock.json
 make build   # go build ./...
 make test    # go test -race ./...
+make cover   # go test -race -coverprofile=coverage.out ./...
 make lint    # golangci-lint run ./... (v2, .golangci.yml), then cmd/layout
 make fmt     # golangci-lint fmt ./...
+make check   # build, lint and test
+make vuln    # govulncheck ./...
 make db-up   # docker compose up: PostgreSQL loaded with seed/ (empty volume only) and RustFS
+make db-reset          # db-down + db-up
 make test-integration  # repository and storage tests against them, via DATABASE_URL and S3_*
 make db-down # docker compose down -v
-npx skills install  # restore the agent skills pinned in skills-lock.json
+make seed    # regenerate seed/*_insert.sql (seed-styles, seed-fermentables, seed-hops, seed-yeasts)
 ```
 
 The agent skills are not committed: `npx skills install` restores them into
