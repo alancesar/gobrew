@@ -213,8 +213,12 @@ charts (TODO.md, item 17).
   derives `ReadyOn` (`PackagedOn + Days`), `ElapsedDays`, `RemainingDays`,
   `Progress` in `[0, 1]`, and transitions to `done` when `EndedOn` or
   `Batch.CompletedOn` is set or `ReadyOn` is reached.
-- **Batch result**: real ABV against the expected one, ABW, attenuation,
-  OG → FG.
+- ✅ **Batch result**: `ResultReport`, derived by `batch.NewReport` from the
+  original gravity (measured `OriginalPoint`, else the recipe's planned OG) and
+  the recorded `FinalPoint` (corrected as a reading), comparing planned vs.
+  actual OG, FG, ABV, ABW and apparent attenuation (actual strength stays nil
+  until `FinalPoint` is recorded or for degenerate OG values). Nothing new is
+  stored; deltas belong to the app.
 - **Tasting**: scores for appearance, aroma, flavor, body and carbonation, an
   overall score out of 5, impressions and "Na próxima vez".
 
@@ -248,7 +252,8 @@ charts (TODO.md, item 17).
    final gravity, carbonation (keg forced or bottle priming, with the styles'
    target vol CO₂ ranges), packaging (keg volume, bottles × size, losses and
    batch label), conditioning (progress, duration, temperature, end date and
-   notes); ❌ tasting.
+   notes), batch result (planned vs. actual OG → FG, ABV, ABW and apparent
+   attenuation); ❌ tasting.
 3. API, then the web and mobile app.
 
 ## Code review: what can be fixed in code

@@ -721,3 +721,26 @@ The "Condicionamento" card of screen 05 (`batch.Conditioning`), stored in
   `Batch.CompletedOn` so historical reports stop advancing once conditioning
   finishes. `Progress` is `1.0` when `done`, `ElapsedDays / Days` while
   `current` with a positive duration, and `nil` otherwise.
+
+## 24. Batch logbook: batch result — **decided**
+
+The "Resultado do lote" card of screen 05, derived by `batch.NewReport`
+(`ResultReport`). Nothing new is stored.
+
+- **Requires `FinalPoint`:** `ResultReport` reports planned vs. actual OG, FG,
+  ABV, ABW and apparent attenuation (`Comparison` fields). Actual ABV, ABW and
+  attenuation stay `nil` until a `FinalPoint` measurement is recorded; they do
+  not fall back to in-progress fermentation readings, which already live in
+  `FermentationReport`.
+- **OG fallback:** when `FinalPoint` is recorded without an `OriginalPoint`
+  measurement, actual strength is computed from the recipe's planned OG
+  (`stats.Gravity.Original`) while keeping `OriginalGravity.Actual` nil,
+  consistent with `FermentationReport` (item 18) and `log.finalGravity`
+  (item 20).
+- **Degenerate inputs guarded:** `alcohol.CalculateStrength` produces `NaN` at
+  OG = 1.000 and `±Inf` or invalid values at OG ≥ 1.775. `ResultReport` guards
+  `OG ≤ 1.000 || OG ≥ 1.775` and non-finite outputs, leaving actual strength
+  `nil` (as `BrewReport.Efficiency` does).
+- **App responsibilities:** formatting deltas (e.g., `+0,2 pp`) and rendering
+  the beer color swatch (from `Recipe.Stats().Color`) remain in the app
+  (item 17).

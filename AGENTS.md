@@ -92,10 +92,13 @@ database and bucket.
   volume, checked against `style.Style.Carbonation`), the packaging
   (`PackagingReport`: date and day Dn from `Batch.PackagedOn`, bottle and
   total packaged volumes, and losses falling back to the fermenter
-  measurement minus the packaged volume) and the conditioning
+  measurement minus the packaged volume), the conditioning
   (`ConditioningReport`: status, start/ready/end dates and days Dn, effective
   duration and temperature falling back to `Carbonation`, elapsed and remaining
-  days, and progress in `[0, 1]`)); none
+  days, and progress in `[0, 1]`) and the final batch result (`ResultReport`:
+  planned vs. actual OG, FG, ABV, ABW and apparent attenuation from the
+  original gravity — measured, else planned — and the recorded final-gravity
+  point)); none
   of it is stored.
 - `pkg/catalog`: the read-only catalog entries (`Style`, the BJCP sheet
   around a `style.Style`; `Hop`; `Fermentable`; `Yeast`, with its
