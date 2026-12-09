@@ -1,6 +1,7 @@
 # gobrew
 
 [![Go Version](https://img.shields.io/github/go-mod/go-version/alancesar/gobrew)](https://go.dev/)
+[![License](https://img.shields.io/github/license/alancesar/gobrew)](LICENSE)
 
 A homebrewing calculator library written in Go: immutable measurement types
 with unit conversions, and brewing formulas such as bitterness (IBU), gravity,
@@ -538,3 +539,10 @@ on the source or instrument, not on the system, and are left out.
   *Sr. Geladão* (<https://www.srgeladao.com.br/>) and the infographic
   *Cada um na sua*. Glasses recommended for each style, the `glassware`
   column of `seed/style_overrides.csv`.
+
+## License
+
+The source code of `gobrew` is licensed under the [MIT License](LICENSE).
+
+The catalog datasets in `seed/` are derived from third-party sources and remain
+subject to their original licenses and terms, listed in [References](#references).
