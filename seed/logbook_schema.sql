@@ -89,6 +89,15 @@
 --   losses_l      -> Losses, in liters; NULL falls back in the report to
 --                    fermenter volume minus packaged volume
 --   label         -> Label; empty when not given
+--
+-- batch_conditioning -> batch.Conditioning, at most one row per batch (the
+-- start date lives on batch.packaged_on):
+--   days          -> Days, target duration in days; NULL falls back in the
+--                    report to batch_carbonation.days
+--   temperature_c -> Temperature, in °C; NULL falls back in the report to
+--                    batch_carbonation.temperature_c for forced carbonation
+--   ended_on      -> EndedOn, explicit completion date; NULL when not ended
+--   notes         -> Notes; empty when not given
 
 BEGIN;
 
@@ -208,6 +217,15 @@ CREATE TABLE batch_packaging (
     CHECK (keg_volume_l IS NOT NULL OR bottle_count IS NOT NULL OR losses_l IS NOT NULL OR btrim(label) <> '')
 );
 
+CREATE TABLE batch_conditioning (
+    batch_id      BIGINT           PRIMARY KEY REFERENCES batch (id) ON DELETE CASCADE,
+    days          SMALLINT         CHECK (days > 0),
+    temperature_c DOUBLE PRECISION,
+    ended_on      DATE,
+    notes         TEXT             NOT NULL DEFAULT '',
+    CHECK (days IS NOT NULL OR temperature_c IS NOT NULL OR ended_on IS NOT NULL OR btrim(notes) <> '')
+);
+
 CREATE UNIQUE INDEX batch_measurement_point ON batch_measurement (batch_id, point) WHERE point IS NOT NULL;
 CREATE INDEX batch_measurement_batch ON batch_measurement (batch_id, taken_at);
 CREATE UNIQUE INDEX batch_event_pitch ON batch_event (batch_id) WHERE kind = 'pitch';
@@ -234,5 +252,9 @@ COMMENT ON COLUMN batch_packaging.bottle_count     IS 'Number of bottles filled;
 COMMENT ON COLUMN batch_packaging.bottle_size_l    IS 'Volume of each bottle, in liters; NULL when none';
 COMMENT ON COLUMN batch_packaging.losses_l         IS 'Packaging losses, in liters; NULL falls back in the report to fermenter volume minus packaged volume';
 COMMENT ON COLUMN batch_packaging.label            IS 'Batch label or code (e.g. PQ-07); empty when not given';
+COMMENT ON COLUMN batch_conditioning.days          IS 'Target conditioning duration in days; NULL falls back in the report to batch_carbonation.days';
+COMMENT ON COLUMN batch_conditioning.temperature_c IS 'Conditioning temperature, in °C; NULL falls back in the report to forced carbonation temperature';
+COMMENT ON COLUMN batch_conditioning.ended_on      IS 'Explicit conditioning completion day; NULL when not explicitly ended';
+COMMENT ON COLUMN batch_conditioning.notes         IS 'Conditioning notes; empty when not given';
 
 COMMIT;

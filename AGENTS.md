@@ -73,10 +73,12 @@ database and bucket.
   incidents (`Incident`: stage, time, title, description, severity, and
   its `Photo`s, each an object key and an image type in
   `batch.PhotoTypes`), the carbonation step (`Carbonation`: forced
-  carbonation in a keg or bottle priming, at most one per batch) and the
+  carbonation in a keg or bottle priming, at most one per batch), the
   packaging step (`Packaging`: keg volume, bottle count and size, optional
   losses and batch label, at most one per batch; the packaging date lives on
-  `Batch.PackagedOn`). `batch.NewReport` derives everything compared
+  `Batch.PackagedOn`) and the conditioning step (`Conditioning`: optional
+  target days, temperature, explicit completion date and notes, at most one per
+  batch; conditioning starts on `Batch.PackagedOn`). `batch.NewReport` derives everything compared
   with the recipe (planned vs. actual, efficiency so far, steps done; the
   fermentation readings corrected, attenuation and ABV so far, temperature
   against the yeast's range or the target of an event in progress, the
@@ -87,10 +89,13 @@ database and bucket.
   carbonation (`CarbonationReport`: dissolved CO₂ volumes for forced
   carbonation, or residual CO₂ and priming sugar mass for priming, with
   fallbacks for omitted elevation, highest fermentation temperature and
-  volume, checked against `style.Style.Carbonation`) and the packaging
+  volume, checked against `style.Style.Carbonation`), the packaging
   (`PackagingReport`: date and day Dn from `Batch.PackagedOn`, bottle and
   total packaged volumes, and losses falling back to the fermenter
-  measurement minus the packaged volume)); none
+  measurement minus the packaged volume) and the conditioning
+  (`ConditioningReport`: status, start/ready/end dates and days Dn, effective
+  duration and temperature falling back to `Carbonation`, elapsed and remaining
+  days, and progress in `[0, 1]`)); none
   of it is stored.
 - `pkg/catalog`: the read-only catalog entries (`Style`, the BJCP sheet
   around a `style.Style`; `Hop`; `Fermentable`; `Yeast`, with its
@@ -110,7 +115,7 @@ database and bucket.
   `recipe.Filter` (search by the name of the recipe, its style or BJCP code,
   or an ingredient; the style's slug). `Logbook` saves and
   deletes the steps, hop and misc additions, measurements, events, incidents,
-  carbonation and packaging of a
+  carbonation, packaging and conditioning of a
   batch, and `Logbook.Report` builds its report with the recipe version it
   brews. Photos go through `PhotoStorage`: the app never sends the file to
   the backend. `Logbook.RequestPhotoUpload` returns a key
@@ -137,7 +142,7 @@ database and bucket.
   `INSERT`; zero dates are NULL. `LogbookRepository` stores the log in
   `batch_step`, `batch_hop_addition`, `batch_misc_addition`, `batch_measurement`,
   `batch_event`, `batch_incident`, `batch_incident_photo`,
-  `batch_carbonation` and `batch_packaging`, deleted with
+  `batch_carbonation`, `batch_packaging` and `batch_conditioning`, deleted with
   the batch; a measurement value not measured is NULL (0 °C is a value). Each recipe version is its own `recipe`
   row: `origin_id` is NULL in version 1 and read back as
   `COALESCE(origin_id, id)`. `CatalogRepository` reads the seeded catalogs;

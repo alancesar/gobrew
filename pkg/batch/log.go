@@ -105,6 +105,9 @@ type (
 		Carbonation *Carbonation
 		// Packaging is how the batch was packaged; nil while not recorded.
 		Packaging *Packaging
+		// Conditioning is how the batch was conditioned after packaging; nil
+		// while not recorded.
+		Conditioning *Conditioning
 	}
 
 	// StepLog records when a brew-day step started and was completed. A

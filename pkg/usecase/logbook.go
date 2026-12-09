@@ -82,6 +82,12 @@ type (
 		// DeletePackaging removes the packaging of the batch, or returns an
 		// error wrapping [ErrNotFound].
 		DeletePackaging(ctx context.Context, batchID int64) error
+		// SaveConditioning stores the conditioning of the batch, replacing any
+		// existing one.
+		SaveConditioning(ctx context.Context, batchID int64, c batch.Conditioning) error
+		// DeleteConditioning removes the conditioning of the batch, or returns
+		// an error wrapping [ErrNotFound].
+		DeleteConditioning(ctx context.Context, batchID int64) error
 	}
 
 	// Logbook records what happens to a batch and compares it with its
@@ -498,6 +504,31 @@ func (u *Logbook) SavePackaging(ctx context.Context, batchID int64, p batch.Pack
 func (u *Logbook) DeletePackaging(ctx context.Context, batchID int64) error {
 	if err := u.logs.DeletePackaging(ctx, batchID); err != nil {
 		return fmt.Errorf("delete packaging of batch %d: %w", batchID, err)
+	}
+
+	return nil
+}
+
+// SaveConditioning validates the conditioning and stores it, replacing any
+// existing one. It returns the error of [batch.Conditioning.Validate], or an
+// error wrapping [ErrNotFound].
+func (u *Logbook) SaveConditioning(ctx context.Context, batchID int64, c batch.Conditioning) error {
+	if err := c.Validate(); err != nil {
+		return err
+	}
+
+	if err := u.logs.SaveConditioning(ctx, batchID, c); err != nil {
+		return fmt.Errorf("save conditioning of batch %d: %w", batchID, err)
+	}
+
+	return nil
+}
+
+// DeleteConditioning removes the conditioning of the batch, or returns an
+// error wrapping [ErrNotFound].
+func (u *Logbook) DeleteConditioning(ctx context.Context, batchID int64) error {
+	if err := u.logs.DeleteConditioning(ctx, batchID); err != nil {
+		return fmt.Errorf("delete conditioning of batch %d: %w", batchID, err)
 	}
 
 	return nil

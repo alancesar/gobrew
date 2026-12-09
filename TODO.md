@@ -694,3 +694,30 @@ The "3 · Envasar" card of screen 05 (`batch.Packaging`), stored in
   `fermenter − TotalVolume` from the `FermenterPoint` measurement when present
   and non-negative; it never falls back to the recipe's planned `BatchSize` and
   never reports negative losses.
+
+## 23. Batch logbook: conditioning — **decided**
+
+The "Condicionamento" card of screen 05 (`batch.Conditioning`), stored in
+`batch_conditioning` and reported by `batch.NewReport` (`ConditioningReport`).
+
+- **Single source of truth for the start date:** conditioning begins on
+  `Batch.PackagedOn`, which already drives `Batch.Status` (`conditioning`).
+  `batch_conditioning` does not duplicate it.
+- **One conditioning record per batch:** keyed by `batch_id`
+  (`SaveConditioning` / `DeleteConditioning`), holding optional target duration
+  (`Days`), optional conditioning temperature (`Temperature`), optional explicit
+  completion day (`EndedOn`, midnight UTC via `batch.Date`) and optional notes
+  (`Notes`). At least one of them must be set.
+- **Fallbacks from carbonation:** when `Conditioning.Days` is zero,
+  `ConditioningReport.Days` falls back to `Carbonation.Days` when positive.
+  When `Conditioning.Temperature` is nil, `ConditioningReport.Temperature`
+  falls back to `Carbonation.Temperature` for forced carbonation only (for
+  bottle priming, `Carbonation.Temperature` is the highest fermentation
+  temperature used to estimate residual CO₂, not the conditioning temperature).
+- **Automatic and explicit completion:** `ConditioningReport.Status` becomes
+  `done` as soon as `Conditioning.EndedOn` is set, `Batch.CompletedOn` is set,
+  or `now` reaches `ReadyOn` (`PackagedOn + Days`). Without an explicit
+  `EndedOn`, the effective `EndedOn` is the earlier of `ReadyOn` and
+  `Batch.CompletedOn` so historical reports stop advancing once conditioning
+  finishes. `Progress` is `1.0` when `done`, `ElapsedDays / Days` while
+  `current` with a positive duration, and `nil` otherwise.
