@@ -40,10 +40,10 @@ run `npx skills install` after cloning to restore them into
 | `pkg/usecase`     | Use cases that validate and store recipes, equipment profiles and batches (create, get, list, update, delete), with the repository interfaces. A recipe used by a batch is not changed: an update stores its next version. |
 | `internal/repository/postgres` | PostgreSQL repositories for the use cases, with sqlx and the pgx driver.                        |
 | `seed/`           | PostgreSQL schema and data for the style, hop, fermentable, yeast and glassware catalogs, and the schema for equipment profiles, recipes and batches. |
-| `cmd/stylegen`    | Generator of `seed/style_insert.sql` from the BJCP guidelines and `seed/style_overrides.csv` (see its doc comment). |
-| `cmd/fermentablegen` | Generator of `seed/fermentable_insert.sql` from Brewer's Friend's fermentables table, extracted into `seed/fermentable_pages.csv` (see its doc comment). |
-| `cmd/hopgen`      | Generator of `seed/hop_insert.sql` from beer-analytics' hop pages, extracted into `seed/hop_pages.csv`, with its `hops.csv` and `flavors.csv` (see its doc comment). |
-| `cmd/yeastgen`    | Generator of `seed/yeast_insert.sql` from beer-analytics' yeast pages, extracted into `seed/yeast_pages.csv` (see its doc comment). |
+| `cmd/stylegen`    | Generator of `seed/style_insert.sql` from the BJCP guidelines and `seed/style_overrides.csv` (see [Catalog ingestion](#catalog-ingestion)). |
+| `cmd/fermentablegen` | Generator of `seed/fermentable_insert.sql` from Brewer's Friend's fermentables table, extracted into `seed/fermentable_pages.csv` (see [Catalog ingestion](#catalog-ingestion)). |
+| `cmd/hopgen`      | Generator of `seed/hop_insert.sql` from beer-analytics' hop pages, extracted into `seed/hop_pages.csv`, with its `hops.csv` and `flavors.csv` (see [Catalog ingestion](#catalog-ingestion)). |
+| `cmd/yeastgen`    | Generator of `seed/yeast_insert.sql` from beer-analytics' yeast pages, extracted into `seed/yeast_pages.csv` (see [Catalog ingestion](#catalog-ingestion)). |
 | `internal/layout`, `cmd/layout` | Analyzer for the file layout golangci-lint does not check: declaration order, constructor names and entities in `entity.go` (run by `make lint`). |
 
 ## Gravity
@@ -502,6 +502,149 @@ There is no imperial system: the formulas use US units, and imperial volumes
 remain available in `volume`. Color (SRM, EBC) and density (SG, Brix) depend
 on the source or instrument, not on the system, and are left out.
 
+## Catalog ingestion
+
+The catalog seed files (`seed/*_insert.sql`) are generated from external
+sources by four CLI tools under `cmd/`. Do not edit the generated SQL files by
+hand: update the snapshot or override CSV and re-run the generator. Known
+data-quality quirks in the upstream sources are documented in
+[seed/TODO.md](seed/TODO.md).
+
+| Catalog      | Generator            | External source                               | Committed CSV(s)           | Generated SQL                 |
+|--------------|----------------------|-----------------------------------------------|----------------------------|-------------------------------|
+| Styles       | `cmd/stylegen`       | BJCP 2021 Style Guidelines PDF                | `seed/style_overrides.csv` | `seed/style_insert.sql`       |
+| Fermentables | `cmd/fermentablegen` | Brewer's Friend fermentables HTML table       | `seed/fermentable_pages.csv` | `seed/fermentable_insert.sql` |
+| Hops         | `cmd/hopgen`         | beer-analytics hop pages + `hops.csv` / `flavors.csv` | `seed/hop_pages.csv` | `seed/hop_insert.sql`         |
+| Yeasts       | `cmd/yeastgen`       | beer-analytics yeast pages + `/yeasts/` index | `seed/yeast_pages.csv`     | `seed/yeast_insert.sql`       |
+
+Store temporary downloads (PDF, HTML pages and upstream CSVs) outside the
+repository (for example in `/tmp/gobrew-ingest`) and run every `go run` command
+from the repository root.
+
+### Styles (BJCP 2021)
+
+`cmd/stylegen` reads the text extracted from the BJCP 2021 Style Guidelines PDF
+and joins it with `seed/style_overrides.csv`, which holds the columns the
+guidelines do not provide: stable `slug`, ISO 3166-1 alpha-3 `country`,
+recommended `glassware`, and target `carbonation_min` / `carbonation_max`
+(volumes of CO₂).
+
+Extract the PDF text with `tools/pdftext.py` (PyMuPDF) via `uv`, then generate
+`seed/style_insert.sql`:
+
+```sh
+mkdir -p /tmp/gobrew-ingest
+curl -fsSL -o /tmp/gobrew-ingest/2021_Guidelines_Beer_1.25.pdf \
+  https://www.bjcp.org/wp-content/uploads/2025/02/2021_Guidelines_Beer_1.25.pdf
+uv run tools/pdftext.py \
+  /tmp/gobrew-ingest/2021_Guidelines_Beer_1.25.pdf \
+  /tmp/gobrew-ingest/guidelines.txt
+go run ./cmd/stylegen -text /tmp/gobrew-ingest/guidelines.txt
+```
+
+Without `uv run`, create a local virtual environment once:
+
+```sh
+uv venv --python 3.14 .venv
+uv pip install --python .venv "pymupdf~=2.2"
+.venv/bin/python tools/pdftext.py \
+  /tmp/gobrew-ingest/2021_Guidelines_Beer_1.25.pdf \
+  /tmp/gobrew-ingest/guidelines.txt
+```
+
+Optional flags: `-overrides` (default `seed/style_overrides.csv`) and `-out`
+(default `seed/style_insert.sql`).
+
+### Fermentables (Brewer's Friend)
+
+Save Brewer's Friend's fermentables table page as HTML (for example
+`/tmp/gobrew-ingest/fermentables.html`), extract it into
+`seed/fermentable_pages.csv`, and generate `seed/fermentable_insert.sql`:
+
+```sh
+# 1. Refresh the CSV snapshot from a newly saved HTML page
+go run ./cmd/fermentablegen extract -html /tmp/gobrew-ingest/fermentables.html
+
+# 2. Generate seed/fermentable_insert.sql (run this alone to rebuild from the committed CSV)
+go run ./cmd/fermentablegen
+```
+
+Optional flags: `-out` on `extract` (default `seed/fermentable_pages.csv`);
+`-pages` (default `seed/fermentable_pages.csv`) and `-out` (default
+`seed/fermentable_insert.sql`) on generate.
+
+### Hops (beer-analytics)
+
+`cmd/hopgen` combines the scraped hop pages (`seed/hop_pages.csv`) with
+`hops.csv` (countries) and `flavors.csv` (flavor categories) from the
+`scheb/beer-analytics` repository.
+
+```sh
+# 1. (Optional) Refresh seed/hop_pages.csv from the live sitemap
+mkdir -p /tmp/gobrew-ingest/hop-pages
+curl -s https://www.beer-analytics.com/sitemap.xml |
+  grep -oE 'https://www.beer-analytics.com/hops/(aroma|bittering|dual-purpose)/[^/<]+/' |
+  while read -r u; do
+    curl -s "$u" -o "/tmp/gobrew-ingest/hop-pages/$(basename "$u").html"
+    sleep 1
+  done
+go run ./cmd/hopgen extract -pages /tmp/gobrew-ingest/hop-pages
+
+# 2. Download countries and flavor categories, then generate seed/hop_insert.sql
+curl -fsSL -o /tmp/gobrew-ingest/hops.csv \
+  https://raw.githubusercontent.com/scheb/beer-analytics/main/recipe_db/data/hops.csv
+curl -fsSL -o /tmp/gobrew-ingest/flavors.csv \
+  https://raw.githubusercontent.com/scheb/beer-analytics/main/recipe_db/data/flavors.csv
+go run ./cmd/hopgen \
+  -csv /tmp/gobrew-ingest/hops.csv \
+  -flavors /tmp/gobrew-ingest/flavors.csv
+```
+
+Optional flags: `-out` on `extract` (default `seed/hop_pages.csv`); `-pages`
+(default `seed/hop_pages.csv`) and `-out` (default `seed/hop_insert.sql`) on
+generate.
+
+### Yeasts (beer-analytics)
+
+`cmd/yeastgen` extracts the individual yeast pages together with the `/yeasts/`
+index page (which provides alternative search names) into
+`seed/yeast_pages.csv`, then writes `seed/yeast_insert.sql`:
+
+```sh
+# 1. (Optional) Refresh seed/yeast_pages.csv from the live sitemap and yeast index
+mkdir -p /tmp/gobrew-ingest/yeast-pages
+curl -s https://www.beer-analytics.com/sitemap.xml |
+  grep -oE 'https://www.beer-analytics.com/yeasts/(ale|lager|wheat|brett-bacteria|wine-cider)/[^/<]+/' |
+  while read -r u; do
+    curl -s "$u" -o "/tmp/gobrew-ingest/yeast-pages/$(basename "$u").html"
+    sleep 1
+  done
+curl -s https://www.beer-analytics.com/yeasts/ -o /tmp/gobrew-ingest/yeasts.html
+go run ./cmd/yeastgen extract \
+  -pages /tmp/gobrew-ingest/yeast-pages \
+  -index /tmp/gobrew-ingest/yeasts.html
+
+# 2. Generate seed/yeast_insert.sql (run this alone to rebuild from the committed CSV)
+go run ./cmd/yeastgen
+```
+
+Optional flags: `-out` on `extract` (default `seed/yeast_pages.csv`); `-pages`
+(default `seed/yeast_pages.csv`) and `-out` (default `seed/yeast_insert.sql`)
+on generate.
+
+### Loading the seed into PostgreSQL
+
+`docker-compose.yml` mounts `seed/*.sql` into `/docker-entrypoint-initdb.d`,
+which PostgreSQL executes only when initializing an empty data volume. After
+regenerating any seed file (or changing a schema), recreate the volume and run
+the integration tests to verify the load:
+
+```sh
+make db-down
+make db-up
+make test-integration
+```
+
 ## References
 
 - Ray Daniels, *Designing Great Beers: The Ultimate Guide to Brewing Classic
@@ -539,6 +682,10 @@ on the source or instrument, not on the system, and are left out.
   *Sr. Geladão* (<https://www.srgeladao.com.br/>) and the infographic
   *Cada um na sua*. Glasses recommended for each style, the `glassware`
   column of `seed/style_overrides.csv`.
+- *BeerSmith*, *Brewer's Friend* and John Palmer (*How to Brew*) carbonation by
+  style tables, cross-checked with the BJCP 2021 *Mouthfeel* descriptions.
+  Target carbonation ranges (`carbonation_min`, `carbonation_max`, in volumes
+  of CO₂) in `seed/style_overrides.csv`.
 
 ## License
 
