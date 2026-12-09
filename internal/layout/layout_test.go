@@ -11,5 +11,5 @@ import (
 func TestAnalyzer(t *testing.T) {
 	t.Parallel()
 
-	analysistest.Run(t, analysistest.TestData(), layout.Analyzer, "a", "entity", "widget")
+	analysistest.Run(t, analysistest.TestData(), layout.Analyzer, "a", "entity", "store", "widget")
 }

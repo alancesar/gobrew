@@ -7,6 +7,7 @@ import (
 
 	"github.com/jmoiron/sqlx"
 
+	"gobrew/internal/repository/postgres/entity"
 	"gobrew/pkg/batch"
 )
 
@@ -51,7 +52,7 @@ func (r *BatchRepository) Create(ctx context.Context, b batch.Batch) (id int64, 
 		       CAST(:wort_correction AS DOUBLE PRECISION)
 		FROM batch
 		WHERE recipe_id = :recipe_id
-		RETURNING id, number`, newBatchRow(b))
+		RETURNING id, number`, entity.NewBatch(b))
 	if err != nil {
 		return 0, 0, fmt.Errorf("bind batch: %w", err)
 	}
@@ -71,12 +72,12 @@ func (r *BatchRepository) Create(ctx context.Context, b batch.Batch) (id int64, 
 // Get returns the batch with the ID, or an error wrapping
 // [usecase.ErrNotFound].
 func (r *BatchRepository) Get(ctx context.Context, id int64) (batch.Batch, error) {
-	var row batchRow
+	var row entity.Batch
 	if err := r.db.GetContext(ctx, &row, selectBatch+" WHERE id = $1", id); err != nil {
 		return batch.Batch{}, fmt.Errorf("select batch: %w", notFound(err))
 	}
 
-	return row.toDomain(), nil
+	return row.ToDomain(), nil
 }
 
 // List returns every batch, ordered by ID.
@@ -99,7 +100,7 @@ func (r *BatchRepository) Update(ctx context.Context, b batch.Batch) error {
 		    completed_on = :completed_on, notes = :notes, ingredients_bought = :ingredients_bought,
 		    starter_ready = :starter_ready, estimated_cost_cents = :estimated_cost_cents,
 		    wort_correction = :wort_correction, updated_at = now()
-		WHERE id = :id`, newBatchRow(b))
+		WHERE id = :id`, entity.NewBatch(b))
 	if err != nil {
 		return fmt.Errorf("update batch: %w", err)
 	}
@@ -128,14 +129,14 @@ func (r *BatchRepository) Delete(ctx context.Context, id int64) error {
 
 // list returns the batches the query selects.
 func (r *BatchRepository) list(ctx context.Context, query string, args ...any) ([]batch.Batch, error) {
-	var rows []batchRow
+	var rows []entity.Batch
 	if err := r.db.SelectContext(ctx, &rows, query, args...); err != nil {
 		return nil, fmt.Errorf("select batches: %w", err)
 	}
 
 	batches := make([]batch.Batch, len(rows))
 	for i, row := range rows {
-		batches[i] = row.toDomain()
+		batches[i] = row.ToDomain()
 	}
 
 	return batches, nil

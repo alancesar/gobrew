@@ -120,7 +120,9 @@ database and bucket.
   `ListGlassware` and `DefaultGlassware`
   (the glass of a recipe without a style).
 - `internal/repository/postgres`: the repositories, with sqlx on the pgx
-  `database/sql` driver. Values are stored in liters, grams, °C, bar and °L;
+  `database/sql` driver; schema-shaped database entities live in
+  `internal/repository/postgres/entity` (one file per entity in `snake_case`).
+  Values are stored in liters, grams, °C, bar and °L;
   zero optional values (post-boil volume, yeast amount, starter, maltster,
   country) are NULL. A recipe refers to its style by `style.Style.Slug` and
   reads the style's ranges back; fermentables, hops and the yeast refer to
@@ -238,10 +240,11 @@ Paper MCP tools to read them when a feature depends on a screen.
   5. methods, exported then unexported;
   6. functions, exported then unexported.
 
-  Entities, structs with a field tagged `db` or `gorm`, are declared in the
-  package's `entity.go` with their constructors and methods, and
-  `entity.go` declares nothing else (test files are exempt). Keep those
-  conversions pure: database lookups belong in the repository.
+  Entities, structs with a field tagged `db` or `gorm`, are declared in
+  package `entity`, each in a file of its own named after it in `snake_case`
+  (e.g., `BatchEvent` in `batch_event.go`), together with its constructors
+  and methods (test files are exempt). Keep those conversions pure: database
+  lookups belong in the repository.
 
   `decorder`, `grouper` and `funcorder` (golangci-lint) and `layout`
   check all of it but the blank lines between constant groups.
