@@ -168,8 +168,22 @@ charts (TODO.md, item 17).
   expected FG, from the pitch time, with the day it is done
   (`FermentationReport.Projection`, `DoneBy`), and the event bands from the
   events' days. The app draws it.
-- **Maturation** (optional): racking, barrel, additions (fruit, coffee,
-  vanilla), pH for sour beers.
+- ✅ **Maturation** (optional): `batch.Maturation` records vessel/racking
+  (`primary`, `secondary` or `barrel`), wood barrel details (`Barrel`, for
+  `barrel` only), start date (`StartedOn`), target duration (`Days`),
+  temperature, explicit completion date (`EndedOn`) and notes, at most one per
+  batch, stored in `batch_maturation` via `Logbook.SaveMaturation` and
+  `DeleteMaturation`. `batch.MaturationAddition` records fruit, coffee,
+  vanilla, oak or other additions during maturation (either linked to a
+  `recipe.SecondaryMisc` by index or ad hoc, with `AddedAt`, optional
+  `RemovedAt` and notes), stored in `batch_maturation_addition` via
+  `AddMaturationAddition`, `UpdateMaturationAddition` and
+  `DeleteMaturationAddition`. `MaturationReport` derives `Active`, `Status`
+  (`pending`, `current`, `done` once `EndedOn` or `Batch.PackagedOn` is set),
+  timeline dates/days/progress, resolved additions with contact days,
+  maturation-stage gravity readings (corrected like fermentation readings), pH
+  readings for sour beers (`PHReadings`, latest `PH`) and maturation
+  temperature against target ±1 °C.
 - ✅ **Incidents** ("Ocorrências"): `batch.Incident`, with a stage, a time
   (the day Dn is derived, `Report.Incidents`), a title, a description, a
   severity (low, medium, high) and any number of photos (`batch.Photo`). The
@@ -259,9 +273,10 @@ charts (TODO.md, item 17).
    target vol CO₂ ranges), packaging (keg volume, bottles × size, losses and
    batch label), conditioning (progress, duration, temperature, end date and
    notes), batch result (planned vs. actual OG → FG, ABV, ABW and apparent
-   attenuation) and tasting (criteria scores in `[0, 5]`, overall score
-   override or mean, tasting date, impressions and next-time notes). Only the
-   optional maturation card remains in section 3.
+   attenuation), tasting (criteria scores in `[0, 5]`, overall score
+   override or mean, tasting date, impressions and next-time notes) and
+   optional maturation (racking/vessel, wood barrel, additions and sour pH
+   tracking). Nothing open in sections 2 or 3.
 3. API, then the web and mobile app.
 
 ## Code review: what can be fixed in code

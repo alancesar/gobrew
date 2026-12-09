@@ -70,6 +70,18 @@ func TestLogbookRepository_UnknownBatch(t *testing.T) {
 		t.Errorf("CreateEvent(-1) error = %v, want %v", err, usecase.ErrNotFound)
 	}
 
+	if err := repository.SaveMaturation(ctx, -1, batch.Maturation{Days: 14}); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("SaveMaturation(-1) error = %v, want %v", err, usecase.ErrNotFound)
+	}
+
+	if err := repository.DeleteMaturation(ctx, -1); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("DeleteMaturation(-1) error = %v, want %v", err, usecase.ErrNotFound)
+	}
+
+	if _, err := repository.CreateMaturationAddition(ctx, -1, batch.MaturationAddition{Name: "Baunilha", AddedAt: brewTime(12, 0)}); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("CreateMaturationAddition(-1) error = %v, want %v", err, usecase.ErrNotFound)
+	}
+
 	if err := repository.SaveConditioning(ctx, -1, batch.Conditioning{Days: 7}); !errors.Is(err, usecase.ErrNotFound) {
 		t.Errorf("SaveConditioning(-1) error = %v, want %v", err, usecase.ErrNotFound)
 	}

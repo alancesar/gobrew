@@ -40,6 +40,12 @@ func (l *logs) Get(ctx context.Context, batchID int64) (batch.Log, error) {
 		incidents[i] = inc
 	}
 
+	var maturation *batch.Maturation
+	if log.Maturation != nil {
+		m := *log.Maturation
+		maturation = &m
+	}
+
 	var carb *batch.Carbonation
 	if log.Carbonation != nil {
 		c := *log.Carbonation
@@ -65,16 +71,18 @@ func (l *logs) Get(ctx context.Context, batchID int64) (batch.Log, error) {
 	}
 
 	return batch.Log{
-		Steps:         slices.Clone(log.Steps),
-		HopAdditions:  slices.Clone(log.HopAdditions),
-		MiscAdditions: slices.Clone(log.MiscAdditions),
-		Measurements:  slices.Clone(log.Measurements),
-		Events:        slices.Clone(log.Events),
-		Incidents:     incidents,
-		Carbonation:   carb,
-		Packaging:     pkg,
-		Conditioning:  cond,
-		Tasting:       tasting,
+		Steps:               slices.Clone(log.Steps),
+		HopAdditions:        slices.Clone(log.HopAdditions),
+		MiscAdditions:       slices.Clone(log.MiscAdditions),
+		Measurements:        slices.Clone(log.Measurements),
+		Events:              slices.Clone(log.Events),
+		Maturation:          maturation,
+		MaturationAdditions: slices.Clone(log.MaturationAdditions),
+		Incidents:           incidents,
+		Carbonation:         carb,
+		Packaging:           pkg,
+		Conditioning:        cond,
+		Tasting:             tasting,
 	}, nil
 }
 
@@ -234,6 +242,75 @@ func (l *logs) DeleteEvent(ctx context.Context, batchID, id int64) error {
 	n := len(log.Events)
 	if log.Events = slices.DeleteFunc(log.Events, func(x batch.Event) bool { return x.ID == id }); len(log.Events) == n {
 		return fmt.Errorf("event %d: %w", id, usecase.ErrNotFound)
+	}
+
+	return nil
+}
+
+func (l *logs) SaveMaturation(ctx context.Context, batchID int64, m batch.Maturation) error {
+	log, err := l.log(ctx, batchID)
+	if err != nil {
+		return err
+	}
+
+	log.Maturation = &m
+
+	return nil
+}
+
+func (l *logs) DeleteMaturation(ctx context.Context, batchID int64) error {
+	log, err := l.log(ctx, batchID)
+	if err != nil {
+		return err
+	}
+
+	if log.Maturation == nil {
+		return fmt.Errorf("maturation of batch %d: %w", batchID, usecase.ErrNotFound)
+	}
+
+	log.Maturation = nil
+
+	return nil
+}
+
+func (l *logs) CreateMaturationAddition(ctx context.Context, batchID int64, a batch.MaturationAddition) (int64, error) {
+	log, err := l.log(ctx, batchID)
+	if err != nil {
+		return 0, err
+	}
+
+	l.next++
+	a.ID = l.next
+	log.MaturationAdditions = append(log.MaturationAdditions, a)
+
+	return a.ID, nil
+}
+
+func (l *logs) UpdateMaturationAddition(ctx context.Context, batchID int64, a batch.MaturationAddition) error {
+	log, err := l.log(ctx, batchID)
+	if err != nil {
+		return err
+	}
+
+	i := slices.IndexFunc(log.MaturationAdditions, func(x batch.MaturationAddition) bool { return x.ID == a.ID })
+	if i < 0 {
+		return fmt.Errorf("maturation addition %d: %w", a.ID, usecase.ErrNotFound)
+	}
+
+	log.MaturationAdditions[i] = a
+
+	return nil
+}
+
+func (l *logs) DeleteMaturationAddition(ctx context.Context, batchID, id int64) error {
+	log, err := l.log(ctx, batchID)
+	if err != nil {
+		return err
+	}
+
+	n := len(log.MaturationAdditions)
+	if log.MaturationAdditions = slices.DeleteFunc(log.MaturationAdditions, func(x batch.MaturationAddition) bool { return x.ID == id }); len(log.MaturationAdditions) == n {
+		return fmt.Errorf("maturation addition %d: %w", id, usecase.ErrNotFound)
 	}
 
 	return nil
@@ -458,6 +535,7 @@ func logbook(t *testing.T) (*usecase.Logbook, batch.Batch, *photos) {
 	rec.Misc = []recipe.Misc{
 		{Name: "Whirlfloc", Type: recipe.FiningMisc, Use: recipe.BoilMisc, Amount: 1, Unit: recipe.ItemMisc, Time: 15},
 		{Name: "Gypsum", Type: recipe.WaterAgentMisc, Use: recipe.MashMisc, Amount: 5, Unit: recipe.GramMisc, Time: 60},
+		{Name: "Baunilha", Type: recipe.FlavorMisc, Use: recipe.SecondaryMisc, Amount: 2, Unit: recipe.ItemMisc, Time: 14},
 	}
 
 	stored, err := usecase.NewRecipe(recipeRepository).Create(ctx, rec)
