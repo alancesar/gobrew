@@ -48,6 +48,31 @@ func TestCatalogRepository_GetStyle(t *testing.T) {
 	}
 }
 
+func TestCatalogRepository_GetStyle_Carbonation(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	uc := usecase.NewCatalog(postgres.NewCatalogRepository(open(t)))
+
+	apa, err := uc.GetStyle(ctx, "american-pale-ale")
+	if err != nil {
+		t.Fatalf("GetStyle(american-pale-ale) error = %v", err)
+	}
+
+	if apa.Carbonation == nil || apa.Carbonation.Min != 2.2 || apa.Carbonation.Max != 2.7 {
+		t.Errorf("GetStyle(american-pale-ale) carbonation = %+v, want 2.2–2.7", apa.Carbonation)
+	}
+
+	brett, err := uc.GetStyle(ctx, "brett-beer")
+	if err != nil {
+		t.Fatalf("GetStyle(brett-beer) error = %v", err)
+	}
+
+	if brett.Carbonation != nil {
+		t.Errorf("GetStyle(brett-beer) carbonation = %+v, want nil", brett.Carbonation)
+	}
+}
+
 func TestCatalogRepository_ListStyles(t *testing.T) {
 	t.Parallel()
 

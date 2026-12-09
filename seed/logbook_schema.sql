@@ -69,6 +69,17 @@
 --                   (batches/{batch}/incidents/{incident}/{random}{ext})
 --   content_type -> ContentType, an image type
 --   uploaded_at  -> UploadedAt
+--
+-- batch_carbonation -> batch.Carbonation, at most one row per batch:
+--   method         -> Method (forced, priming)
+--   pressure_bar   -> Pressure, in bar; forced only
+--   temperature_c  -> Temperature, in °C; beer temperature for forced,
+--                     optional highest fermentation temperature for priming
+--   elevation_m    -> Elevation, in meters; optional override for forced
+--   target_volumes -> TargetVolumes, in vol CO₂; priming only
+--   sugar          -> Sugar (sucrose, dextrose); priming only
+--   volume_l       -> Volume, in liters; optional override for priming
+--   days           -> Days; NULL when not given
 
 BEGIN;
 
@@ -151,6 +162,32 @@ CREATE TABLE batch_incident_photo (
     uploaded_at  TIMESTAMPTZ NOT NULL
 );
 
+CREATE TABLE batch_carbonation (
+    batch_id       BIGINT           PRIMARY KEY REFERENCES batch (id) ON DELETE CASCADE,
+    method         TEXT             NOT NULL CHECK (method IN ('forced', 'priming')),
+    pressure_bar   DOUBLE PRECISION CHECK (pressure_bar >= 0),
+    temperature_c  DOUBLE PRECISION,
+    elevation_m    DOUBLE PRECISION,
+    target_volumes DOUBLE PRECISION CHECK (target_volumes > 0),
+    sugar          TEXT             CHECK (sugar IN ('sucrose', 'dextrose')),
+    volume_l       DOUBLE PRECISION CHECK (volume_l > 0),
+    days           SMALLINT         CHECK (days > 0),
+    CHECK (
+        (method = 'forced'
+            AND pressure_bar IS NOT NULL
+            AND temperature_c IS NOT NULL
+            AND target_volumes IS NULL
+            AND sugar IS NULL
+            AND volume_l IS NULL)
+        OR
+        (method = 'priming'
+            AND target_volumes IS NOT NULL
+            AND sugar IS NOT NULL
+            AND pressure_bar IS NULL
+            AND elevation_m IS NULL)
+    )
+);
+
 CREATE UNIQUE INDEX batch_measurement_point ON batch_measurement (batch_id, point) WHERE point IS NOT NULL;
 CREATE INDEX batch_measurement_batch ON batch_measurement (batch_id, taken_at);
 CREATE UNIQUE INDEX batch_event_pitch ON batch_event (batch_id) WHERE kind = 'pitch';
@@ -165,5 +202,12 @@ COMMENT ON COLUMN batch_measurement.gravity    IS 'Reading in gravity_unit: SG f
 COMMENT ON COLUMN batch_event.start_day        IS 'Planned first day Dn, from the brew day (D0)';
 COMMENT ON COLUMN batch_event.hop_index        IS 'Index of the dry hop in the recipe the batch brews, from 0';
 COMMENT ON COLUMN batch_incident_photo.object_key IS 'Name of the photo in the object storage bucket';
+COMMENT ON COLUMN batch_carbonation.pressure_bar   IS 'Regulator gauge pressure, in bar (forced carbonation only)';
+COMMENT ON COLUMN batch_carbonation.temperature_c  IS 'Beer temperature for forced carbonation, or highest fermentation temperature for priming, in °C';
+COMMENT ON COLUMN batch_carbonation.elevation_m    IS 'Elevation override for forced carbonation, in meters; NULL uses the recipe equipment elevation';
+COMMENT ON COLUMN batch_carbonation.target_volumes IS 'Target dissolved CO₂, in volumes (priming only)';
+COMMENT ON COLUMN batch_carbonation.sugar          IS 'Priming sugar: sucrose or dextrose (priming only)';
+COMMENT ON COLUMN batch_carbonation.volume_l       IS 'Beer volume override for priming, in liters; NULL uses the fermenter measurement or recipe batch size';
+COMMENT ON COLUMN batch_carbonation.days           IS 'Carbonation or conditioning duration in days; NULL when not given';
 
 COMMIT;

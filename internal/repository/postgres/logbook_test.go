@@ -12,10 +12,13 @@ import (
 	"gobrew/pkg/batch"
 	"gobrew/pkg/measure/density"
 	"gobrew/pkg/measure/mass"
+	"gobrew/pkg/measure/pressure"
 	"gobrew/pkg/measure/temperature"
 	"gobrew/pkg/measure/volume"
 	"gobrew/pkg/recipe"
+	"gobrew/pkg/recipe/carbonation"
 	"gobrew/pkg/recipe/hop"
+	"gobrew/pkg/recipe/style"
 	"gobrew/pkg/usecase"
 )
 
@@ -417,6 +420,83 @@ func TestLogbookRepository_Photos(t *testing.T) {
 	}
 }
 
+func TestLogbookRepository_Carbonation(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	uc, _, b := logbookOf(t)
+
+	forced := batch.Carbonation{
+		Method:      batch.ForcedCarbonation,
+		Pressure:    new(pressure.NewInBar(0.83)),
+		Temperature: new(temperature.NewInCelsius(4)),
+		Elevation:   new(760.0),
+		Days:        7,
+	}
+	saveCarbonation(t, uc, b.ID, forced)
+	assertCarbonation(t, getLog(t, uc, b.ID).Carbonation, forced)
+
+	rep, err := uc.Report(ctx, b.ID, brewTime(12, 0))
+	if err != nil {
+		t.Fatalf("Report() error = %v", err)
+	}
+
+	if rep.Carbonation.StyleTarget == nil || rep.Carbonation.StyleTarget.Min != 2.2 ||
+		rep.Carbonation.StyleTarget.Max != 2.7 || rep.Carbonation.Verdict != style.Within {
+		t.Errorf("Report().Carbonation = %+v, want target 2.2–2.7 and within", rep.Carbonation)
+	}
+
+	// Replace forced carbonation with bottle priming, then add optional fields.
+	priming := batch.Carbonation{
+		Method:        batch.PrimingCarbonation,
+		TargetVolumes: new(2.4),
+		Sugar:         carbonation.Dextrose,
+	}
+	saveCarbonation(t, uc, b.ID, priming)
+	assertCarbonation(t, getLog(t, uc, b.ID).Carbonation, priming)
+
+	priming.Temperature = new(temperature.NewInCelsius(20))
+	priming.Volume = new(volume.NewInLiter(18.5))
+	priming.Days = 14
+	saveCarbonation(t, uc, b.ID, priming)
+	assertCarbonation(t, getLog(t, uc, b.ID).Carbonation, priming)
+
+	if err := uc.DeleteCarbonation(ctx, b.ID); err != nil {
+		t.Fatalf("DeleteCarbonation() error = %v", err)
+	}
+
+	if err := uc.DeleteCarbonation(ctx, b.ID); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("DeleteCarbonation(again) error = %v, want %v", err, usecase.ErrNotFound)
+	}
+
+	if err := uc.SaveCarbonation(ctx, -1, forced); !errors.Is(err, usecase.ErrNotFound) {
+		t.Errorf("SaveCarbonation(unknown batch) error = %v, want %v", err, usecase.ErrNotFound)
+	}
+
+	if got := getLog(t, uc, b.ID).Carbonation; got != nil {
+		t.Errorf("Get().Carbonation = %+v, want nil after delete", got)
+	}
+}
+
+func saveCarbonation(t *testing.T, uc *usecase.Logbook, batchID int64, c batch.Carbonation) {
+	t.Helper()
+
+	if err := uc.SaveCarbonation(t.Context(), batchID, c); err != nil {
+		t.Fatalf("SaveCarbonation(%s) error = %v", c.Method, err)
+	}
+}
+
+func getLog(t *testing.T, uc *usecase.Logbook, batchID int64) batch.Log {
+	t.Helper()
+
+	log, err := uc.Get(t.Context(), batchID)
+	if err != nil {
+		t.Fatalf("Get() error = %v", err)
+	}
+
+	return log
+}
+
 // assertIncidents compares the incidents and their photos, times by
 // instant.
 func assertIncidents(t *testing.T, got, want []batch.Incident) {
@@ -533,6 +613,23 @@ func assertEvent(t *testing.T, got, want batch.Event) {
 		!same(got.Quantity.InGrams(), want.Quantity.InGrams()) ||
 		got.Generation != want.Generation || got.Hydrated != want.Hydrated {
 		t.Errorf("event = %+v, want %+v", got, want)
+	}
+}
+
+func assertCarbonation(t *testing.T, got *batch.Carbonation, want batch.Carbonation) {
+	t.Helper()
+
+	if got == nil {
+		t.Fatalf("carbonation = nil, want %+v", want)
+	}
+
+	if got.Method != want.Method || got.Sugar != want.Sugar || got.Days != want.Days ||
+		!sameValue(got.Pressure, want.Pressure, pressure.Pressure.InBar) ||
+		!sameValue(got.Temperature, want.Temperature, temperature.Temperature.InCelsius) ||
+		!sameValue(got.Elevation, want.Elevation, func(v float64) float64 { return v }) ||
+		!sameValue(got.TargetVolumes, want.TargetVolumes, func(v float64) float64 { return v }) ||
+		!sameValue(got.Volume, want.Volume, volume.Volume.InLiters) {
+		t.Errorf("carbonation = %+v, want %+v", *got, want)
 	}
 }
 

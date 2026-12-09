@@ -13,8 +13,11 @@ import (
 	"gobrew/pkg/batch"
 	"gobrew/pkg/measure/density"
 	"gobrew/pkg/measure/mass"
+	"gobrew/pkg/measure/pressure"
+	"gobrew/pkg/measure/temperature"
 	"gobrew/pkg/measure/volume"
 	"gobrew/pkg/recipe"
+	"gobrew/pkg/recipe/carbonation"
 	"gobrew/pkg/recipe/hop"
 	"gobrew/pkg/usecase"
 )
@@ -55,6 +58,12 @@ func (l *logs) Get(ctx context.Context, batchID int64) (batch.Log, error) {
 		incidents[i] = inc
 	}
 
+	var carb *batch.Carbonation
+	if log.Carbonation != nil {
+		c := *log.Carbonation
+		carb = &c
+	}
+
 	return batch.Log{
 		Steps:         slices.Clone(log.Steps),
 		HopAdditions:  slices.Clone(log.HopAdditions),
@@ -62,6 +71,7 @@ func (l *logs) Get(ctx context.Context, batchID int64) (batch.Log, error) {
 		Measurements:  slices.Clone(log.Measurements),
 		Events:        slices.Clone(log.Events),
 		Incidents:     incidents,
+		Carbonation:   carb,
 	}, nil
 }
 
@@ -288,6 +298,32 @@ func (l *logs) DeletePhoto(ctx context.Context, batchID, incidentID, id int64) e
 	if inc.Photos = slices.DeleteFunc(inc.Photos, func(x batch.Photo) bool { return x.ID == id }); len(inc.Photos) == n {
 		return fmt.Errorf("photo %d: %w", id, usecase.ErrNotFound)
 	}
+
+	return nil
+}
+
+func (l *logs) SaveCarbonation(ctx context.Context, batchID int64, c batch.Carbonation) error {
+	log, err := l.log(ctx, batchID)
+	if err != nil {
+		return err
+	}
+
+	log.Carbonation = &c
+
+	return nil
+}
+
+func (l *logs) DeleteCarbonation(ctx context.Context, batchID int64) error {
+	log, err := l.log(ctx, batchID)
+	if err != nil {
+		return err
+	}
+
+	if log.Carbonation == nil {
+		return fmt.Errorf("carbonation of batch %d: %w", batchID, usecase.ErrNotFound)
+	}
+
+	log.Carbonation = nil
 
 	return nil
 }
@@ -571,6 +607,84 @@ func TestLogbook_Event(t *testing.T) {
 
 	if err := uc.DeleteEvent(ctx, b.ID, pitch.ID); !errors.Is(err, usecase.ErrNotFound) {
 		t.Errorf("DeleteEvent(again) error = %v, want %v", err, usecase.ErrNotFound)
+	}
+}
+
+func TestLogbook_Carbonation(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	uc, b, _ := logbook(t)
+
+	forced := batch.Carbonation{
+		Method:      batch.ForcedCarbonation,
+		Pressure:    new(pressure.NewInBar(0.83)),
+		Temperature: new(temperature.NewInCelsius(4)),
+		Elevation:   new(760.0),
+		Days:        7,
+	}
+	if err := uc.SaveCarbonation(ctx, b.ID, forced); err != nil {
+		t.Fatalf("SaveCarbonation(forced) error = %v", err)
+	}
+
+	rep, err := uc.Report(ctx, b.ID, brewDay(12, 0))
+	if err != nil {
+		t.Fatalf("Report() error = %v", err)
+	}
+
+	if rep.Carbonation.Volumes == nil || *rep.Carbonation.Volumes < 2.39 || *rep.Carbonation.Volumes > 2.41 {
+		t.Errorf("Report().Carbonation.Volumes = %v, want ~2.40", rep.Carbonation.Volumes)
+	}
+
+	priming := batch.Carbonation{
+		Method:        batch.PrimingCarbonation,
+		TargetVolumes: new(2.4),
+		Sugar:         carbonation.Sucrose,
+		Temperature:   new(temperature.NewInCelsius(20)),
+		Days:          14,
+	}
+	if err := uc.SaveCarbonation(ctx, b.ID, priming); err != nil {
+		t.Fatalf("SaveCarbonation(priming) error = %v", err)
+	}
+
+	log, err := uc.Get(ctx, b.ID)
+	if err != nil {
+		t.Fatalf("Get() error = %v", err)
+	}
+
+	if log.Carbonation == nil || log.Carbonation.Method != batch.PrimingCarbonation || log.Carbonation.Sugar != carbonation.Sucrose {
+		t.Errorf("Get().Carbonation = %+v, want priming with sucrose", log.Carbonation)
+	}
+
+	if err := uc.DeleteCarbonation(ctx, b.ID); err != nil {
+		t.Errorf("DeleteCarbonation() error = %v", err)
+	}
+}
+
+func TestLogbook_CarbonationErrors(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	uc, b, _ := logbook(t)
+
+	forced := batch.Carbonation{
+		Method:      batch.ForcedCarbonation,
+		Pressure:    new(pressure.NewInBar(0.83)),
+		Temperature: new(temperature.NewInCelsius(4)),
+	}
+
+	if err := uc.SaveCarbonation(ctx, b.ID, batch.Carbonation{Method: batch.ForcedCarbonation}); !errors.Is(err, batch.ErrInvalidLog) {
+		t.Errorf("SaveCarbonation(invalid) error = %v, want %v", err, batch.ErrInvalidLog)
+	}
+
+	for name, err := range map[string]error{
+		"save unknown batch":   uc.SaveCarbonation(ctx, -1, forced),
+		"delete missing":       uc.DeleteCarbonation(ctx, b.ID),
+		"delete unknown batch": uc.DeleteCarbonation(ctx, -1),
+	} {
+		if !errors.Is(err, usecase.ErrNotFound) {
+			t.Errorf("%s: error = %v, want %v", name, err, usecase.ErrNotFound)
+		}
 	}
 }
 

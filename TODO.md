@@ -644,3 +644,31 @@ new is stored.
   (Terrill against the OG for Brix). It joins the readings and is compared
   with the recipe's FG. It is not held back until the readings are stable:
   the app suggests it.
+
+## 21. Batch logbook: carbonation — **decided**
+
+The "2 · Carbonatar" card of screen 05 (`batch.Carbonation`), stored in
+`batch_carbonation` and reported by `batch.NewReport` (`CarbonationReport`),
+together with the style's target carbonation range (`style.Style.Carbonation`).
+
+- **One carbonation record per batch:** mirrors the single segmented toggle on
+  screen 05 ("Barril · forçada" / "Garrafa · priming") and the roadmap ("keg or
+  bottles"), keyed by `batch_id` (`SaveCarbonation` / `DeleteCarbonation`).
+- **Style target ranges:** BJCP 2021 Vital Statistics does not include numeric
+  volumes of CO₂, so `carbonation_min` and `carbonation_max` live in
+  `seed/style_overrides.csv` and are compiled into `seed/style_insert.sql` by
+  `cmd/stylegen` (see `seed/TODO.md`). `style.Style.CheckCarbonation` checks
+  against the range without changing `style.Style.Check` or `Result.InStyle`,
+  since recipes do not plan carbonation.
+- **Forced carbonation:** stores gauge pressure (in bar), beer temperature (in
+  °C), optional elevation override (in meters) and optional duration in days.
+  When elevation is omitted, `CarbonationReport` falls back to
+  `rec.Equipment.ElevationInMeters` and computes volumes of CO₂ with
+  `pressure.VolumesOfCarbonationAtElevation`.
+- **Bottle priming:** stores target volumes of CO₂, priming sugar (`sucrose` or
+  `dextrose`), optional highest fermentation temperature, optional beer volume
+  and optional duration in days. When omitted, `CarbonationReport` falls back
+  to the highest temperature measured in `FermentationStage` and to the
+  `FermenterPoint` volume (else `rec.Equipment.BatchSize`). If no fermentation
+  temperature is available, `ResidualCO2` and `PrimingSugar` remain nil while
+  `Volumes` and `Verdict` are still reported.

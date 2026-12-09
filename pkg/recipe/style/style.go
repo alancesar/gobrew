@@ -49,6 +49,8 @@ type (
 		// AlcoholByVolume uses decimal fractions (0.045 means 4.5%), like
 		// alcohol.Strength.AlcoholByVolume.
 		AlcoholByVolume *Range[float64]
+		// Carbonation is the target dissolved CO₂, in volumes of CO₂.
+		Carbonation *Range[float64]
 	}
 
 	// Stats are the vital statistics of a recipe or a finished beer.
@@ -106,6 +108,12 @@ func (s Style) Check(stats Stats) Result {
 		Color:           verdict(s.Color, stats.Color.InSRM(), color.Color.InSRM),
 		AlcoholByVolume: verdict(s.AlcoholByVolume, stats.AlcoholByVolume, identity),
 	}
+}
+
+// CheckCarbonation compares volumes of CO₂ with the style's carbonation range.
+// Limits are inclusive: a value equal to Min or Max is Within.
+func (s Style) CheckCarbonation(volumes float64) Verdict {
+	return verdict(s.Carbonation, volumes, identity)
 }
 
 func identity(v float64) float64 { return v }

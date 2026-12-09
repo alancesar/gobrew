@@ -3,6 +3,8 @@ package postgres
 import (
 	"cmp"
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -15,8 +17,8 @@ import (
 type (
 	// LogbookRepository stores what is recorded for a batch in the
 	// batch_step, batch_hop_addition, batch_misc_addition,
-	// batch_measurement, batch_event, batch_incident and
-	// batch_incident_photo tables.
+	// batch_measurement, batch_event, batch_incident, batch_incident_photo and
+	// batch_carbonation tables.
 	LogbookRepository struct {
 		db *sqlx.DB
 	}
@@ -93,6 +95,11 @@ func (r *LogbookRepository) Get(ctx context.Context, batchID int64) (batch.Log, 
 		return batch.Log{}, err
 	}
 
+	carb, err := r.carbonation(ctx, batchID)
+	if err != nil {
+		return batch.Log{}, err
+	}
+
 	log := batch.Log{
 		Steps:         make([]batch.StepLog, len(steps)),
 		HopAdditions:  make([]batch.HopAddition, len(additions)),
@@ -100,6 +107,7 @@ func (r *LogbookRepository) Get(ctx context.Context, batchID int64) (batch.Log, 
 		Measurements:  make([]batch.Measurement, len(measurements)),
 		Events:        make([]batch.Event, len(events)),
 		Incidents:     incidents,
+		Carbonation:   carb,
 	}
 
 	for i, row := range steps {
@@ -431,6 +439,64 @@ func (r *LogbookRepository) DeletePhoto(ctx context.Context, batchID, incidentID
 	}
 
 	return nil
+}
+
+// SaveCarbonation stores the carbonation of the batch, replacing any existing
+// one. It returns an error wrapping [usecase.ErrNotFound] when no batch has
+// the ID.
+func (r *LogbookRepository) SaveCarbonation(ctx context.Context, batchID int64, c batch.Carbonation) error {
+	_, err := r.db.NamedExecContext(ctx, `
+		INSERT INTO batch_carbonation (batch_id, method, pressure_bar, temperature_c, elevation_m,
+		                               target_volumes, sugar, volume_l, days)
+		VALUES (:batch_id, :method, :pressure_bar, :temperature_c, :elevation_m,
+		        :target_volumes, :sugar, :volume_l, :days)
+		ON CONFLICT (batch_id)
+		DO UPDATE SET method = EXCLUDED.method, pressure_bar = EXCLUDED.pressure_bar,
+		              temperature_c = EXCLUDED.temperature_c, elevation_m = EXCLUDED.elevation_m,
+		              target_volumes = EXCLUDED.target_volumes, sugar = EXCLUDED.sugar,
+		              volume_l = EXCLUDED.volume_l, days = EXCLUDED.days`,
+		newCarbonationRow(batchID, c))
+	if err != nil {
+		return fmt.Errorf("upsert carbonation: %w", unknownBatch(err))
+	}
+
+	return nil
+}
+
+// DeleteCarbonation removes the carbonation of the batch, or returns an error
+// wrapping [usecase.ErrNotFound].
+func (r *LogbookRepository) DeleteCarbonation(ctx context.Context, batchID int64) error {
+	result, err := r.db.ExecContext(ctx, "DELETE FROM batch_carbonation WHERE batch_id = $1", batchID)
+	if err != nil {
+		return fmt.Errorf("delete carbonation: %w", err)
+	}
+
+	if err := affected(result); err != nil {
+		return fmt.Errorf("delete carbonation: %w", err)
+	}
+
+	return nil
+}
+
+// carbonation returns the carbonation of the batch, or nil when none is
+// recorded.
+func (r *LogbookRepository) carbonation(ctx context.Context, batchID int64) (*batch.Carbonation, error) {
+	var row carbonationRow
+	if err := r.db.GetContext(ctx, &row, `
+		SELECT batch_id, method, pressure_bar, temperature_c, elevation_m,
+		       target_volumes, sugar, volume_l, days
+		FROM batch_carbonation
+		WHERE batch_id = $1`, batchID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil //nolint:nilnil // no carbonation recorded
+		}
+
+		return nil, fmt.Errorf("select carbonation: %w", err)
+	}
+
+	c := row.toDomain()
+
+	return &c, nil
 }
 
 // incidents returns the incidents of the batch by time, then ID, each with

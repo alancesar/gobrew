@@ -70,6 +70,12 @@ type (
 		// DeletePhoto removes the photo of the incident of the batch with the
 		// ID, or returns an error wrapping [ErrNotFound].
 		DeletePhoto(ctx context.Context, batchID, incidentID, id int64) error
+		// SaveCarbonation stores the carbonation of the batch, replacing any
+		// existing one.
+		SaveCarbonation(ctx context.Context, batchID int64, c batch.Carbonation) error
+		// DeleteCarbonation removes the carbonation of the batch, or returns
+		// an error wrapping [ErrNotFound].
+		DeleteCarbonation(ctx context.Context, batchID int64) error
 	}
 
 	// Logbook records what happens to a batch and compares it with its
@@ -439,6 +445,31 @@ func (u *Logbook) PhotoURLs(ctx context.Context, batchID int64) (map[int64]Presi
 	}
 
 	return urls, nil
+}
+
+// SaveCarbonation validates the carbonation and stores it, replacing any
+// existing one. It returns the error of [batch.Carbonation.Validate], or an
+// error wrapping [ErrNotFound].
+func (u *Logbook) SaveCarbonation(ctx context.Context, batchID int64, c batch.Carbonation) error {
+	if err := c.Validate(); err != nil {
+		return err
+	}
+
+	if err := u.logs.SaveCarbonation(ctx, batchID, c); err != nil {
+		return fmt.Errorf("save carbonation of batch %d: %w", batchID, err)
+	}
+
+	return nil
+}
+
+// DeleteCarbonation removes the carbonation of the batch, or returns an error
+// wrapping [ErrNotFound].
+func (u *Logbook) DeleteCarbonation(ctx context.Context, batchID int64) error {
+	if err := u.logs.DeleteCarbonation(ctx, batchID); err != nil {
+		return fmt.Errorf("delete carbonation of batch %d: %w", batchID, err)
+	}
+
+	return nil
 }
 
 // Report compares the log of the batch with the recipe version it brews, on

@@ -29,7 +29,7 @@ import (
 
 func main() {
 	text := flag.String("text", "", "text of the guidelines, from tools/pdftext.py")
-	overrides := flag.String("overrides", "seed/style_overrides.csv", "slug, country and glass per style")
+	overrides := flag.String("overrides", "seed/style_overrides.csv", "slug, country, glass and carbonation per style")
 	out := flag.String("out", "seed/style_insert.sql", "SQL file to write")
 	flag.Parse()
 
