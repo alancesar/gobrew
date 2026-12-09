@@ -27,10 +27,13 @@ make db-down # docker compose down -v
 make seed    # regenerate seed/*_insert.sql (seed-styles, seed-fermentables, seed-hops, seed-yeasts)
 ```
 
-The agent skills are not committed: `npx skills install` restores them into
-`.agents/skills/` and links them into `.claude/skills/`; run it after
-cloning. To add or update one, use `npx skills add` or `npx skills update`
-and commit the new `skills-lock.json`.
+Project-owned skills (such as `project-setup`) are committed in
+`.agents/skills/` and linked into `.claude/skills/`, so they work out of the
+box in Antigravity, Claude Code and Codex. Third-party agent skills pinned in
+`skills-lock.json` are not committed: `make skills` (`npx skills install`)
+restores them into `.agents/skills/` and links them into `.claude/skills/`; run
+it after cloning. To add or update one, use `npx skills add` or
+`npx skills update` and commit the new `skills-lock.json`.
 
 `make test` skips the repository tests when `DATABASE_URL` is unset, and
 the storage tests when `S3_ENDPOINT` is unset. They only add rows and
