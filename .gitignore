@@ -33,9 +33,14 @@ go.work.sum
 .claude/settings.local.json
 .claude/worktrees/
 
-# Agent skills, restored from skills-lock.json with `npx skills install`
-.agents/
-.claude/skills/
+# Third-party agent skills restored from skills-lock.json with `make skills`
+# (project-owned skills stay committed)
+.agents/*
+!.agents/skills/
+.agents/skills/*
+!.agents/skills/project-setup/
+.claude/skills/*
+!.claude/skills/project-setup
 
 # Environment files
 .env

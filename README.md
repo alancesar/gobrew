@@ -30,9 +30,12 @@ make db-down           # stop it and drop its volume
 make seed              # regenerate every seed/*_insert.sql (or seed-styles, seed-fermentables, seed-hops, seed-yeasts)
 ```
 
-The agent skills (Claude Code and other coding agents) are not committed:
-run `npx skills install` after cloning to restore them into
-`.agents/skills/`, linked into `.claude/skills/`.
+A committed `project-setup` skill (in `.agents/skills/project-setup/`, linked
+into `.claude/skills/project-setup` for Antigravity, Claude Code and Codex)
+guides fresh-clone onboarding step by step. Third-party agent skills pinned in
+`skills-lock.json` are not committed: run `make skills` (`npx skills install`)
+after cloning to restore them into `.agents/skills/`, linked into
+`.claude/skills/`.
 
 ## Project layout
 
