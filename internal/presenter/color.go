@@ -1,8 +1,6 @@
 package presenter
 
 import (
-	"fmt"
-
 	"gobrew/pkg/measure/color"
 )
 
@@ -18,11 +16,9 @@ type (
 
 // NewColor returns the JSON representation of c.
 func NewColor(c color.Color) Color {
-	r, g, b := c.RGB8()
-
 	return Color{
 		SRM: c.InSRM(),
 		EBC: c.InEBC(),
-		Hex: fmt.Sprintf("#%02X%02X%02X", r, g, b),
+		Hex: c.Hex(),
 	}
 }

@@ -139,6 +139,14 @@ func (c Color) RGB8() (r, g, b uint8) {
 	return to8(rf), to8(gf), to8(bf)
 }
 
+// Hex returns the approximate beer shade for this color in "#RRGGBB"
+// uppercase hexadecimal notation, formatted from [Color.RGB8].
+func (c Color) Hex() string {
+	r, g, b := c.RGB8()
+
+	return fmt.Sprintf("#%02X%02X%02X", r, g, b)
+}
+
 // String formats the color for display, e.g. "10 SRM", "8 EBC" or "9°L".
 func (c Color) String() string {
 	formatted := numeric.FormatWithPrecision(c.amount, 0)
