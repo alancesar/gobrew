@@ -8,8 +8,15 @@ import (
 )
 
 type (
-	// Range is an inclusive numeric or measurement interval in JSON responses.
-	Range[T any] struct {
+	// Number constrains numeric types accepted by [Range].
+	Number interface {
+		~int | ~int8 | ~int16 | ~int32 | ~int64 |
+			~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 |
+			~float32 | ~float64
+	}
+
+	// Range is an inclusive numeric interval in JSON responses.
+	Range[T Number] struct {
 		Min T `json:"min"`
 		Max T `json:"max"`
 	}
@@ -48,12 +55,12 @@ func floatRange(r *style.Range[float64]) *Range[float64] {
 	}
 }
 
-func colorRange(r *style.Range[color.Color]) *Range[Color] {
+func colorRange(r *style.Range[color.Color]) *ColorRange {
 	if r == nil {
 		return nil
 	}
 
-	return &Range[Color]{
+	return &ColorRange{
 		Min: NewColor(r.Min),
 		Max: NewColor(r.Max),
 	}

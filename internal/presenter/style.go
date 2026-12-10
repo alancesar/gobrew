@@ -15,7 +15,7 @@ type (
 		OG              *Range[float64] `json:"og,omitempty"`
 		FG              *Range[float64] `json:"fg,omitempty"`
 		Bitterness      *Range[float64] `json:"bitterness,omitempty"`
-		Color           *Range[Color]   `json:"color,omitempty"`
+		Color           *ColorRange     `json:"color,omitempty"`
 		AlcoholByVolume *Range[float64] `json:"alcohol_by_volume,omitempty"`
 		Carbonation     *Range[float64] `json:"carbonation,omitempty"`
 	}

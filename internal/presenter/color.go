@@ -12,6 +12,12 @@ type (
 		EBC float64 `json:"ebc"`
 		Hex string  `json:"hex"`
 	}
+
+	// ColorRange is an inclusive beer color interval in JSON responses.
+	ColorRange struct {
+		Min Color `json:"min"`
+		Max Color `json:"max"`
+	}
 )
 
 // NewColor returns the JSON representation of c.
