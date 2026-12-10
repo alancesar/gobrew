@@ -9,13 +9,14 @@ The wireframes are these screens:
   04 Fermentação & maturação, 05 Envase & degustação, 09 Copos por estilo.
 - Mobile: 06 Receitas, 07 Dashboard, 08 Brassagem rápida ("Nova medição").
 
-They describe a full brewing logbook app. Today gobrew is only a calculation
-library (`pkg/measure`, `pkg/recipe`, `pkg/numeric`), plus the PostgreSQL seed
-for the catalogs in `seed/` (styles, hops, fermentables, yeasts, glassware), read with
-`usecase.Catalog`, and the storage of recipes, equipment profiles, batches
-and their logbook (`pkg/usecase`, `internal/repository/postgres`), with the
-photos of the incidents in RustFS (`internal/objectstore`).
-The HTTP API was removed in `ac630c0`. There is no app yet.
+They describe a full brewing logbook app. Today gobrew has the calculation
+library (`pkg/measure`, `pkg/recipe`, `pkg/numeric`), the PostgreSQL seed
+for the catalogs in `seed/` (styles, hops, fermentables, yeasts, glassware),
+read with `usecase.Catalog`, the storage of recipes, equipment profiles,
+batches and their logbook (`pkg/usecase`, `internal/repository/postgres`), with
+the photos of the incidents in RustFS (`internal/objectstore`), and the first
+wave of the HTTP API (`cmd/api`, `internal/router`, `internal/handler`, using
+`chi` and `go-chi/render`). There is no web or mobile app yet.
 
 Legend: ✅ exists · 🟡 partial · ❌ missing. The number in brackets is the
 screen.
@@ -242,7 +243,95 @@ charts (TODO.md, item 17).
   (`Dn`) and `DaysAfterPackaging`, and derives `Overall` as the unrounded
   arithmetic mean of the scored criteria when not overridden.
 
-## 4. App (all ❌)
+## 4. HTTP API (`cmd/api`, `internal/router`, `internal/handler`)
+
+Built with `github.com/go-chi/chi/v5` and `github.com/go-chi/render`, organized
+into one handler package per resource under `internal/handler/` and delivered in
+6 waves. Each screen below is one activity showing every endpoint it consumes.
+
+### Activities by screen
+
+- ✅ **09 · Copos por estilo** (Wave 1): `GET /api/catalog/glassware`,
+  `GET /api/catalog/glassware/default`, `GET /api/catalog/styles`,
+  `GET /api/catalog/styles/{slug}` (style color ranges include SRM, EBC and RGB
+  hex).
+- ✅ **Sidebar · Catálogos** (Wave 1): `GET /api/catalog/styles[/{slug}]`,
+  `GET /api/catalog/hops[/{slug}]`, `GET /api/catalog/fermentables[/{slug}]`,
+  `GET /api/catalog/yeasts[/{slug}]`, `GET /api/catalog/glassware`,
+  `GET /api/catalog/glassware/default`.
+- 🟡 **01 · Receitas (desktop)** (Waves 1–2): `GET /api/catalog/styles` (✅
+  Wave 1); `GET /api/recipes` (`?search=&style=`), `POST /api/recipes`,
+  `GET /api/batches` (❌ Wave 2).
+- ❌ **06 · Receitas (mobile)** (Wave 2): `GET /api/recipes`
+  (`?search=&style=`), `GET /api/batches` (active batch cards and counters).
+- 🟡 **02 · Dashboard da receita (desktop)** (Waves 1–2): catalog lookups (✅
+  Wave 1); `GET/PUT/DELETE /api/recipes/{recipeID}`,
+  `GET /api/recipes/{recipeID}/versions`, `GET /api/recipes/{recipeID}/batches`,
+  `GET/POST /api/equipment`, `GET/PUT/DELETE /api/equipment/{equipmentID}`,
+  `POST /api/batches`, `GET/PUT/DELETE /api/batches/{batchID}` (❌ Wave 2).
+- ❌ **07 · Dashboard (mobile)** (Wave 2): `GET /api/recipes/{recipeID}`,
+  `GET /api/recipes/{recipeID}/batches`, `GET /api/batches/{batchID}`.
+- ❌ **Sidebar · Lotes** (Wave 2): `GET/POST /api/batches`,
+  `GET/PUT/DELETE /api/batches/{batchID}`.
+- ❌ **03 · Brassagem (D0)** (Waves 3–4): `GET /api/batches/{batchID}/log`,
+  `GET /api/batches/{batchID}/report`,
+  `PUT/DELETE /api/batches/{batchID}/steps/{stage}`,
+  `PUT/DELETE /api/batches/{batchID}/hop-additions/{hopIndex}`,
+  `PUT/DELETE /api/batches/{batchID}/misc-additions/{miscIndex}`,
+  `POST/PUT/DELETE /api/batches/{batchID}/measurements[/{measurementID}]`
+  (Wave 3), plus incidents and photos (Wave 4).
+- ❌ **08 · Brassagem rápida (mobile)** (Waves 3–4):
+  `GET /api/batches/{batchID}/report`,
+  `PUT /api/batches/{batchID}/steps/{stage}`,
+  `PUT /api/batches/{batchID}/hop-additions/{hopIndex}`,
+  `PUT /api/batches/{batchID}/misc-additions/{miscIndex}`,
+  `POST /api/batches/{batchID}/measurements` (Wave 3), plus incident photo
+  upload (Wave 4).
+- ❌ **04 · Fermentação & maturação** (Waves 3–4):
+  `GET /api/batches/{batchID}/report`,
+  `POST/PUT/DELETE /api/batches/{batchID}/measurements[/{measurementID}]`
+  (Wave 3); `POST/PUT/DELETE /api/batches/{batchID}/events[/{eventID}]`,
+  `PUT/DELETE /api/batches/{batchID}/maturation`,
+  `POST/PUT/DELETE /api/batches/{batchID}/maturation/additions[/{additionID}]`,
+  `POST/PUT/DELETE /api/batches/{batchID}/incidents[/{incidentID}]`,
+  `POST /api/batches/{batchID}/incidents/{incidentID}/photos/upload`,
+  `POST /api/batches/{batchID}/incidents/{incidentID}/photos`,
+  `DELETE /api/batches/{batchID}/incidents/{incidentID}/photos/{photoID}`,
+  `GET /api/batches/{batchID}/photos` (Wave 4).
+- ❌ **05 · Envase & degustação** (Wave 5):
+  `GET /api/batches/{batchID}/report`, `PUT /api/batches/{batchID}`,
+  `PUT/DELETE /api/batches/{batchID}/carbonation`,
+  `PUT/DELETE /api/batches/{batchID}/packaging`,
+  `PUT/DELETE /api/batches/{batchID}/conditioning`,
+  `PUT/DELETE /api/batches/{batchID}/tasting`.
+- ❌ **Sidebar · Calculadoras** (Wave 6):
+  `POST /api/calculators/alcohol`, `POST /api/calculators/refractometer`,
+  `POST /api/calculators/carbonation/forced`,
+  `POST /api/calculators/carbonation/priming`, `POST /api/calculators/ibu`,
+  `POST /api/calculators/color`, `POST /api/calculators/efficiency`.
+
+### Delivery waves
+
+1. ✅ **Wave 1 — Foundation + Catalogs**: `internal/handler`, `internal/router`,
+   `cmd/api`, `internal/handler/catalog` (`/healthz`, `/api/catalog/...`).
+   Unlocks Screen 09 and Catálogos sidebar.
+2. ❌ **Wave 2 — Equipment, Recipes & Batches**: `internal/handler/equipment`,
+   `internal/handler/recipe`, `internal/handler/batch` (plus `objectstore` in
+   `cmd/api`). Unlocks Screens 01, 02, 06, 07 and Lotes sidebar.
+3. ❌ **Wave 3 — Brew Day & Report**: `internal/handler/logbook` (log, report,
+   steps, hop/misc additions, measurements). Covers core flows of Screens 03
+   and 08.
+4. ❌ **Wave 4 — Fermentation, Maturation, Incidents & Photos**:
+   `internal/handler/logbook` (events, maturation, maturation additions,
+   incidents, presigned photo upload/confirm/delete/URLs). Completes Screens
+   03, 04 and 08.
+5. ❌ **Wave 5 — Packaging, Carbonation, Conditioning & Tasting**:
+   `internal/handler/logbook` (carbonation, packaging, conditioning, tasting).
+   Completes Screen 05.
+6. ❌ **Wave 6 — Standalone Calculators**: `internal/handler/calculator`.
+   Completes Calculadoras sidebar.
+
+## 5. App (all ❌)
 
 - Recipe list (01, 06): filters by style and status, list or grid view,
   "Em andamento" cards, recipe and batch counters.
@@ -277,7 +366,7 @@ charts (TODO.md, item 17).
    override or mean, tasting date, impressions and next-time notes) and
    optional maturation (racking/vessel, wood barrel, additions and sour pH
    tracking). Nothing open in sections 2 or 3.
-3. API, then the web and mobile app.
+3. 🟡 HTTP API (Wave 1 ✅; Waves 2–6 ❌), then the web and mobile app.
 
 ## Code review: what can be fixed in code
 

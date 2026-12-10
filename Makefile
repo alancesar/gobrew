@@ -1,4 +1,4 @@
-.PHONY: build test cover lint fmt check vuln skills db-up db-down db-reset test-integration \
+.PHONY: build test cover lint fmt check vuln skills api db-up db-down db-reset test-integration \
 	seed seed-styles seed-fermentables seed-hops seed-yeasts
 
 DATABASE_URL ?= postgres://gobrew:gobrew@localhost:5432/gobrew?sslmode=disable
@@ -34,6 +34,9 @@ vuln:
 
 skills:
 	npx skills install
+
+api:
+	DATABASE_URL='$(DATABASE_URL)' go run ./cmd/api
 
 db-up:
 	docker compose up -d --wait
