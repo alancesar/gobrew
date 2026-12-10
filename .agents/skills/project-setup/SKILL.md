@@ -2,15 +2,14 @@
 name: project-setup
 description: >-
   Set up a fresh clone or git worktree of the gobrew repository: audit required
-  tools (Go 1.27+, golangci-lint v2, Docker, Node.js/npx, optional uv), download
-  Go modules, restore third-party agent skills from skills-lock.json, start
-  PostgreSQL 17 with catalog seeds and RustFS, optionally regenerate catalog
-  seeds from external sources, and verify the workspace with make check and
-  make test-integration. Use when onboarding, setting up a new clone or
-  worktree, restoring missing skills or dependencies, or troubleshooting local
-  environment setup.
+  tools (Go 1.27+, golangci-lint v2, Docker, optional Node.js/npx and uv),
+  download Go modules, verify committed agent skills against skills-lock.json,
+  start PostgreSQL 17 with catalog seeds and RustFS, optionally regenerate
+  catalog seeds from external sources, and verify the workspace with make check
+  and make test-integration. Use when onboarding, setting up a new clone or
+  worktree, troubleshooting local environment setup, or verifying dependencies.
 license: MIT
-compatibility: Requires git, make, Go 1.27+, Docker, golangci-lint v2, and Node.js (npx); optional uv for regenerating BJCP style seeds.
+compatibility: Requires git, make, Go 1.27+, Docker, and golangci-lint v2; optional Node.js (npx) for updating skills and uv for regenerating BJCP style seeds.
 ---
 
 # Project Setup (`gobrew`)
@@ -54,7 +53,7 @@ If any required tool is missing or below the required version, guide the user
 | Go | `1.27+` (`go.mod`) | `brew install go` or <https://go.dev/dl/> |
 | `golangci-lint` | `v2` (`.golangci.yml` uses `version: "2"`) | `brew install golangci-lint` or <https://golangci-lint.run/docs/welcome/install/> |
 | Docker + Compose | Running daemon (`docker compose`) | Docker Desktop / OrbStack / Colima |
-| Node.js + `npx` | Needed for `make skills` | `brew install node` or <https://nodejs.org/> |
+| Node.js + `npx` *(optional)* | Only needed for `make skills` / updating skills | `brew install node` or <https://nodejs.org/> |
 | `uv` *(optional)* | Only needed for `make seed-styles` (`tools/pdftext.py`) | `brew install uv` or <https://docs.astral.sh/uv/> |
 
 ### 3. Download Go modules and verify build
@@ -64,14 +63,15 @@ go mod download
 make build
 ```
 
-### 4. Restore third-party agent skills
+### 4. Verify agent skills
 
-`skills-lock.json` pins third-party skills that are not committed (`.agents/skills/*`
-and `.claude/skills/*` are gitignored except committed project skills like
-`project-setup`).
+All agent skills (project-owned and third-party skills pinned in
+`skills-lock.json`) are committed in `.agents/skills/` and linked into
+`.claude/skills/`, so fresh clones and git worktrees already have them out of
+the box.
 
-If the audit shows missing third-party skills (common on a fresh clone or a new
-git worktree):
+Only if the audit reports missing or out-of-sync third-party skills, re-sync
+them with:
 
 ```sh
 make skills
@@ -84,10 +84,8 @@ CLI package, run:
 npx --yes skills install
 ```
 
-Afterwards:
-- Verify `git status` remains clean (no untracked third-party skills).
-- Remind the user that some coding agents (such as Claude Code or Codex) may
-  require starting a new session to index the newly restored skills.
+Remind the user that some coding agents (such as Claude Code or Codex) may
+require starting a new session if new skills were added.
 
 ### 5. Start PostgreSQL (with seeds) and RustFS
 
@@ -152,6 +150,6 @@ Optionally offer:
 
 Report clearly:
 - What passed (`make build`, `make lint`, `make test`, `make test-integration`,
-  skills restored).
+  skills verified).
 - Any optional items skipped (e.g., Docker not running, `uv` not installed).
 - Useful daily commands (`make check`, `make fmt`, `make db-reset`, `make seed`).
