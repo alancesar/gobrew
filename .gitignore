@@ -33,14 +33,9 @@ go.work.sum
 .claude/settings.local.json
 .claude/worktrees/
 
-# Third-party agent skills restored from skills-lock.json with `make skills`
-# (project-owned skills stay committed)
+# Keep agent skills committed (ignore other local state under .agents/)
 .agents/*
 !.agents/skills/
-.agents/skills/*
-!.agents/skills/project-setup/
-.claude/skills/*
-!.claude/skills/project-setup
 
 # Environment files
 .env

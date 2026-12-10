@@ -12,7 +12,7 @@ no HTTP API or app yet.
 ## Commands
 
 ```sh
-make skills  # npx skills install: restore the agent skills pinned in skills-lock.json
+make skills  # npx skills install: sync third-party agent skills with skills-lock.json
 make build   # go build ./...
 make test    # go test -race ./...
 make cover   # go test -race -coverprofile=coverage.out ./...
@@ -27,13 +27,13 @@ make db-down # docker compose down -v
 make seed    # regenerate seed/*_insert.sql (seed-styles, seed-fermentables, seed-hops, seed-yeasts)
 ```
 
-Project-owned skills (such as `project-setup`) are committed in
-`.agents/skills/` and linked into `.claude/skills/`, so they work out of the
-box in Antigravity, Claude Code and Codex. Third-party agent skills pinned in
-`skills-lock.json` are not committed: `make skills` (`npx skills install`)
-restores them into `.agents/skills/` and links them into `.claude/skills/`; run
-it after cloning. To add or update one, use `npx skills add` or
-`npx skills update` and commit the new `skills-lock.json`.
+All agent skills — project-owned (such as `project-setup`) and third-party
+skills pinned in `skills-lock.json` — are committed in `.agents/skills/` and
+linked into `.claude/skills/`, so they work out of the box across clones and
+git worktrees in Antigravity, Claude Code and Codex. To add or update a
+third-party skill, run `npx skills add` or `npx skills update` (or `make skills`
+to re-sync from `skills-lock.json`) and commit `skills-lock.json`,
+`.agents/skills/` and `.claude/skills/`.
 
 `make test` skips the repository tests when `DATABASE_URL` is unset, and
 the storage tests when `S3_ENDPOINT` is unset. They only add rows and

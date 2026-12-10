@@ -10,12 +10,12 @@ PostgreSQL.
 
 ## Getting started
 
-Requirements: Go 1.27+, Docker for the database, for linting
-[golangci-lint](https://golangci-lint.run/) v2 and, for the agent skills,
-Node.js (`npx`).
+Requirements: Go 1.27+, Docker for the database, and for linting
+[golangci-lint](https://golangci-lint.run/) v2. Node.js (`npx`) is optional and
+only needed when adding or updating third-party agent skills.
 
 ```sh
-make skills            # restore the agent skills pinned in skills-lock.json
+make skills            # sync third-party agent skills with skills-lock.json
 make build             # compile every package
 make test              # run the tests with the race detector (database tests are skipped)
 make cover             # run tests with coverage (writes coverage.out)
@@ -30,12 +30,12 @@ make db-down           # stop it and drop its volume
 make seed              # regenerate every seed/*_insert.sql (or seed-styles, seed-fermentables, seed-hops, seed-yeasts)
 ```
 
-A committed `project-setup` skill (in `.agents/skills/project-setup/`, linked
-into `.claude/skills/project-setup` for Antigravity, Claude Code and Codex)
-guides fresh-clone onboarding step by step. Third-party agent skills pinned in
-`skills-lock.json` are not committed: run `make skills` (`npx skills install`)
-after cloning to restore them into `.agents/skills/`, linked into
-`.claude/skills/`.
+All agent skills — including `project-setup` (which guides fresh-clone
+onboarding step by step) and the third-party skills pinned in
+`skills-lock.json` — are committed in `.agents/skills/` and linked into
+`.claude/skills/` for Antigravity, Claude Code and Codex, so fresh clones and
+git worktrees work out of the box. Use `make skills` (`npx skills install`)
+only if you need to re-sync them from `skills-lock.json`.
 
 ## Project layout
 

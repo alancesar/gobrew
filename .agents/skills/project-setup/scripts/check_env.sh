@@ -133,8 +133,8 @@ fi
 check_go
 check_golangci_lint
 check_cmd make "required for Makefile targets"
-check_cmd node "required for make skills"
-check_cmd npx "required for make skills"
+check_cmd node "optional"
+check_cmd npx "optional"
 check_docker
 check_cmd uv "optional"
 check_cmd curl "optional"
