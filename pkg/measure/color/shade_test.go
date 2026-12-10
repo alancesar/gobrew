@@ -81,6 +81,32 @@ func TestColor_RGB8_IntegerSRMMatchesTable(t *testing.T) {
 	}
 }
 
+func TestColor_Hex(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		c    Color
+		want string
+	}{
+		{name: "integer SRM matches table", c: NewInSRM(8), want: "#EA8F00"},
+		{name: "interpolated SRM", c: NewInSRM(1.5), want: "#FFDF89"},
+		{name: "EBC converts to same shade", c: NewInEBC(5 * ebcPerSRM), want: "#FBB123"},
+		{name: "clamps below min SRM", c: NewInSRM(0), want: "#FFE699"},
+		{name: "clamps above max SRM", c: NewInSRM(50), want: "#36080A"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := tt.c.Hex(); got != tt.want {
+				t.Errorf("Hex() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestColor_RGB8_ChangesSmoothly(t *testing.T) {
 	t.Parallel()
 
