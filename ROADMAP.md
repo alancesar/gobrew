@@ -15,8 +15,9 @@ for the catalogs in `seed/` (styles, hops, fermentables, yeasts, glassware),
 read with `usecase.Catalog`, the storage of recipes, equipment profiles,
 batches and their logbook (`pkg/usecase`, `internal/repository/postgres`), with
 the photos of the incidents in RustFS (`internal/objectstore`), and the first
-wave of the HTTP API (`cmd/api`, `internal/router`, `internal/handler`, using
-`chi` and `go-chi/render`). There is no web or mobile app yet.
+wave of the HTTP API (`cmd/api`, `internal/router`, `internal/handler`,
+`internal/presenter`, using `chi` and `go-chi/render`). There is no web or
+mobile app yet.
 
 Legend: ✅ exists · 🟡 partial · ❌ missing. The number in brackets is the
 screen.
@@ -243,11 +244,12 @@ charts (TODO.md, item 17).
   (`Dn`) and `DaysAfterPackaging`, and derives `Overall` as the unrounded
   arithmetic mean of the scored criteria when not overridden.
 
-## 4. HTTP API (`cmd/api`, `internal/router`, `internal/handler`)
+## 4. HTTP API (`cmd/api`, `internal/router`, `internal/handler`, `internal/presenter`)
 
 Built with `github.com/go-chi/chi/v5` and `github.com/go-chi/render`, organized
-into one handler package per resource under `internal/handler/` and delivered in
-6 waves. Each screen below is one activity showing every endpoint it consumes.
+into one handler package per resource under `internal/handler/`, shared JSON
+response models under `internal/presenter/`, and delivered in 6 waves. Each
+screen below is one activity showing every endpoint it consumes.
 
 ### Activities by screen
 
@@ -312,9 +314,9 @@ into one handler package per resource under `internal/handler/` and delivered in
 
 ### Delivery waves
 
-1. ✅ **Wave 1 — Foundation + Catalogs**: `internal/handler`, `internal/router`,
-   `cmd/api`, `internal/handler/catalog` (`/healthz`, `/api/catalog/...`).
-   Unlocks Screen 09 and Catálogos sidebar.
+1. ✅ **Wave 1 — Foundation + Catalogs**: `internal/handler`, `internal/presenter`,
+   `internal/router`, `cmd/api`, `internal/handler/catalog` (`/healthz`,
+   `/api/catalog/...`). Unlocks Screen 09 and Catálogos sidebar.
 2. ❌ **Wave 2 — Equipment, Recipes & Batches**: `internal/handler/equipment`,
    `internal/handler/recipe`, `internal/handler/batch` (plus `objectstore` in
    `cmd/api`). Unlocks Screens 01, 02, 06, 07 and Lotes sidebar.

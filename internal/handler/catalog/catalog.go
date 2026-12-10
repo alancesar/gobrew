@@ -7,6 +7,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"gobrew/internal/handler"
+	"gobrew/internal/presenter"
 	"gobrew/pkg/catalog"
 	"gobrew/pkg/recipe/fermentable"
 	"gobrew/pkg/recipe/yeast"
@@ -98,7 +99,7 @@ func (h Handler) ListStyles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	handler.RespondList(h.responder, w, r, mapSlice(styles, newStyleResponse), nil)
+	handler.RespondList(h.responder, w, r, presenter.Slice(styles, presenter.NewCatalogStyle), nil)
 }
 
 // GetStyle serves one beer style by slug.
@@ -109,7 +110,7 @@ func (h Handler) GetStyle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.responder.Respond(w, r, newStyleResponse(s), nil)
+	h.responder.Respond(w, r, presenter.NewCatalogStyle(s), nil)
 }
 
 // ListHops serves hops matching optional search, purpose, flavor,
@@ -128,7 +129,7 @@ func (h Handler) ListHops(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	handler.RespondList(h.responder, w, r, mapSlice(hops, newHopResponse), nil)
+	handler.RespondList(h.responder, w, r, presenter.Slice(hops, presenter.NewCatalogHop), nil)
 }
 
 // GetHop serves one hop variety by slug.
@@ -139,7 +140,7 @@ func (h Handler) GetHop(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.responder.Respond(w, r, newHopResponse(hop), nil)
+	h.responder.Respond(w, r, presenter.NewCatalogHop(hop), nil)
 }
 
 // ListFermentables serves fermentables matching optional search, category and
@@ -156,7 +157,7 @@ func (h Handler) ListFermentables(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	handler.RespondList(h.responder, w, r, mapSlice(fermentables, newFermentableResponse), nil)
+	handler.RespondList(h.responder, w, r, presenter.Slice(fermentables, presenter.NewCatalogFermentable), nil)
 }
 
 // GetFermentable serves one fermentable by slug.
@@ -167,7 +168,7 @@ func (h Handler) GetFermentable(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.responder.Respond(w, r, newFermentableResponse(f), nil)
+	h.responder.Respond(w, r, presenter.NewCatalogFermentable(f), nil)
 }
 
 // ListYeasts serves yeasts matching optional search, laboratory, type and form
@@ -185,7 +186,7 @@ func (h Handler) ListYeasts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	handler.RespondList(h.responder, w, r, mapSlice(yeasts, newYeastResponse), nil)
+	handler.RespondList(h.responder, w, r, presenter.Slice(yeasts, presenter.NewCatalogYeast), nil)
 }
 
 // GetYeast serves one yeast strain by slug.
@@ -196,7 +197,7 @@ func (h Handler) GetYeast(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.responder.Respond(w, r, newYeastResponse(y), nil)
+	h.responder.Respond(w, r, presenter.NewCatalogYeast(y), nil)
 }
 
 // ListGlassware serves every glass in the catalog.
@@ -207,7 +208,7 @@ func (h Handler) ListGlassware(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	handler.RespondList(h.responder, w, r, mapSlice(glasses, newGlasswareResponse), nil)
+	handler.RespondList(h.responder, w, r, presenter.Slice(glasses, presenter.NewGlassware), nil)
 }
 
 // DefaultGlassware serves the default glass used when a style recommends none
@@ -219,5 +220,5 @@ func (h Handler) DefaultGlassware(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.responder.Respond(w, r, newGlasswareResponse(glass), nil)
+	h.responder.Respond(w, r, presenter.NewGlassware(glass), nil)
 }
