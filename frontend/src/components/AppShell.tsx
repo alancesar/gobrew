@@ -1,6 +1,6 @@
 import { BookOpen, Calculator, FlaskConical, List } from "lucide-react";
 import type { ReactNode } from "react";
-import { NavLink } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import type { Batch, Recipe } from "../api/types";
 import { useUnits } from "../lib/units";
 import { MobileTabBar } from "./MobileTabBar";
@@ -29,12 +29,17 @@ function Disabled({ icon, label, trailing }: { icon: ReactNode; label: string; t
 
 export function AppShell({
   active,
+  crumb,
   children,
 }: {
   active: Active[];
+  /** The name after "Receitas /" in the top bar, on a recipe's page. */
+  crumb?: string;
   children: ReactNode;
 }) {
   const { units } = useUnits();
+  const path = useLocation().pathname;
+  const inRecipes = path === "/" || path.startsWith("/recipes");
 
   return (
     <div className="flex min-h-screen">
@@ -53,15 +58,18 @@ export function AppShell({
           </div>
           <NavLink
             to="/"
-            className="flex items-center gap-2.5 rounded-md bg-muted px-3 py-2 font-medium"
+            className={`flex items-center gap-2.5 rounded-md px-3 py-2 ${inRecipes ? "bg-muted font-medium" : ""}`}
           >
             <BookOpen className="size-4" /> Receitas
           </NavLink>
-          <Disabled
-            icon={<FlaskConical className="size-4" />}
-            label="Lotes"
-            trailing={active.length ? `${active.length} ativos` : undefined}
-          />
+          <NavLink
+            to="/batches"
+            className={({ isActive }) => `flex items-center gap-2.5 rounded-md px-3 py-2 ${isActive ? "bg-muted font-medium" : ""}`}
+          >
+            <FlaskConical className="size-4" />
+            <span className="flex-1">Lotes</span>
+            {active.length > 0 && <span className="font-mono text-xs text-muted-foreground">{active.length} ativos</span>}
+          </NavLink>
           <Disabled icon={<List className="size-4" />} label="Catálogos" />
           <Disabled icon={<Calculator className="size-4" />} label="Calculadoras" />
         </nav>
@@ -72,7 +80,7 @@ export function AppShell({
               Em andamento
             </div>
             {active.map(({ recipe, batch }) => (
-              <span key={batch.id} className="flex items-center gap-2.5 px-3 py-2">
+              <Link key={batch.id} to={`/recipes/${recipe.id}`} className="flex items-center gap-2.5 px-3 py-2 hover:bg-muted">
                 <span
                   className="size-2.5 rounded-sm"
                   style={{ backgroundColor: recipe.stats?.color.hex }}
@@ -81,7 +89,7 @@ export function AppShell({
                 <span className="font-mono text-xs text-muted-foreground">
                   #{String(batch.number).padStart(2, "0")}
                 </span>
-              </span>
+              </Link>
             ))}
           </nav>
         )}
@@ -101,7 +109,15 @@ export function AppShell({
 
       <div className="min-w-0 flex-1">
         <header className="hidden h-[52px] items-center justify-between border-b border-border px-8 lg:flex">
-          <span className="text-muted-foreground">Receitas</span>
+          <nav aria-label="Navegação" className="flex gap-2.5 text-muted-foreground">
+            <Link to="/">Receitas</Link>
+            {crumb && (
+              <>
+                <span>/</span>
+                <span className="text-foreground">{crumb}</span>
+              </>
+            )}
+          </nav>
           <UnitToggle />
         </header>
         <main className="px-5 pb-32 pt-2 lg:px-8 lg:pb-16 lg:pt-12">{children}</main>

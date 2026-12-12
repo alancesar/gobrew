@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { Ellipsis } from "lucide-react";
 import { colorLabel, formatABV, formatColor, formatGravity, formatIBU, statusDetail } from "../lib/format";
 import type { RecipeRow } from "../lib/recipes";
@@ -37,7 +38,7 @@ export function RecipeTable({ rows, tastings }: { rows: RecipeRow[]; tastings: T
                   <div className="flex items-center gap-3">
                     <BeerSwatch hex={s?.color.hex} />
                     <div>
-                      <div className="text-[15px] font-semibold">{recipe.name}</div>
+                      <div className="text-[15px] font-semibold"><Link to={`/recipes/${recipe.id}`} className="hover:underline">{recipe.name}</Link></div>
                       <div className="text-xs text-muted-foreground">
                         {recipe.style ? `${recipe.style.id} · ${recipe.style.name}` : "Sem estilo"}
                       </div>

@@ -5,6 +5,9 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { UnitsProvider } from "./lib/units";
+import { BatchesPage } from "./pages/BatchesPage";
+import { NewRecipePage } from "./pages/NewRecipePage";
+import { RecipePage } from "./pages/RecipePage";
 import { RecipesPage } from "./pages/RecipesPage";
 import "./styles.css";
 
@@ -17,6 +20,9 @@ createRoot(document.getElementById("root")!).render(
         <BrowserRouter>
           <Routes>
             <Route path="/" element={<RecipesPage />} />
+            <Route path="/recipes/new" element={<NewRecipePage />} />
+            <Route path="/recipes/:id" element={<RecipePage />} />
+            <Route path="/batches" element={<BatchesPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </BrowserRouter>

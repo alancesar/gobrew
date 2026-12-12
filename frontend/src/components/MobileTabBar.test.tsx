@@ -4,11 +4,12 @@ import { describe, expect, it } from "vitest";
 import { MobileTabBar } from "./MobileTabBar";
 
 describe("MobileTabBar", () => {
-  it("links Receitas and disables what comes in later waves", () => {
+  it("links Receitas, Lotes and Nova receita and disables what comes later", () => {
     render(<MemoryRouter><MobileTabBar /></MemoryRouter>);
 
     expect(screen.getByRole("link", { name: "Receitas" })).toHaveAttribute("href", "/");
-    expect(screen.getByRole("button", { name: "Nova receita" })).toBeDisabled();
-    expect(screen.getByText("Lotes").closest("[aria-disabled]")).not.toBeNull();
+    expect(screen.getByRole("link", { name: "Lotes" })).toHaveAttribute("href", "/batches");
+    expect(screen.getByRole("link", { name: "Nova receita" })).toHaveAttribute("href", "/recipes/new");
+    expect(screen.getByText("Calcular").closest("[aria-disabled]")).not.toBeNull();
   });
 });

@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import type { BatchReport } from "../api/types";
 import { formatABV, formatIBU, formatScore } from "../lib/format";
 import type { RecipeRow } from "../lib/recipes";
@@ -46,7 +47,7 @@ export function MobileRecipeList({ rows, tastings }: { rows: RecipeRow[]; tastin
           >
             <BeerSwatch hex={s?.color.hex} size={28} />
             <div className="min-w-0 flex-1">
-              <h3 className="truncate text-[15px] font-semibold leading-[18px]">{recipe.name}</h3>
+              <h3 className="truncate text-[15px] font-semibold leading-[18px]"><Link to={`/recipes/${recipe.id}`} className="hover:underline">{recipe.name}</Link></h3>
               <p className="truncate text-[13px] leading-4 text-muted-foreground">
                 {recipe.style ? `${recipe.style.id} · ${recipe.style.name}` : "Sem estilo"}
               </p>

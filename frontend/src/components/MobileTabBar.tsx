@@ -31,16 +31,22 @@ export function MobileTabBar() {
         <BookOpen className="size-[22px]" />
         <span className="text-[11px] font-medium leading-[14px]">Receitas</span>
       </NavLink>
-      <Soon icon={<FlaskConical className="size-[22px]" />} label="Lotes" />
-      <button
-        type="button"
-        disabled
+      <NavLink
+        to="/batches"
+        className={({ isActive }) =>
+          `flex w-16 shrink-0 flex-col items-center gap-[3px] ${isActive ? "text-primary" : "text-muted-foreground"}`
+        }
+      >
+        <FlaskConical className="size-[22px]" />
+        <span className="text-[11px] font-medium leading-[14px]">Lotes</span>
+      </NavLink>
+      <NavLink
+        to="/recipes/new"
         aria-label="Nova receita"
-        title="Nova receita chega na onda 3"
-        className="grid size-[52px] shrink-0 place-items-center rounded-full bg-primary text-primary-foreground opacity-60 shadow-[0_4px_12px_rgba(180,83,9,0.35)]"
+        className="grid size-[52px] shrink-0 place-items-center rounded-full bg-primary text-primary-foreground shadow-[0_4px_12px_rgba(180,83,9,0.35)]"
       >
         <Plus className="size-6" strokeWidth={2.5} />
-      </button>
+      </NavLink>
       <Soon icon={<Calculator className="size-[22px]" />} label="Calcular" />
       <Soon icon={<List className="size-[22px]" />} label="Catálogo" />
     </nav>

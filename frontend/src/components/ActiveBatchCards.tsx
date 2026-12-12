@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import type { Batch, BatchReport, Recipe } from "../api/types";
 import { activeDetail, pillLabel } from "../lib/format";
 
@@ -55,7 +56,7 @@ export function ActiveBatchCards({
               </div>
               <div className="flex flex-col gap-0.5">
                 <h3 className={`truncate text-[15px] font-semibold leading-[18px] ${dark ? "text-sidebar" : ""}`}>
-                  {recipe.name}
+                  <Link to={`/recipes/${recipe.id}`} className="hover:underline">{recipe.name}</Link>
                 </h3>
                 {detail && (
                   <p className={`text-xs leading-4 ${dark ? "text-ring" : "text-muted-foreground"}`}>{detail}</p>
