@@ -1,0 +1,65 @@
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { api } from "../api/client";
+import type { BatchStatus } from "../api/types";
+import { activeStatuses } from "./format";
+import { buildRows, filterByStatus } from "./recipes";
+
+export function useRecipeList(search: string, style: string, status: BatchStatus | "") {
+  // Every recipe, for the counters and the sidebar; the filtered list reuses
+  // its query when no filter is set.
+  const base = useQuery({ queryKey: ["recipes", "", ""], queryFn: () => api.recipes("", "") });
+  const filtered = useQuery({
+    queryKey: ["recipes", search, style],
+    queryFn: () => api.recipes(search, style),
+  });
+  const batches = useQuery({ queryKey: ["batches"], queryFn: api.batches });
+
+  // Only a recipe past version 1 has batches under other ids.
+  const versioned = (base.data ?? []).filter((r) => r.version > 1);
+  const versions = useQueries({
+    queries: versioned.map((r) => ({
+      queryKey: ["versions", r.id],
+      queryFn: () => api.recipeVersions(r.id),
+    })),
+  });
+
+  const versionIDs = new Map<number, number[]>();
+  versioned.forEach((r, i) => {
+    const list = versions[i]?.data;
+    if (list) versionIDs.set(r.origin_id, list.map((v) => v.id));
+  });
+
+  const allBatches = batches.data ?? [];
+  const everyRow = buildRows(base.data ?? [], allBatches, versionIDs);
+  const rows = filterByStatus(buildRows(filtered.data ?? [], allBatches, versionIDs), status);
+
+  // The score of a completed batch lives in its report.
+  const done = rows.flatMap((r) => (r.last?.status === "completed" ? [r.last] : []));
+  const reports = useQueries({
+    queries: done.map((b) => ({
+      queryKey: ["report", b.id],
+      queryFn: () => api.batchReport(b.id),
+    })),
+  });
+  const tastings = new Map(
+    done.map((b, i) => [b.id, reports[i]?.data?.tasting] as const),
+  );
+
+  const active = everyRow.flatMap(({ recipe, last }) =>
+    last && activeStatuses.includes(last.status) ? [{ recipe, batch: last }] : [],
+  );
+
+  return {
+    rows,
+    everyRow,
+    active,
+    batches: allBatches,
+    tastings,
+    loading: filtered.isPending || batches.isPending,
+    error: filtered.error ?? batches.error,
+  };
+}
+
+export function useStyles() {
+  return useQuery({ queryKey: ["styles"], queryFn: api.styles });
+}
