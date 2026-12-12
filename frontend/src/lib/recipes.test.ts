@@ -4,7 +4,7 @@ import { buildRows, filterByStatus, sortRecent, summary } from "./recipes";
 
 const recipe = (id: number, origin: number, version = 1): Recipe => ({
   id, origin_id: origin, version, name: `r${id}`,
-});
+}) as Recipe;
 const batch = (id: number, recipe_id: number, status: Batch["status"] = "completed"): Batch => ({
   id, recipe_id, number: 1, status,
 });

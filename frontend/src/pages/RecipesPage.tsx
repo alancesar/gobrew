@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { Download, LayoutGrid, List, Plus, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { BatchStatus } from "../api/types";
@@ -134,14 +135,12 @@ export function RecipesPage() {
           >
             <Download className="size-4" /> Importar BeerXML
           </button>
-          <button
-            type="button"
-            disabled
-            title="Nova receita chega na onda 3"
-            className="flex h-10 items-center gap-2 rounded-md bg-primary px-4 font-medium text-primary-foreground opacity-60"
+          <Link
+            to="/recipes/new"
+            className="flex h-10 items-center gap-2 rounded-md bg-primary px-4 font-medium text-primary-foreground"
           >
             <Plus className="size-4" /> Nova receita
-          </button>
+          </Link>
         </div>
       </div>
 

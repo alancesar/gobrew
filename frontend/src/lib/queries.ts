@@ -75,3 +75,35 @@ export function useActiveReports(active: { batch: Batch }[]) {
 
   return new Map(active.map(({ batch }, i) => [batch.id, reports[i]?.data] as const));
 }
+
+export function useRecipe(id: number) {
+  return useQuery({ queryKey: ["recipe", id], queryFn: () => api.recipe(id) });
+}
+
+export function useRecipeVersions(id: number) {
+  return useQuery({ queryKey: ["versions", id], queryFn: () => api.recipeVersions(id) });
+}
+
+/** The batches of one version of a recipe. */
+export function useRecipeBatches(id: number) {
+  return useQuery({ queryKey: ["recipe-batches", id], queryFn: () => api.recipeBatches(id) });
+}
+
+export function useEquipment() {
+  return useQuery({ queryKey: ["equipment"], queryFn: api.equipment });
+}
+
+export function useBatches() {
+  return useQuery({ queryKey: ["batches"], queryFn: api.batches });
+}
+
+export function useCatalogSearch<T>(
+  kind: "hops" | "fermentables" | "yeasts",
+  search: string,
+) {
+  return useQuery({
+    queryKey: ["catalog", kind, search],
+    queryFn: () => api[kind](search) as Promise<T[]>,
+    enabled: search.trim().length > 1,
+  });
+}

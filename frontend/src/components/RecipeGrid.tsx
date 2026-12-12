@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { colorLabel, formatABV, formatColor, formatGravity, formatIBU, statusDetail } from "../lib/format";
 import type { RecipeRow } from "../lib/recipes";
 import { useUnits } from "../lib/units";
@@ -25,7 +26,7 @@ export function RecipeGrid({
             <div className="flex items-center gap-3">
               <BeerSwatch hex={s?.color.hex} size={44} />
               <div className="min-w-0">
-                <h3 className="truncate text-[15px] font-semibold">{recipe.name}</h3>
+                <h3 className="truncate text-[15px] font-semibold"><Link to={`/recipes/${recipe.id}`} className="hover:underline">{recipe.name}</Link></h3>
                 <p className="text-xs text-muted-foreground">
                   {recipe.style ? `${recipe.style.id} · ${recipe.style.name}` : "Sem estilo"}
                 </p>
