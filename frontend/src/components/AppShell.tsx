@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { NavLink } from "react-router-dom";
 import type { Batch, Recipe } from "../api/types";
 import { useUnits } from "../lib/units";
+import { MobileTabBar } from "./MobileTabBar";
 import { UnitToggle } from "./UnitToggle";
 
 interface Active {
@@ -99,11 +100,12 @@ export function AppShell({
       </aside>
 
       <div className="min-w-0 flex-1">
-        <header className="flex h-[52px] items-center justify-between border-b border-border px-8">
+        <header className="hidden h-[52px] items-center justify-between border-b border-border px-8 lg:flex">
           <span className="text-muted-foreground">Receitas</span>
           <UnitToggle />
         </header>
-        <main className="px-8 pb-16 pt-12">{children}</main>
+        <main className="px-5 pb-32 pt-2 lg:px-8 lg:pb-16 lg:pt-12">{children}</main>
+        <MobileTabBar />
       </div>
     </div>
   );

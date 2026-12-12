@@ -379,7 +379,7 @@ Until the API has users, preferences (metric / imperial, pt-BR) live in
 | Wave | Screen | State | Scope |
 |---|---|---|---|
 | 1 | 01 · Receitas (desktop) | ✅ | App shell (sidebar, top bar, unit toggle), recipe list in list and grid views, search, Estilo and Status filters, counters, "Em andamento" block |
-| 2 | 06 · Receitas (mobile) | ❌ | Responsive shell with bottom navigation and "+" button, active-batch cards and counters |
+| 2 | 06 · Receitas (mobile) | ✅ | Responsive shell with bottom navigation and "+" button, active-batch cards and counters |
 | 3 | 02 · Dashboard da receita (desktop) | ❌ | Stats, ingredients, IBU per addition, style check, versions, batch list of the recipe, pre-brew checklist, equipment profile; new recipe, duplicate recipe, new batch; the "Lotes" list of the sidebar |
 | 4 | 07 · Dashboard (mobile) | ❌ | Responsive dashboard |
 | 5 | 03 · Brassagem (D0) | ❌ | Steps, boil schedule, measurements, planned vs. actual, incidents |
@@ -394,6 +394,17 @@ the app from `GET /api/batches`. A batch refers to the recipe version it
 brewed, so for a recipe past version 1 the app also reads
 `/api/recipes/{id}/versions` to count and pick the last batch across versions.
 "Nova receita" and "Importar BeerXML" are shown disabled until waves 3 and 10.
+
+Wave 2 notes: below `lg` the page renders the mobile layout from the same
+queries (header, search, Estilo / Status chips, "Em andamento" cards, compact
+rows, bottom tab bar). The chips are not in the wireframe; they keep the wave 1
+filters reachable. An active card reads the batch report: the current step and
+the elapsed brew time on brew day (the step timer belongs to wave 5, so the
+wireframe's "32 min" is the whole brew day so far), the gravity and temperature
+while fermenting, the packaging date while conditioning. "Recentes" is a fixed
+order (latest batch first). Lotes, Calcular, Catálogo and "+" are disabled
+until waves 3, 9 and 10. The Paper artboard 06 got the same details and three
+state artboards (06b loading, 06c empty, 06d error).
 
 ## Suggested order
 
@@ -419,7 +430,7 @@ brewed, so for a recipe past version 1 the app also reads
    override or mean, tasting date, impressions and next-time notes) and
    optional maturation (racking/vessel, wood barrel, additions and sour pH
    tracking). Nothing open in sections 2 or 3.
-3. ✅ HTTP API (Waves 1–6), then 🟡 the web and mobile app (section 5, one wave per screen; wave 1 done).
+3. ✅ HTTP API (Waves 1–6), then 🟡 the web and mobile app (section 5, one wave per screen; waves 1–2 done).
 
 ## Code review: what can be fixed in code
 

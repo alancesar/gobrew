@@ -43,3 +43,8 @@ export function summary(rows: RecipeRow[], allBatches: Batch[]) {
     active: rows.filter((r) => r.last && activeStatuses.includes(r.last.status)).length,
   };
 }
+
+/** Latest batch first; recipes without batches last, in their order. */
+export function sortRecent(rows: RecipeRow[]) {
+  return [...rows].sort((a, b) => (b.last?.id ?? 0) - (a.last?.id ?? 0));
+}

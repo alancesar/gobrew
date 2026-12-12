@@ -49,6 +49,13 @@ export interface Batch {
   completed_on?: string;
 }
 
+export interface StepState {
+  stage: string;
+  status: "pending" | "current" | "done";
+}
+
 export interface BatchReport {
+  brew?: { steps: StepState[]; elapsed_seconds: number };
+  fermentation?: { gravity: number | null; temperature_c: number | null };
   tasting: { tasted_on?: string; overall: number | null };
 }
