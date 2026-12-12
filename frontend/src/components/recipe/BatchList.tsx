@@ -4,11 +4,14 @@ import { api } from "../../api/client";
 import type { Batch } from "../../api/types";
 import { formatDay } from "../../lib/format";
 import { parseDecimal } from "../../lib/measure";
+import { useIsMobile } from "../../lib/useIsMobile";
 import { buttonGhost, buttonPrimary, Dialog, field, Field } from "../Dialog";
 import { StatusBadge } from "../StatusBadge";
 
 /** The batches of a recipe, newest first. */
 export function BatchList({ batches, versionOf }: { batches: Batch[]; versionOf?: Map<number, number> }) {
+  const mobile = useIsMobile();
+
   if (batches.length === 0) {
     return (
       <div className="flex flex-col items-center gap-1.5 rounded-xl border border-border py-16 text-center">
@@ -16,6 +19,25 @@ export function BatchList({ batches, versionOf }: { batches: Batch[]; versionOf?
         <p className="text-[13px] text-muted-foreground">Use “Novo lote” para planejar a primeira brassagem.</p>
       </div>
     );
+  }
+
+  if (mobile) {
+      return (
+      <ul className="flex flex-col gap-3">
+        {[...batches].sort((a, b) => b.id - a.id).map((b) => (
+          <li key={b.id} className="flex items-center gap-3 rounded-xl border border-border px-4 py-3">
+            <span className="font-mono font-medium">#{String(b.number).padStart(2, "0")}</span>
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <StatusBadge batch={b} />
+              <span className="text-xs text-muted-foreground">
+                {b.brewed_on ? formatDay(b.brewed_on) : b.planned_on ? `~${formatDay(b.planned_on)}` : "—"}
+                {versionOf && ` · v${versionOf.get(b.recipe_id) ?? 1}`}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      );
   }
 
   return (

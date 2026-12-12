@@ -1,20 +1,24 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Copy, Plus } from "lucide-react";
+import { ChevronLeft, Copy, Plus } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import type { Recipe } from "../api/types";
 import { AppShell } from "../components/AppShell";
 import { buttonGhost, buttonPrimary, Dialog } from "../components/Dialog";
+import { BeerSwatch } from "../components/BeerSwatch";
 import { BrewTab } from "../components/brew/BrewTab";
 import { BatchList, NewBatchDialog } from "../components/recipe/BatchList";
 import { ChecklistCard } from "../components/recipe/ChecklistCard";
 import { EquipmentCard } from "../components/recipe/EquipmentCard";
 import { FermentablesCard, HopsCard, MiscCard, NotesCard, YeastCard } from "../components/recipe/IngredientCards";
 import { ColorCard, IbuMethodsCard, TimelineCard } from "../components/recipe/SideCards";
+import { MobileSection } from "../components/recipe/MobileSection";
 import { Vitals } from "../components/recipe/Vitals";
 import { activeStatuses, statusLabel } from "../lib/format";
 import { duplicateBody } from "../lib/recipeBody";
+import { equipmentSummary, fermentablesSummary, hopsSummary, yeastSummary } from "../lib/recipes";
+import { useUnits } from "../lib/units";
 import { useBatches, useRecipe, useRecipeBatches, useRecipeVersions, useRecipeList } from "../lib/queries";
 import { useSaveRecipe } from "../lib/useSaveRecipe";
 
@@ -37,6 +41,7 @@ function Loaded({ recipe }: { recipe: Recipe }) {
   const [params, setParams] = useSearchParams();
   const tabParam = params.get("tab");
   const tab = tabParam === "lotes" || tabParam === "brassagem" ? tabParam : "receita";
+  const { units } = useUnits();
   const save = useSaveRecipe(recipe);
   const versions = useRecipeVersions(recipe.id);
   const own = useRecipeBatches(recipe.id);
@@ -72,9 +77,13 @@ function Loaded({ recipe }: { recipe: Recipe }) {
 
   return (
     <Shell title={recipe.name}>
-      <div className="flex items-end justify-between">
-        <div>
-          <div className="flex items-center gap-2.5 text-sm text-muted-foreground">
+      <Link to="/" aria-label="Voltar às receitas" className="-mb-1 flex items-center gap-1 text-base text-primary lg:hidden">
+        <ChevronLeft className="size-5" /> Receitas
+      </Link>
+      <div className="mt-3 flex flex-col gap-4 lg:mt-0 lg:flex-row lg:items-end lg:justify-between">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2.5 text-sm text-muted-foreground">
             {recipe.style && <span className="rounded-md border border-border px-2 py-0.5 font-mono text-xs text-foreground">{recipe.style.id}</span>}
             <span>{recipe.style ? recipe.style.name : "Sem estilo"}</span>
             {active && (
@@ -83,9 +92,11 @@ function Loaded({ recipe }: { recipe: Recipe }) {
               </span>
             )}
           </div>
-          <h1 className="mt-2 text-5xl font-semibold tracking-[-0.03em]">{recipe.name}</h1>
+          <h1 className="mt-2 text-[32px] font-semibold leading-tight tracking-[-0.03em] lg:text-5xl">{recipe.name}</h1>
+          </div>
+          <span className="lg:hidden"><BeerSwatch hex={recipe.stats?.color.hex} size={32} /></span>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {recipe.version > 1 || originVersions.length > 1 ? (
             <label className="flex items-center gap-2 text-[13px] text-muted-foreground">
               Versão
@@ -110,7 +121,7 @@ function Loaded({ recipe }: { recipe: Recipe }) {
         </div>
       </div>
 
-      <nav aria-label="Seções" className="mt-6 flex gap-6 border-b border-border">
+      <nav aria-label="Seções" className="-mx-5 mt-6 flex gap-6 overflow-x-auto whitespace-nowrap border-b border-border px-5 lg:mx-0 lg:px-0">
         <button type="button" className={tabClass(tab === "receita")} onClick={() => setParams({})}>Receita</button>
         <button type="button" className={tabClass(tab === "brassagem")} onClick={() => setParams({ tab: "brassagem" })}>Brassagem</button>
         {["Fermentação", "Envase & degustação"].map((t) => (
@@ -140,14 +151,14 @@ function Loaded({ recipe }: { recipe: Recipe }) {
             </p>
           )}
           <Vitals recipe={recipe} />
-          <div className="grid grid-cols-[1fr_320px] items-start gap-6">
-            <div className="flex min-w-0 flex-col gap-6">
-              <EquipmentCard recipe={recipe} save={save.mutate} />
-              <FermentablesCard recipe={recipe} save={save.mutate} />
-              <HopsCard recipe={recipe} save={save.mutate} />
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_320px]">
+            <div className="flex min-w-0 flex-col gap-6 max-lg:gap-0">
+              <MobileSection title="Lote e equipamento" summary={equipmentSummary(recipe, units)}><EquipmentCard recipe={recipe} save={save.mutate} /></MobileSection>
+              <MobileSection title="Fermentáveis" summary={fermentablesSummary(recipe, units)}><FermentablesCard recipe={recipe} save={save.mutate} /></MobileSection>
+              <MobileSection title="Lúpulos" summary={hopsSummary(recipe, units)}><HopsCard recipe={recipe} save={save.mutate} /></MobileSection>
               <MiscCard recipe={recipe} save={save.mutate} />
-              <div className="grid grid-cols-2 items-start gap-6">
-                <YeastCard recipe={recipe} save={save.mutate} />
+              <div className="grid items-start gap-6 max-lg:gap-0 lg:grid-cols-2">
+                <MobileSection title="Levedura" summary={yeastSummary(recipe)}><YeastCard recipe={recipe} save={save.mutate} /></MobileSection>
                 {checklistBatch ? <ChecklistCard batch={checklistBatch} /> : <NotesCard recipe={recipe} save={save.mutate} />}
               </div>
               {checklistBatch && <NotesCard recipe={recipe} save={save.mutate} />}
