@@ -157,7 +157,10 @@ database and bucket.
   `batch.WithSubroutes`; `internal/presenter` holds the JSON models.
 - `internal/handler/calculator`: the stateless calculators (alcohol,
   refractometer, forced carbonation, priming, IBU, color, efficiency), mounted
-  at `/api/calculators`; no use case, only the formulas of `pkg/`.
+  at `/api/calculators`; no use case, only the formulas of `pkg/`. Request
+  ranges and enums are `validate` tags (go-playground/validator) checked by
+  `handler.Validate`, which wraps `ErrInvalidBody`; only rules across fields
+  or units stay in code.
 - `internal/repository/postgres`: the repositories, with sqlx on the pgx
   `database/sql` driver; schema-shaped database entities live in
   `internal/repository/postgres/entity` (one file per entity in `snake_case`).

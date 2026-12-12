@@ -19,7 +19,6 @@ const (
 	maxGravity = 1.775
 
 	defaultWortCorrection = 1.04
-	maxElevationMeters    = 9000
 )
 
 type (
@@ -29,59 +28,61 @@ type (
 		GravityUnit string  `json:"gravity_unit"`
 	}
 
+	// The gravity range is 1 up to [maxGravity]; a wort correction of 0 means
+	// the default factor.
 	refractometerRequest struct {
-		OGBrix         float64  `json:"og_brix"`
-		FGBrix         *float64 `json:"fg_brix"`
-		WortCorrection float64  `json:"wort_correction"`
+		OGBrix         float64  `json:"og_brix" validate:"gt=0"`
+		FGBrix         *float64 `json:"fg_brix" validate:"omitnil,gt=0"`
+		WortCorrection float64  `json:"wort_correction" validate:"gte=0"`
 	}
 
 	forcedCarbonationRequest struct {
-		PressureBar  float64 `json:"pressure_bar"`
+		PressureBar  float64 `json:"pressure_bar" validate:"gte=0"`
 		TemperatureC float64 `json:"temperature_c"`
-		ElevationM   float64 `json:"elevation_m"`
+		ElevationM   float64 `json:"elevation_m" validate:"gte=0,lte=9000"`
 	}
 
 	primingRequest struct {
-		TargetVolumes float64 `json:"target_volumes"`
+		TargetVolumes float64 `json:"target_volumes" validate:"gt=0"`
 		TemperatureC  float64 `json:"temperature_c"`
-		VolumeL       float64 `json:"volume_l"`
+		VolumeL       float64 `json:"volume_l" validate:"gt=0"`
 		Sugar         string  `json:"sugar"`
 	}
 
 	bitternessRequest struct {
 		Method           string       `json:"method"`
-		WortGravity      float64      `json:"wort_gravity"`
-		WortVolumeL      float64      `json:"wort_volume_l"`
-		BatchSizeL       float64      `json:"batch_size_l"`
-		ElevationM       float64      `json:"elevation_m"`
+		WortGravity      float64      `json:"wort_gravity" validate:"gte=1,lt=1.775"`
+		WortVolumeL      float64      `json:"wort_volume_l" validate:"gt=0"`
+		BatchSizeL       float64      `json:"batch_size_l" validate:"gt=0"`
+		ElevationM       float64      `json:"elevation_m" validate:"gte=0,lte=9000"`
 		HopConcentration bool         `json:"hop_concentration"`
-		Hops             []hopRequest `json:"hops"`
+		Hops             []hopRequest `json:"hops" validate:"min=1,dive"`
 	}
 
 	hopRequest struct {
-		QuantityG   float64 `json:"quantity_g"`
-		AlphaAcids  float64 `json:"alpha_acids"`
-		Form        string  `json:"form"`
-		Application string  `json:"application"`
-		Duration    int     `json:"duration"`
+		QuantityG   float64 `json:"quantity_g" validate:"gt=0"`
+		AlphaAcids  float64 `json:"alpha_acids" validate:"gt=0,lte=1"`
+		Form        string  `json:"form" validate:"oneof=pellet whole"`
+		Application string  `json:"application" validate:"oneof=boil dry_hopping"`
+		Duration    int     `json:"duration" validate:"gte=0"`
 	}
 
 	colorRequest struct {
-		BatchSizeL   float64              `json:"batch_size_l"`
-		Fermentables []fermentableRequest `json:"fermentables"`
+		BatchSizeL   float64              `json:"batch_size_l" validate:"gt=0"`
+		Fermentables []fermentableRequest `json:"fermentables" validate:"min=1,dive"`
 	}
 
 	efficiencyRequest struct {
-		MeasuredGravity float64              `json:"measured_gravity"`
-		VolumeL         float64              `json:"volume_l"`
+		MeasuredGravity float64              `json:"measured_gravity" validate:"gte=1,lt=1.775"`
+		VolumeL         float64              `json:"volume_l" validate:"gt=0"`
 		PreBoil         bool                 `json:"pre_boil"`
-		Fermentables    []fermentableRequest `json:"fermentables"`
+		Fermentables    []fermentableRequest `json:"fermentables" validate:"min=1,dive"`
 	}
 
 	fermentableRequest struct {
 		Category      string  `json:"category"`
-		QuantityG     float64 `json:"quantity_g"`
-		ColorLovibond float64 `json:"color_lovibond"`
+		QuantityG     float64 `json:"quantity_g" validate:"gt=0"`
+		ColorLovibond float64 `json:"color_lovibond" validate:"gte=0"`
 		PPG           float64 `json:"ppg"`
 		LateAddition  bool    `json:"late_addition"`
 	}
@@ -112,74 +113,12 @@ func (q alcoholRequest) densities() (og, fg density.Density, err error) {
 	return og, fg, nil
 }
 
-func (q refractometerRequest) validate() error {
-	if q.OGBrix <= 0 {
-		return invalid("og_brix must be positive")
-	}
-
-	if q.FGBrix != nil && *q.FGBrix <= 0 {
-		return invalid("fg_brix must be positive")
-	}
-
-	if q.WortCorrection < 0 {
-		return invalid("wort_correction must be positive")
-	}
-
-	return nil
-}
-
 func (q refractometerRequest) wortCorrection() float64 {
 	if q.WortCorrection == 0 {
 		return defaultWortCorrection
 	}
 
 	return q.WortCorrection
-}
-
-func (q forcedCarbonationRequest) validate() error {
-	if q.PressureBar < 0 {
-		return invalid("pressure_bar must not be negative")
-	}
-
-	return checkElevation(q.ElevationM)
-}
-
-func (q primingRequest) validate() error {
-	if q.TargetVolumes <= 0 {
-		return invalid("target_volumes must be positive")
-	}
-
-	return checkPositive("volume_l", q.VolumeL)
-}
-
-func (q bitternessRequest) validate() error {
-	if err := checkGravity("wort_gravity", q.WortGravity); err != nil {
-		return err
-	}
-
-	if err := checkPositive("wort_volume_l", q.WortVolumeL); err != nil {
-		return err
-	}
-
-	if err := checkPositive("batch_size_l", q.BatchSizeL); err != nil {
-		return err
-	}
-
-	if err := checkElevation(q.ElevationM); err != nil {
-		return err
-	}
-
-	if len(q.Hops) == 0 {
-		return invalid("hops must not be empty")
-	}
-
-	for _, h := range q.Hops {
-		if err := h.validate(); err != nil {
-			return err
-		}
-	}
-
-	return nil
 }
 
 func (q bitternessRequest) request() hop.BitternessRequest {
@@ -210,41 +149,19 @@ func (q bitternessRequest) hops() hop.Hops {
 	return hops
 }
 
-func (h hopRequest) validate() error {
-	switch {
-	case h.QuantityG <= 0:
-		return invalid("hops: quantity_g must be positive")
-	case h.AlphaAcids <= 0 || h.AlphaAcids > 1:
-		return invalid("hops: alpha_acids must be a fraction in (0, 1]")
-	case h.Duration < 0:
-		return invalid("hops: duration must not be negative")
-	case h.Form != string(hop.PelletHopForm) && h.Form != string(hop.WholeHopForm):
-		return invalid("hops: form must be pellet or whole")
-	case h.Application != string(hop.BoilApplication) && h.Application != string(hop.DryHoppingApplication):
-		return invalid("hops: application must be boil or dry_hopping")
+// checkGrist applies the rules the efficiency calculator adds to the tags of
+// its fermentables: a gravity potential and a known category.
+func (q efficiencyRequest) checkGrist() error {
+	for _, f := range q.Fermentables {
+		switch {
+		case f.PPG <= 0:
+			return invalid("fermentables: ppg must be positive")
+		case !knownCategory(fermentable.Category(f.Category)):
+			return invalid("fermentables: unknown category")
+		}
 	}
 
 	return nil
-}
-
-func (q colorRequest) validate() error {
-	if err := checkPositive("batch_size_l", q.BatchSizeL); err != nil {
-		return err
-	}
-
-	return validateFermentables(q.Fermentables, false)
-}
-
-func (q efficiencyRequest) validate() error {
-	if err := checkGravity("measured_gravity", q.MeasuredGravity); err != nil {
-		return err
-	}
-
-	if err := checkPositive("volume_l", q.VolumeL); err != nil {
-		return err
-	}
-
-	return validateFermentables(q.Fermentables, true)
 }
 
 func toFermentables(items []fermentableRequest) fermentable.List {
@@ -262,27 +179,6 @@ func toFermentables(items []fermentableRequest) fermentable.List {
 	return list
 }
 
-func validateFermentables(items []fermentableRequest, withPoints bool) error {
-	if len(items) == 0 {
-		return invalid("fermentables must not be empty")
-	}
-
-	for _, f := range items {
-		switch {
-		case f.QuantityG <= 0:
-			return invalid("fermentables: quantity_g must be positive")
-		case f.ColorLovibond < 0:
-			return invalid("fermentables: color_lovibond must not be negative")
-		case withPoints && f.PPG <= 0:
-			return invalid("fermentables: ppg must be positive")
-		case withPoints && !knownCategory(fermentable.Category(f.Category)):
-			return invalid("fermentables: unknown category")
-		}
-	}
-
-	return nil
-}
-
 func knownCategory(c fermentable.Category) bool {
 	switch c {
 	case fermentable.AdjunctCategory, fermentable.DryExtractCategory, fermentable.FruitCategory,
@@ -296,22 +192,6 @@ func knownCategory(c fermentable.Category) bool {
 func checkGravity(field string, sg float64) error {
 	if math.IsNaN(sg) || sg < 1 || sg >= maxGravity {
 		return invalid(field + " must be a gravity from 1 up to 1.775")
-	}
-
-	return nil
-}
-
-func checkPositive(field string, value float64) error {
-	if value <= 0 {
-		return invalid(field + " must be positive")
-	}
-
-	return nil
-}
-
-func checkElevation(meters float64) error {
-	if meters < 0 || meters > maxElevationMeters {
-		return invalid("elevation_m must be between 0 and 9000")
 	}
 
 	return nil
