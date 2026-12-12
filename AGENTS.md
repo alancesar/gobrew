@@ -7,7 +7,8 @@ the ingredient and style catalogs, the schema for recipes, batches and
 their logbooks, and use cases that read the catalogs and store recipes,
 equipment profiles, batches and logbooks there, with the photos of the
 incidents in an S3-compatible storage (RustFS). The HTTP API
-(`cmd/api`) is delivered in waves; there is no web or mobile app yet.
+(`cmd/api`) is delivered in waves. The app (`web/`) is built one wave per
+Paper screen (ROADMAP.md, section 5).
 
 ## Commands
 
@@ -23,6 +24,9 @@ make vuln    # govulncheck ./...
 make db-up   # docker compose up: PostgreSQL loaded with seed/ (empty volume only) and RustFS
 make db-reset          # db-down + db-up
 make test-integration  # repository and storage tests against them, via DATABASE_URL and S3_*
+make web-install  # npm install in web/
+make web-dev      # Vite dev server on :5173, proxying /api to :8080 (API_URL)
+make web-check    # web: build (tsc), lint and test (vitest)
 make db-down # docker compose down -v
 make seed    # regenerate seed/*_insert.sql (seed-styles, seed-fermentables, seed-hops, seed-yeasts)
 ```
@@ -122,6 +126,11 @@ database and bucket.
   `Glassware`) and the filters
   their lists take.
 - `pkg/numeric`: float formatting, rounding and comparison helpers.
+- `web/`: the app, Vite + React + TypeScript + Tailwind v4. `src/api` (typed
+  fetch of the JSON in `internal/presenter`), `src/lib` (pt-BR formatting,
+  units in `localStorage`, queries with TanStack Query, grouping of batches
+  under recipes), `src/components`, `src/pages`. Tokens of the Paper file are
+  the Tailwind `@theme` in `src/styles.css`.
 - `internal/layout`, `cmd/layout`: the analyzer for the parts of the
   file layout (see Conventions) that golangci-lint does not check.
 - `pkg/usecase`: `Equipment`, `Recipe` and `Batch` use cases (Create and

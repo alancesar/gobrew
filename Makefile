@@ -1,4 +1,4 @@
-.PHONY: build test cover lint fmt check vuln skills api db-up db-down db-reset test-integration \
+.PHONY: build test cover lint fmt check vuln skills api web-install web-dev web-build web-test web-lint web-check db-up db-down db-reset test-integration \
 	seed seed-styles seed-fermentables seed-hops seed-yeasts
 
 DATABASE_URL ?= postgres://gobrew:gobrew@localhost:5432/gobrew?sslmode=disable
@@ -72,3 +72,20 @@ seed-hops:
 
 seed-yeasts:
 	go run ./cmd/yeastgen
+
+web-install:
+	cd web && npm install
+
+web-dev:
+	cd web && npm run dev
+
+web-build:
+	cd web && npm run build
+
+web-test:
+	cd web && npm test
+
+web-lint:
+	cd web && npm run lint
+
+web-check: web-build web-lint web-test
