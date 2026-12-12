@@ -14,7 +14,7 @@
 //	uv pip install --python .venv "pymupdf~=2.2"
 //	.venv/bin/python tools/pdftext.py 2021_Guidelines_Beer_1.25.pdf guidelines.txt
 //
-// Then run, from the repository root:
+// Then run, from backend/:
 //
 //	go run ./cmd/stylegen -text guidelines.txt
 package main

@@ -1,16 +1,21 @@
 # AGENTS.md
 
-gobrew is a homebrewing calculator library in Go (module `gobrew`, Go 1.27):
+gobrew is a homebrewing calculator library in Go (module `gobrew`, Go 1.27),
+in `backend/`, with its app in `frontend/`:
 immutable measurement types with unit conversions, and brewing formulas
 (IBU, gravity, color, alcohol, priming). It also ships the PostgreSQL seed for
 the ingredient and style catalogs, the schema for recipes, batches and
 their logbooks, and use cases that read the catalogs and store recipes,
 equipment profiles, batches and logbooks there, with the photos of the
 incidents in an S3-compatible storage (RustFS). The HTTP API
-(`cmd/api`) is delivered in waves. The app (`web/`) is built one wave per
+(`backend/cmd/api`) is delivered in waves. The app (`frontend/`) is built one wave per
 Paper screen (ROADMAP.md, section 5).
 
 ## Commands
+
+Run `make` from the repository root. The Go targets run in `backend/`
+(`make seed*` paths and `INGEST_DIR` are relative to it); the app ones are
+`frontend-*`.
 
 ```sh
 make skills  # npx skills install: sync third-party agent skills with skills-lock.json
@@ -24,9 +29,9 @@ make vuln    # govulncheck ./...
 make db-up   # docker compose up: PostgreSQL loaded with seed/ (empty volume only) and RustFS
 make db-reset          # db-down + db-up
 make test-integration  # repository and storage tests against them, via DATABASE_URL and S3_*
-make web-install  # npm install in web/
-make web-dev      # Vite dev server on :5173, proxying /api to :8080 (API_URL)
-make web-check    # web: build (tsc), lint and test (vitest)
+make frontend-install  # npm install in frontend/
+make frontend-dev      # Vite dev server on :5173, proxying /api to :8080 (API_URL)
+make frontend-check    # frontend: build (tsc), lint and test (vitest)
 make db-down # docker compose down -v
 make seed    # regenerate seed/*_insert.sql (seed-styles, seed-fermentables, seed-hops, seed-yeasts)
 ```
@@ -45,6 +50,9 @@ objects and look up their own, so they run in parallel on a shared
 database and bucket.
 
 ## Layout
+
+Go paths are relative to `backend/` (the Go module root), except `frontend/`,
+which sits beside it.
 
 - `pkg/measure/...`: measurement types (color, density, length, mass,
   pressure, temperature, volume), unit conversions and unit systems
@@ -126,7 +134,7 @@ database and bucket.
   `Glassware`) and the filters
   their lists take.
 - `pkg/numeric`: float formatting, rounding and comparison helpers.
-- `web/`: the app, Vite + React + TypeScript + Tailwind v4. `src/api` (typed
+- `frontend/` (repository root): the app, Vite + React + TypeScript + Tailwind v4. `src/api` (typed
   fetch of the JSON in `internal/presenter`), `src/lib` (pt-BR formatting,
   units in `localStorage`, queries with TanStack Query, grouping of batches
   under recipes), `src/components`, `src/pages`. Tokens of the Paper file are
@@ -222,7 +230,7 @@ database and bucket.
 
 ## Formulas: decided rules
 
-[README.md](README.md) ("Formula reference", "Gravity", "Color") is the
+[backend/README.md](backend/README.md) ("Formula reference", "Gravity", "Color") is the
 current statement of every formula. These rules are settled; do not reopen
 them unless the user asks:
 
@@ -250,12 +258,12 @@ them unless the user asks:
 
 ## Reference documents
 
-- [README.md](README.md): the formulas as they are now. Keep it consolidated:
+- [backend/README.md](backend/README.md): the formulas as they are now. Keep it consolidated:
   state rules and their sources, not how they were reached.
-- [TODO.md](TODO.md): the decision log behind the formulas (sources checked,
+- [backend/TODO.md](backend/TODO.md): the decision log behind the formulas (sources checked,
   alternatives rejected, items still open). Read it only to revisit a
   decision or work on an open item; record new decisions there.
-- [seed/TODO.md](seed/TODO.md): data-quality issues in the catalog sources
+- [backend/seed/TODO.md](backend/seed/TODO.md): data-quality issues in the catalog sources
   and what was applied in the generated SQL.
 - [ROADMAP.md](ROADMAP.md): what the wireframes ask for compared with what
   the repository has today, and the suggested order of work.

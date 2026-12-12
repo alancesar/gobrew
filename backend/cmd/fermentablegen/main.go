@@ -5,7 +5,7 @@
 //
 //	go run ./cmd/fermentablegen extract -html fermentables.html
 //
-// Then run, from the repository root:
+// Then run, from backend/:
 //
 //	go run ./cmd/fermentablegen
 package main

@@ -9,7 +9,7 @@
 //	  while read -r u; do curl -s "$u" -o "pages/$(basename "$u").html"; sleep 1; done
 //	go run ./cmd/hopgen extract -pages pages
 //
-// Then, with hops.csv and flavors.csv saved, run from the repository root:
+// Then, with hops.csv and flavors.csv saved, run from backend/:
 //
 //	curl -LO https://raw.githubusercontent.com/scheb/beer-analytics/main/recipe_db/data/hops.csv
 //	curl -LO https://raw.githubusercontent.com/scheb/beer-analytics/main/recipe_db/data/flavors.csv

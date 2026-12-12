@@ -26,7 +26,7 @@ from zero to a verified local development environment.
   exact installation commands and ask for confirmation before running them.
 - **Never reset a database volume without asking:** `make db-reset` and
   `make db-down` drop the local PostgreSQL and RustFS volumes.
-- **Do not re-scrape external sources by default:** all `seed/*_insert.sql`
+- **Do not re-scrape external sources by default:** all `backend/seed/*_insert.sql`
   files are already committed. Only regenerate seeds when the user asks to
   refresh them.
 
@@ -50,16 +50,16 @@ If any required tool is missing or below the required version, guide the user
 
 | Tool | Requirement | Install hint (macOS / general) |
 |---|---|---|
-| Go | `1.27+` (`go.mod`) | `brew install go` or <https://go.dev/dl/> |
-| `golangci-lint` | `v2` (`.golangci.yml` uses `version: "2"`) | `brew install golangci-lint` or <https://golangci-lint.run/docs/welcome/install/> |
+| Go | `1.27+` (`backend/go.mod`) | `brew install go` or <https://go.dev/dl/> |
+| `golangci-lint` | `v2` (`backend/.golangci.yml` uses `version: "2"`) | `brew install golangci-lint` or <https://golangci-lint.run/docs/welcome/install/> |
 | Docker + Compose | Running daemon (`docker compose`) | Docker Desktop / OrbStack / Colima |
 | Node.js + `npx` *(optional)* | Only needed for `make skills` / updating skills | `brew install node` or <https://nodejs.org/> |
-| `uv` *(optional)* | Only needed for `make seed-styles` (`tools/pdftext.py`) | `brew install uv` or <https://docs.astral.sh/uv/> |
+| `uv` *(optional)* | Only needed for `make seed-styles` (`backend/tools/pdftext.py`) | `brew install uv` or <https://docs.astral.sh/uv/> |
 
 ### 3. Download Go modules and verify build
 
 ```sh
-go mod download
+(cd backend && go mod download)
 make build
 ```
 
@@ -95,7 +95,7 @@ Check the Docker status and port report from Step 1:
   ```sh
   make db-up
   ```
-  PostgreSQL 17 automatically loads all 12 `seed/*.sql` files in numeric order
+  PostgreSQL 17 automatically loads all 12 `backend/seed/*.sql` files in numeric order
   on an empty volume, and RustFS starts on ports `9000` (S3 API) and `9001`
   (console).
 - **Port conflict (`5432`, `9000`, or `9001` already bound):**
@@ -115,7 +115,7 @@ Check the Docker status and port report from Step 1:
 
 #### Optional: regenerate catalog seeds from external sources
 
-Only run this if the user explicitly wants to rebuild `seed/*_insert.sql` from
+Only run this if the user explicitly wants to rebuild `backend/seed/*_insert.sql` from
 upstream sources:
 
 ```sh
@@ -123,9 +123,9 @@ make seed              # seed-styles, seed-fermentables, seed-hops, seed-yeasts
 ```
 
 Individual targets (`make seed-styles`, `make seed-fermentables`,
-`make seed-hops`, `make seed-yeasts`) cache upstream downloads in `tmp/ingest`
+`make seed-hops`, `make seed-yeasts`) cache upstream downloads in `backend/tmp/ingest`
 (gitignored). For scraping fresh HTML snapshots from Brewer's Friend or
-beer-analytics, follow the **Catalog ingestion** section in `README.md`.
+beer-analytics, follow the **Catalog ingestion** section in `backend/README.md`.
 
 ### 6. Verify the workspace
 
