@@ -40,7 +40,7 @@ check_golangci_lint() {
 			ok "golangci-lint ($raw)"
 			;;
 		*)
-			warn "golangci-lint ($raw — .golangci.yml requires v2)"
+			warn "golangci-lint ($raw — backend/.golangci.yml requires v2)"
 			;;
 	esac
 }
@@ -126,8 +126,8 @@ check_port() {
 }
 
 printf '=== gobrew environment audit ===\n'
-if [ ! -f go.mod ]; then
-	warn "go.mod not found in $(pwd) — run this script from the repository root"
+if [ ! -f backend/go.mod ]; then
+	warn "backend/go.mod not found in $(pwd) — run this script from the repository root"
 fi
 
 check_go

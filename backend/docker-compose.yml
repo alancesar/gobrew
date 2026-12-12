@@ -2,6 +2,8 @@
 # local development and the integration tests (make db-up,
 # make test-integration). The seed runs once, on an empty volume, in the order
 # of the numeric prefixes; the bucket is created by objectstore.Open.
+name: gobrew
+
 services:
   db:
     image: postgres:17-alpine

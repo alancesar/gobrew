@@ -10,6 +10,8 @@ PostgreSQL.
 
 ## Getting started
 
+The repository has two apps: `backend/` (Go; this file, `seed/`, `docker-compose.yml`) and `frontend/` (the web app). Run `make` from the repository root: the Go targets run in `backend/`, the app ones are `frontend-*`.
+
 Requirements: Go 1.27+, Docker for the database, and for linting
 [golangci-lint](https://golangci-lint.run/) v2. Node.js (`npx`) is optional and
 only needed when adding or updating third-party agent skills.
@@ -27,6 +29,7 @@ make db-up             # start PostgreSQL loaded with seed/ and RustFS (docker-c
 make db-reset          # recreate the database and storage volumes (db-down + db-up)
 make test-integration  # run the repository and storage tests against them (DATABASE_URL, S3_*)
 make db-down           # stop it and drop its volume
+make frontend-install  # npm install in frontend/ (also frontend-dev, frontend-check)
 make seed              # regenerate every seed/*_insert.sql (or seed-styles, seed-fermentables, seed-hops, seed-yeasts)
 ```
 
@@ -38,6 +41,8 @@ git worktrees work out of the box. Use `make skills` (`npx skills install`)
 only if you need to re-sync them from `skills-lock.json`.
 
 ## Project layout
+
+Paths below are relative to `backend/`; the app is in `../frontend/`.
 
 | Path              | Contents                                                                                                |
 |-------------------|---------------------------------------------------------------------------------------------------------|
@@ -527,8 +532,8 @@ data-quality quirks in the upstream sources are documented in
 | Yeasts       | `cmd/yeastgen`       | beer-analytics yeast pages + `/yeasts/` index | `seed/yeast_pages.csv`     | `seed/yeast_insert.sql`       |
 
 Store temporary downloads (PDF, HTML pages and upstream CSVs) outside the
-repository (or in `tmp/ingest`, which is gitignored) and run every `go run`
-command from the repository root.
+repository (or in `backend/tmp/ingest`, which is gitignored) and run every `go run`
+command from `backend/`.
 
 To rebuild every `seed/*_insert.sql` from the committed CSVs (downloading and
 caching the BJCP 2021 PDF and `hops.csv`/`flavors.csv` in `tmp/ingest` on the

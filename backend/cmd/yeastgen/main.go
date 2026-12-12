@@ -11,7 +11,7 @@
 //	curl -s https://www.beer-analytics.com/yeasts/ -o yeasts.html
 //	go run ./cmd/yeastgen extract -pages pages -index yeasts.html
 //
-// Then run, from the repository root:
+// Then run, from backend/:
 //
 //	go run ./cmd/yeastgen
 package main

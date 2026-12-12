@@ -1,7 +1,9 @@
 # Roadmap
 
 What the "gobrew — Diário de bordo" wireframes in Paper ask for, compared with
-what the repository has today.
+what the repository has today. Go paths (`pkg/`, `seed/`, `internal/`) are
+relative to `backend/`; `TODO.md` is `backend/TODO.md`; the app is in
+`frontend/`.
 
 The wireframes are these screens:
 
@@ -16,7 +18,7 @@ read with `usecase.Catalog`, the storage of recipes, equipment profiles,
 batches and their logbook (`pkg/usecase`, `internal/repository/postgres`), with
 the photos of the incidents in RustFS (`internal/objectstore`), and the six
 waves of the HTTP API (`cmd/api`, `internal/router`, `internal/handler`,
-`internal/presenter`, using `chi` and `go-chi/render`). The app in `web/` is built one wave per screen (section 5).
+`internal/presenter`, using `chi` and `go-chi/render`). The app in `frontend/` is built one wave per screen (section 5).
 
 Legend: ✅ exists · 🟡 partial · ❌ missing. The number in brackets is the
 screen.
@@ -98,10 +100,10 @@ screen.
   read by slug; a style comes with its whole BJCP sheet, tags, commercial
   examples and glass. The 435 hops come from beer-analytics' hop pages,
   with flavors, substitutes and pairings (`cmd/hopgen`); their acid ranges
-  come from recipes, not growers' specifications (seed/TODO.md). The 694
+  come from recipes, not growers' specifications (backend/seed/TODO.md). The 694
   yeasts come from beer-analytics' yeast pages, with their profiles and
   alternative names (`cmd/yeastgen`); the site gives one attenuation value
-  (seed/TODO.md). A
+  (backend/seed/TODO.md). A
   recipe's yeast refers to its entry by slug. A fermentable's catalog name
   keeps its maltster ("BA Malt - Pilsen"), as Brewer's Friend gives it; the
   recipe stores the maltster on its own (`recipe.Fermentable.Maltster`).
@@ -366,10 +368,10 @@ screen below is one activity showing every endpoint it consumes.
    the formulas cannot handle (gravity outside 1–1.775, zero volumes, no hops
    or grist) are a 400. Completes the Calculadoras sidebar.
 
-## 5. App (`web/`)
+## 5. App (`frontend/`)
 
 One wave per Paper screen. The app is Vite + React + TypeScript + Tailwind v4 +
-shadcn/ui in `web/`, reading the HTTP API through the Vite proxy. The mobile
+shadcn/ui in `frontend/`, reading the HTTP API through the Vite proxy. The mobile
 screens (06–08) are the responsive layout of the same app, not a separate one.
 Until the API has users, preferences (metric / imperial, pt-BR) live in
 `localStorage`.
