@@ -382,7 +382,7 @@ Until the API has users, preferences (metric / imperial, pt-BR) live in
 | 2 | 06 · Receitas (mobile) | ✅ | Responsive shell with bottom navigation and "+" button, active-batch cards and counters |
 | 3 | 02 · Dashboard da receita (desktop) | ✅ | Stats, ingredients, IBU per addition, style check, versions, batch list of the recipe, pre-brew checklist, equipment profile; new recipe, duplicate recipe, new batch; the "Lotes" list of the sidebar |
 | 4 | 07 · Dashboard (mobile) | ❌ | Responsive dashboard |
-| 5 | 03 · Brassagem (D0) | ❌ | Steps, boil schedule, measurements, planned vs. actual, incidents |
+| 5 | 03 · Brassagem (D0) | ✅ | Steps, boil schedule, measurements, planned vs. actual, incidents |
 | 6 | 08 · Brassagem rápida (mobile) | ❌ | "Nova medição", step and hop actions, photo upload |
 | 7 | 04 · Fermentação & maturação | ❌ | Readings, projection chart, events, maturation |
 | 8 | 05 · Envase & degustação | ❌ | Carbonation, packaging, conditioning, result, tasting |
@@ -415,13 +415,32 @@ stored as its next version, and the app moves to it. "Duplicar" posts a copy,
 "Novo lote" posts a batch, the pre-brew checklist marks "ingredientes" and
 "starter" by hand and stores the cost, and "Excluir" shows the `ErrInUse` (409)
 message. "Amargor por fórmula" calls `POST /api/calculators/ibu` once per
-formula. The Brassagem, Fermentação and Envase tabs stay disabled until waves 5,
-7 and 8. Misc ingredients are shown and removed but not added or edited, and the
+formula. The Fermentação and Envase tabs stay disabled until waves 7 and 8 (Brassagem came
+in wave 5). Misc ingredients are shown and removed but not added or edited, and the
 "Trocar perfil" dialog only switches between existing profiles (the profile CRUD
 is left out). The Paper file got the artboards 02b (loading), 02c (error), 02d
 (not found), 02e (Lotes tab) and 02f (versions, row menu and edit row, add
 ingredient, misc and notes, yeast and profile pickers, new batch, manual
 checklist, new recipe, delete and its `ErrInUse` error).
+
+Wave 5 notes: the "Brassagem" tab (`?tab=brassagem`) shows the brew day of the
+latest batch of the recipe version, in three columns (steps; timer, boil
+schedule and "Registros do dia"; "Previsto × real", "A registrar depois" and
+incidents), from `GET /report` and `GET /log`. A planned batch shows "Iniciar
+brassagem" (`PUT /batches/{id}` with `brewed_on` today); no batch shows a
+prompt to create one. A step starts from the list or the "Iniciar" button and
+"Concluir etapa" completes it and starts the next (`PUT /steps/{stage}`). The
+timer counts from `started_at`; "Pausar" is kept by the app only, so a reload
+forgets the pause. A boil addition is ticked with the current time (`PUT`
+`/hop-additions` or `/misc-additions`, `DELETE` to untick) and shows its place
+on the boil timer ("em 45:00"), not a clock time; the hint under each step is
+fixed text. A measurement is added or edited in a dialog (click the row to
+edit or delete); a point (pre-boil, post-boil, OG, fermenter) is offered once
+per batch. An incident takes its photos through the presigned upload (ask,
+send to the storage, record the key), and a failed photo keeps the saved
+incident so a retry only resends photos; the photos are not shown yet, only
+counted. Below `lg` the columns stack; the quick mobile screen is wave 6. The
+Paper file got the artboard 03b (states and dialogs).
 
 ## Suggested order
 
@@ -447,7 +466,7 @@ checklist, new recipe, delete and its `ErrInUse` error).
    override or mean, tasting date, impressions and next-time notes) and
    optional maturation (racking/vessel, wood barrel, additions and sour pH
    tracking). Nothing open in sections 2 or 3.
-3. ✅ HTTP API (Waves 1–6), then 🟡 the web and mobile app (section 5, one wave per screen; waves 1–3 done).
+3. ✅ HTTP API (Waves 1–6), then 🟡 the web and mobile app (section 5, one wave per screen; waves 1–3 and 5 done).
 
 ## Code review: what can be fixed in code
 

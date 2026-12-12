@@ -144,3 +144,42 @@ export function activeDetail(b: Batch, report?: BatchReport) {
       return undefined;
   }
 }
+
+const clock = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" });
+
+/** An RFC 3339 time as "08:30" in the local time zone. */
+export const formatClock = (iso: string) => clock.format(new Date(iso));
+
+/** Seconds as "32:00". */
+export function formatTimer(seconds: number) {
+  const s = Math.max(0, Math.floor(seconds));
+  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** The brew-day steps in order. */
+export const brewStages = [
+  "preparation",
+  "milling",
+  "mash",
+  "lautering",
+  "boil",
+  "chilling",
+  "pitching",
+] as const;
+
+const points: Record<string, string> = {
+  pre_boil: "Pré-fervura",
+  post_boil: "Pós-fervura",
+  original: "OG",
+  fermenter: "No fermentador",
+};
+
+export const pointLabel = (point: string) => points[point] ?? point;
+
+/** Seconds as "3h05", or "32 min" under one hour. */
+export function formatBrewTime(seconds: number) {
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes} min`;
+
+  return `${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, "0")}`;
+}
