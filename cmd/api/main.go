@@ -15,6 +15,7 @@ import (
 	"gobrew/internal/handler/batch"
 	"gobrew/internal/handler/catalog"
 	"gobrew/internal/handler/equipment"
+	"gobrew/internal/handler/logbook"
 	"gobrew/internal/handler/recipe"
 	"gobrew/internal/objectstore"
 	"gobrew/internal/repository/postgres"
@@ -77,15 +78,20 @@ func run(logger *slog.Logger) error {
 	}
 
 	equipmentUC := usecase.NewEquipment(postgres.NewEquipmentRepository(db))
-	recipeUC := usecase.NewRecipe(postgres.NewRecipeRepository(db))
-	batchUC := usecase.NewBatch(postgres.NewBatchRepository(db), photos)
+	batches := postgres.NewBatchRepository(db)
+	recipes := postgres.NewRecipeRepository(db)
+	recipeUC := usecase.NewRecipe(recipes)
+	batchUC := usecase.NewBatch(batches, photos)
+	logbookUC := usecase.NewLogbook(postgres.NewLogbookRepository(db), batches, recipes, photos)
 	catalogUC := usecase.NewCatalog(postgres.NewCatalogRepository(db))
 
 	api := router.New(logger, router.Routes{
 		Catalog:   catalog.NewHandler(responder, catalogUC).Routes(),
 		Equipment: equipment.NewHandler(responder, equipmentUC).Routes(),
 		Recipes:   recipe.NewHandler(responder, recipeUC, batchUC).Routes(),
-		Batches:   batch.NewHandler(responder, batchUC, recipeUC).Routes(),
+		Batches: batch.NewHandler(responder, batchUC, recipeUC,
+			batch.WithSubroutes(logbook.NewHandler(responder, logbookUC).Register),
+		).Routes(),
 	})
 
 	server := &http.Server{

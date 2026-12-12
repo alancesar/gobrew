@@ -240,6 +240,64 @@ func TestNewBatch(t *testing.T) {
 	})
 }
 
+func TestNewReport_BrewDay(t *testing.T) {
+	t.Parallel()
+
+	preBoil := volume.NewInLiter(27)
+	og := density.NewInSG(1.052)
+	eff := 0.74
+
+	got := presenter.NewReport(batch.Report{Brew: batch.BrewReport{
+		Steps: []batch.StepState{{
+			Stage:     batch.MashStage,
+			StartedAt: time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC),
+			Status:    batch.CurrentStep,
+		}},
+		Elapsed:         time.Hour,
+		Boil:            []batch.BoilAddition{{Ingredient: batch.HopIngredient, Index: 1, Minute: 60}},
+		PreBoilVolume:   batch.Comparison[volume.Volume]{Planned: volume.NewInLiter(28), Actual: &preBoil},
+		OriginalGravity: batch.Comparison[density.Density]{Planned: density.NewInSG(1.050), Actual: &og},
+		Efficiency:      &eff,
+		Pending:         []batch.Point{batch.FermenterPoint},
+	}})
+
+	assertBrewSteps(t, got.Brew)
+	assertBrewValues(t, got.Brew)
+}
+
+func TestNewReport_Empty(t *testing.T) {
+	t.Parallel()
+
+	got := presenter.NewReport(batch.Report{})
+	if got.Brew.Steps == nil || got.Brew.Boil == nil || got.Brew.Pending == nil {
+		t.Errorf("lists must render as [], got %+v", got.Brew)
+	}
+
+	if got.Brew.Efficiency != nil {
+		t.Errorf("efficiency = %v, want nil", *got.Brew.Efficiency)
+	}
+}
+
+func TestNewMeasurement(t *testing.T) {
+	t.Parallel()
+
+	temp := temperature.NewInFahrenheit(32)
+	sg := density.NewInSG(1.012)
+
+	got := presenter.NewMeasurement(batch.Measurement{
+		ID: 3, Stage: batch.FermentationStage, TakenAt: time.Date(2026, 12, 16, 8, 0, 0, 0, time.UTC),
+		Temperature: &temp, Gravity: &sg,
+	})
+
+	if got.TemperatureC == nil || *got.TemperatureC != 0 {
+		t.Errorf("temperature = %v, want 0 °C", got.TemperatureC)
+	}
+
+	if got.Gravity == nil || *got.Gravity != 1.012 || got.GravityUnit != "sg" || got.VolumeL != nil {
+		t.Errorf("measurement = %+v", got)
+	}
+}
+
 func assertFermenting(t *testing.T, got presenter.Batch) {
 	t.Helper()
 
@@ -285,6 +343,7 @@ func assertStats(t *testing.T, s presenter.RecipeStats) {
 }
 
 // paleAle is a valid single-malt recipe with a boil hop and a dry hop.
+
 func paleAle() recipe.Recipe {
 	return recipe.Recipe{
 		Name: "Pale Ale",
@@ -324,5 +383,38 @@ func paleAle() recipe.Recipe {
 				Flocculation: yeast.MediumFlocculation,
 			},
 		},
+	}
+}
+
+func assertBrewSteps(t *testing.T, brew presenter.BrewReport) {
+	t.Helper()
+
+	if len(brew.Steps) != 1 || brew.Steps[0].Status != "current" ||
+		brew.Steps[0].StartedAt != "2026-12-14T09:00:00Z" || brew.Steps[0].CompletedAt != "" {
+		t.Errorf("steps = %+v", brew.Steps)
+	}
+
+	if len(brew.Boil) != 1 || brew.Boil[0].Ingredient != "hop" || brew.Boil[0].AddedAt != "" {
+		t.Errorf("boil = %+v", brew.Boil)
+	}
+}
+
+func assertBrewValues(t *testing.T, brew presenter.BrewReport) {
+	t.Helper()
+
+	if brew.ElapsedSeconds != 3600 || brew.Efficiency == nil || *brew.Efficiency != 0.74 {
+		t.Errorf("elapsed %d efficiency %v", brew.ElapsedSeconds, brew.Efficiency)
+	}
+
+	if brew.PreBoilVolume.Planned != 28 || brew.PreBoilVolume.Actual == nil || *brew.PreBoilVolume.Actual != 27 {
+		t.Errorf("pre-boil volume = %+v", brew.PreBoilVolume)
+	}
+
+	if brew.PostBoilVolume.Actual != nil || brew.OG.Actual == nil || *brew.OG.Actual != 1.052 {
+		t.Errorf("post-boil %+v og %+v", brew.PostBoilVolume, brew.OG)
+	}
+
+	if len(brew.Pending) != 1 || brew.Pending[0] != "fermenter" {
+		t.Errorf("pending = %v", brew.Pending)
 	}
 }

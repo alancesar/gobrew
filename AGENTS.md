@@ -149,6 +149,10 @@ database and bucket.
   name, yeasts by alternative name and product code) and `Get*` by slug for styles, hops, fermentables and yeasts,
   `ListGlassware` and `DefaultGlassware`
   (the glass of a recipe without a style).
+- `internal/handler/logbook`: the brew-day endpoints of a batch (log, report,
+  steps, boil additions, measurements), registered on
+  `/api/batches/{batchID}` with `batch.WithSubroutes`; `internal/presenter`
+  holds the JSON models.
 - `internal/repository/postgres`: the repositories, with sqlx on the pgx
   `database/sql` driver; schema-shaped database entities live in
   `internal/repository/postgres/entity` (one file per entity in `snake_case`).

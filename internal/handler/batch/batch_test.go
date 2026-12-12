@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-chi/chi/v5"
+
 	"gobrew/internal/handler"
 	batchhandler "gobrew/internal/handler/batch"
 	"gobrew/pkg/batch"
@@ -228,6 +230,30 @@ func TestHandler_UpdateDelete(t *testing.T) {
 
 	if rec := serve(t, svc, fakeRecipes{}, http.MethodDelete, "/1", ""); rec.Code != http.StatusNoContent || svc.deleted != 1 {
 		t.Errorf("DELETE status = %d, deleted = %d, want 204 and 1", rec.Code, svc.deleted)
+	}
+}
+
+func TestHandler_Subroutes(t *testing.T) {
+	t.Parallel()
+
+	h := batchhandler.NewHandler(
+		handler.NewResponder(slog.New(slog.NewTextHandler(io.Discard, nil))),
+		&fakeService{stored: map[int64]batch.Batch{1: {ID: 1, RecipeID: 2, Number: 1}}},
+		fakeRecipes{},
+		batchhandler.WithSubroutes(func(r chi.Router) {
+			r.Get("/log", func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(http.StatusOK)
+			})
+		}),
+	).Routes()
+
+	for target, want := range map[string]int{"/1": http.StatusOK, "/1/log": http.StatusOK, "/1/nope": http.StatusNotFound} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, target, nil))
+
+		if rec.Code != want {
+			t.Errorf("GET %s = %d, want %d", target, rec.Code, want)
+		}
 	}
 }
 
