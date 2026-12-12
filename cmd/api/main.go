@@ -12,7 +12,11 @@ import (
 	"time"
 
 	"gobrew/internal/handler"
+	"gobrew/internal/handler/batch"
 	"gobrew/internal/handler/catalog"
+	"gobrew/internal/handler/equipment"
+	"gobrew/internal/handler/recipe"
+	"gobrew/internal/objectstore"
 	"gobrew/internal/repository/postgres"
 	"gobrew/internal/router"
 	"gobrew/pkg/usecase"
@@ -43,6 +47,11 @@ func run(logger *slog.Logger) error {
 
 	apiAddr := envOrDefault("API_ADDR", defaultAPIAddr)
 
+	storage, err := storageConfig()
+	if err != nil {
+		return err
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
@@ -61,10 +70,22 @@ func run(logger *slog.Logger) error {
 	}()
 
 	responder := handler.NewResponder(logger)
+
+	photos, err := objectstore.Open(openCtx, storage)
+	if err != nil {
+		return fmt.Errorf("open object storage: %w", err)
+	}
+
+	equipmentUC := usecase.NewEquipment(postgres.NewEquipmentRepository(db))
+	recipeUC := usecase.NewRecipe(postgres.NewRecipeRepository(db))
+	batchUC := usecase.NewBatch(postgres.NewBatchRepository(db), photos)
 	catalogUC := usecase.NewCatalog(postgres.NewCatalogRepository(db))
 
 	api := router.New(logger, router.Routes{
-		Catalog: catalog.NewHandler(responder, catalogUC).Routes(),
+		Catalog:   catalog.NewHandler(responder, catalogUC).Routes(),
+		Equipment: equipment.NewHandler(responder, equipmentUC).Routes(),
+		Recipes:   recipe.NewHandler(responder, recipeUC, batchUC).Routes(),
+		Batches:   batch.NewHandler(responder, batchUC, recipeUC).Routes(),
 	})
 
 	server := &http.Server{
@@ -91,6 +112,33 @@ func run(logger *slog.Logger) error {
 	}
 
 	return nil
+}
+
+// storageConfig reads the object storage from S3_ENDPOINT, S3_ACCESS_KEY,
+// S3_SECRET_KEY and S3_BUCKET, all required, and the optional S3_REGION.
+func storageConfig() (objectstore.Config, error) {
+	cfg := objectstore.Config{
+		Endpoint:  os.Getenv("S3_ENDPOINT"),
+		Region:    os.Getenv("S3_REGION"),
+		AccessKey: os.Getenv("S3_ACCESS_KEY"),
+		SecretKey: os.Getenv("S3_SECRET_KEY"),
+		Bucket:    os.Getenv("S3_BUCKET"),
+	}
+
+	required := []struct{ name, value string }{
+		{"S3_ENDPOINT", cfg.Endpoint},
+		{"S3_ACCESS_KEY", cfg.AccessKey},
+		{"S3_SECRET_KEY", cfg.SecretKey},
+		{"S3_BUCKET", cfg.Bucket},
+	}
+
+	for _, env := range required {
+		if env.value == "" {
+			return objectstore.Config{}, fmt.Errorf("%s is required", env.name)
+		}
+	}
+
+	return cfg, nil
 }
 
 func envOrDefault(key, fallback string) string {

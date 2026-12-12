@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -305,6 +306,41 @@ func TestQueryInt64(t *testing.T) {
 			t.Errorf("err = %v, want ErrInvalidParam", err)
 		}
 	})
+}
+
+func TestParseDate(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		raw     string
+		want    time.Time
+		wantErr bool
+	}{
+		{"", time.Time{}, false},
+		{"2026-12-14", time.Date(2026, time.December, 14, 0, 0, 0, 0, time.UTC), false},
+		{"14/12/2026", time.Time{}, true},
+		{"2026-02-30", time.Time{}, true},
+		{"2026-12-14T10:00:00Z", time.Time{}, true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.raw, func(t *testing.T) {
+			t.Parallel()
+
+			got, err := handler.ParseDate("brewed_on", tt.raw)
+			if tt.wantErr {
+				if !errors.Is(err, handler.ErrInvalidBody) || !strings.Contains(err.Error(), "brewed_on") {
+					t.Fatalf("err = %v, want ErrInvalidBody naming brewed_on", err)
+				}
+
+				return
+			}
+
+			if err != nil || !got.Equal(tt.want) {
+				t.Errorf("got (%v, %v), want (%v, nil)", got, err, tt.want)
+			}
+		})
+	}
 }
 
 func newDiscardResponder() *handler.Responder {

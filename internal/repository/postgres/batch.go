@@ -20,7 +20,8 @@ FROM batch`
 
 var (
 	// ErrUnknownRecipe is returned, wrapped, by [BatchRepository.Create] when
-	// no recipe has the batch's recipe ID.
+	// no recipe has the batch's recipe ID. It also wraps
+	// [batch.ErrInvalidBatch].
 	ErrUnknownRecipe = errors.New("unknown recipe")
 )
 
@@ -60,7 +61,7 @@ func (r *BatchRepository) Create(ctx context.Context, b batch.Batch) (id int64, 
 	row := r.db.QueryRowxContext(ctx, query, args...)
 	if err := row.Scan(&id, &number); err != nil {
 		if isForeignKeyViolation(err) {
-			return 0, 0, fmt.Errorf("insert batch: %w: %d", ErrUnknownRecipe, b.RecipeID)
+			return 0, 0, fmt.Errorf("insert batch: %w: %w: %d", batch.ErrInvalidBatch, ErrUnknownRecipe, b.RecipeID)
 		}
 
 		return 0, 0, fmt.Errorf("insert batch: %w", err)

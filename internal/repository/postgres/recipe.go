@@ -35,14 +35,17 @@ NOT EXISTS (SELECT 1 FROM recipe n
             WHERE COALESCE(n.origin_id, n.id) = COALESCE(r.origin_id, r.id) AND n.version > r.version)`
 )
 
-// Errors returned, wrapped, by [RecipeRepository.Create] and
-// [RecipeRepository.Update] when no catalog entry has the slug of the
-// recipe's style, fermentable, hop or yeast.
+// Errors returned, wrapped, by [RecipeRepository.Create],
+// [RecipeRepository.CreateVersion] and [RecipeRepository.Update] when no
+// catalog entry has the slug of the recipe's style, fermentable, hop or
+// yeast, or no equipment profile has the ID it was copied from. Each also
+// wraps [recipe.ErrInvalidRecipe].
 var (
 	ErrUnknownStyle       = errors.New("unknown style")
 	ErrUnknownFermentable = errors.New("unknown fermentable")
 	ErrUnknownHop         = errors.New("unknown hop")
 	ErrUnknownYeast       = errors.New("unknown yeast")
+	ErrUnknownEquipment   = errors.New("unknown equipment profile")
 )
 
 type (
@@ -174,6 +177,10 @@ func (r *RecipeRepository) Update(ctx context.Context, rec recipe.Recipe) (err e
 		    boil_time_min = :boil_time_min, bitterness_method = :bitterness_method,
 		    elevation_m = :elevation_m, notes = :notes, updated_at = now()
 		WHERE id = :id`, row)
+	if isForeignKeyViolation(err) {
+		return unknownEquipment(rec.Equipment.ID)
+	}
+
 	if err != nil {
 		return fmt.Errorf("update recipe: %w", err)
 	}
@@ -399,7 +406,7 @@ func catalogIDs(ctx context.Context, tx *sqlx.Tx, table string, slugs []string, 
 
 	for _, s := range wanted {
 		if _, ok := ids[s]; !ok {
-			return nil, fmt.Errorf("%w: %q", unknown, s)
+			return nil, fmt.Errorf("%w: %w: %q", recipe.ErrInvalidRecipe, unknown, s)
 		}
 	}
 
@@ -438,6 +445,10 @@ func insertRecipe(ctx context.Context, tx *sqlx.Tx, rec recipe.Recipe, origin sq
 
 	var id int64
 	if err = tx.GetContext(ctx, &id, query, args...); err != nil {
+		if isForeignKeyViolation(err) {
+			return 0, unknownEquipment(rec.Equipment.ID)
+		}
+
 		return 0, fmt.Errorf("insert recipe: %w", err)
 	}
 
@@ -545,6 +556,12 @@ func insertMisc(ctx context.Context, tx *sqlx.Tx, id int64, misc []recipe.Misc) 
 	return nil
 }
 
+// unknownEquipment returns the error for a recipe copied from the equipment
+// profile with the ID, which does not exist.
+func unknownEquipment(id int64) error {
+	return fmt.Errorf("%w: %w: %d", recipe.ErrInvalidRecipe, ErrUnknownEquipment, id)
+}
+
 // lookupStyleID returns the ID of the style with the slug, invalid for an
 // empty slug, or an error wrapping [ErrUnknownStyle] if there is none.
 func lookupStyleID(ctx context.Context, tx *sqlx.Tx, slug string) (sql.NullInt64, error) {
@@ -555,7 +572,7 @@ func lookupStyleID(ctx context.Context, tx *sqlx.Tx, slug string) (sql.NullInt64
 
 	err := tx.GetContext(ctx, &id, "SELECT id FROM style WHERE slug = $1", slug)
 	if errors.Is(err, sql.ErrNoRows) {
-		return sql.NullInt64{}, fmt.Errorf("%w: %q", ErrUnknownStyle, slug)
+		return sql.NullInt64{}, fmt.Errorf("%w: %w: %q", recipe.ErrInvalidRecipe, ErrUnknownStyle, slug)
 	}
 
 	if err != nil {

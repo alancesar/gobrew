@@ -484,6 +484,11 @@ func TestRecipeRepository_errors(t *testing.T) {
 			edit: func(r *recipe.Recipe) { r.Yeast.Slug = "no-such-yeast" },
 			want: postgres.ErrUnknownYeast,
 		},
+		{
+			name: "unknown equipment profile",
+			edit: func(r *recipe.Recipe) { r.Equipment.ID = 1 << 62 },
+			want: postgres.ErrUnknownEquipment,
+		},
 	}
 
 	for _, tt := range tests {
@@ -491,13 +496,13 @@ func TestRecipeRepository_errors(t *testing.T) {
 		r.Name = "Unknown " + tt.name
 		tt.edit(&r)
 
-		if _, err := uc.Create(ctx, r); !errors.Is(err, tt.want) {
-			t.Errorf("Create(%s) error = %v, want %v", tt.name, err, tt.want)
+		if _, err := uc.Create(ctx, r); !errors.Is(err, tt.want) || !errors.Is(err, recipe.ErrInvalidRecipe) {
+			t.Errorf("Create(%s) error = %v, want %v and %v", tt.name, err, tt.want, recipe.ErrInvalidRecipe)
 		}
 
 		r.ID = stored.ID
-		if _, err := uc.Update(ctx, r); !errors.Is(err, tt.want) {
-			t.Errorf("Update(%s) error = %v, want %v", tt.name, err, tt.want)
+		if _, err := uc.Update(ctx, r); !errors.Is(err, tt.want) || !errors.Is(err, recipe.ErrInvalidRecipe) {
+			t.Errorf("Update(%s) error = %v, want %v and %v", tt.name, err, tt.want, recipe.ErrInvalidRecipe)
 		}
 	}
 
@@ -586,8 +591,8 @@ func TestBatchRepository(t *testing.T) {
 		t.Errorf("Get(-1) error = %v, want %v", err, usecase.ErrNotFound)
 	}
 
-	if _, err := uc.Create(ctx, batch.Batch{RecipeID: 1 << 62}); !errors.Is(err, postgres.ErrUnknownRecipe) {
-		t.Errorf("Create(unknown recipe) error = %v, want %v", err, postgres.ErrUnknownRecipe)
+	if _, err := uc.Create(ctx, batch.Batch{RecipeID: 1 << 62}); !errors.Is(err, postgres.ErrUnknownRecipe) || !errors.Is(err, batch.ErrInvalidBatch) {
+		t.Errorf("Create(unknown recipe) error = %v, want %v and %v", err, postgres.ErrUnknownRecipe, batch.ErrInvalidBatch)
 	}
 }
 
