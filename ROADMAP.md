@@ -380,7 +380,7 @@ Until the API has users, preferences (metric / imperial, pt-BR) live in
 |---|---|---|---|
 | 1 | 01 · Receitas (desktop) | ✅ | App shell (sidebar, top bar, unit toggle), recipe list in list and grid views, search, Estilo and Status filters, counters, "Em andamento" block |
 | 2 | 06 · Receitas (mobile) | ✅ | Responsive shell with bottom navigation and "+" button, active-batch cards and counters |
-| 3 | 02 · Dashboard da receita (desktop) | ❌ | Stats, ingredients, IBU per addition, style check, versions, batch list of the recipe, pre-brew checklist, equipment profile; new recipe, duplicate recipe, new batch; the "Lotes" list of the sidebar |
+| 3 | 02 · Dashboard da receita (desktop) | ✅ | Stats, ingredients, IBU per addition, style check, versions, batch list of the recipe, pre-brew checklist, equipment profile; new recipe, duplicate recipe, new batch; the "Lotes" list of the sidebar |
 | 4 | 07 · Dashboard (mobile) | ❌ | Responsive dashboard |
 | 5 | 03 · Brassagem (D0) | ❌ | Steps, boil schedule, measurements, planned vs. actual, incidents |
 | 6 | 08 · Brassagem rápida (mobile) | ❌ | "Nova medição", step and hop actions, photo upload |
@@ -406,6 +406,23 @@ order (latest batch first). Lotes, Calcular, Catálogo and "+" are disabled
 until waves 3, 9 and 10. The Paper artboard 06 got the same details and three
 state artboards (06b loading, 06c empty, 06d error).
 
+Wave 3 notes: `/recipes/:id` (tab Lotes by `?tab=lotes`), `/recipes/new` and
+`/batches`. The dashboard reads `GET /api/recipes/{id}` (stats, ingredients, style
+ranges), `/versions`, `/batches` and `/batches/{id}/report`, and writes with
+`PUT /api/recipes/{id}`: editing the equipment fields, adding, editing and
+removing fermentables, hops and the yeast, and notes. A recipe with batches is
+stored as its next version, and the app moves to it. "Duplicar" posts a copy,
+"Novo lote" posts a batch, the pre-brew checklist marks "ingredientes" and
+"starter" by hand and stores the cost, and "Excluir" shows the `ErrInUse` (409)
+message. "Amargor por fórmula" calls `POST /api/calculators/ibu` once per
+formula. The Brassagem, Fermentação and Envase tabs stay disabled until waves 5,
+7 and 8. Misc ingredients are shown and removed but not added or edited, and the
+"Trocar perfil" dialog only switches between existing profiles (the profile CRUD
+is left out). The Paper file got the artboards 02b (loading), 02c (error), 02d
+(not found), 02e (Lotes tab) and 02f (versions, row menu and edit row, add
+ingredient, misc and notes, yeast and profile pickers, new batch, manual
+checklist, new recipe, delete and its `ErrInUse` error).
+
 ## Suggested order
 
 1. ✅ Library: BU:GU, GU and IBU per item, a Garetz `Method`, priming,
@@ -430,7 +447,7 @@ state artboards (06b loading, 06c empty, 06d error).
    override or mean, tasting date, impressions and next-time notes) and
    optional maturation (racking/vessel, wood barrel, additions and sour pH
    tracking). Nothing open in sections 2 or 3.
-3. ✅ HTTP API (Waves 1–6), then 🟡 the web and mobile app (section 5, one wave per screen; waves 1–2 done).
+3. ✅ HTTP API (Waves 1–6), then 🟡 the web and mobile app (section 5, one wave per screen; waves 1–3 done).
 
 ## Code review: what can be fixed in code
 
