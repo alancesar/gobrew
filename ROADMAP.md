@@ -16,8 +16,7 @@ read with `usecase.Catalog`, the storage of recipes, equipment profiles,
 batches and their logbook (`pkg/usecase`, `internal/repository/postgres`), with
 the photos of the incidents in RustFS (`internal/objectstore`), and the six
 waves of the HTTP API (`cmd/api`, `internal/router`, `internal/handler`,
-`internal/presenter`, using `chi` and `go-chi/render`). There is no web or
-mobile app yet.
+`internal/presenter`, using `chi` and `go-chi/render`). The app in `web/` is built one wave per screen (section 5).
 
 Legend: ✅ exists · 🟡 partial · ❌ missing. The number in brackets is the
 screen.
@@ -367,16 +366,32 @@ screen below is one activity showing every endpoint it consumes.
    the formulas cannot handle (gravity outside 1–1.775, zero volumes, no hops
    or grist) are a 400. Completes the Calculadoras sidebar.
 
-## 5. App (all ❌)
+## 5. App (`web/`)
 
-- Recipe list (01, 06): filters by style and status, list or grid view,
-  "Em andamento" cards, recipe and batch counters.
-- BeerXML import (01).
-- New recipe, duplicate recipe, new batch (02).
-- Batch list (sidebar "Lotes", tab "Lotes").
-- Calculators page (sidebar "Calculadoras"), mostly backed by the library.
-- User preferences: units and locale (pt-BR).
-- Mobile layout with a bottom navigation bar and a "+" button (06–08).
+One wave per Paper screen. The app is Vite + React + TypeScript + Tailwind v4 +
+shadcn/ui in `web/`, reading the HTTP API through the Vite proxy. The mobile
+screens (06–08) are the responsive layout of the same app, not a separate one.
+Until the API has users, preferences (metric / imperial, pt-BR) live in
+`localStorage`.
+
+| Wave | Screen | State | Scope |
+|---|---|---|---|
+| 1 | 01 · Receitas (desktop) | ✅ | App shell (sidebar, top bar, unit toggle), recipe list in list and grid views, search, Estilo and Status filters, counters, "Em andamento" block |
+| 2 | 06 · Receitas (mobile) | ❌ | Responsive shell with bottom navigation and "+" button, active-batch cards and counters |
+| 3 | 02 · Dashboard da receita (desktop) | ❌ | Stats, ingredients, IBU per addition, style check, versions, batch list of the recipe, pre-brew checklist, equipment profile; new recipe, duplicate recipe, new batch; the "Lotes" list of the sidebar |
+| 4 | 07 · Dashboard (mobile) | ❌ | Responsive dashboard |
+| 5 | 03 · Brassagem (D0) | ❌ | Steps, boil schedule, measurements, planned vs. actual, incidents |
+| 6 | 08 · Brassagem rápida (mobile) | ❌ | "Nova medição", step and hop actions, photo upload |
+| 7 | 04 · Fermentação & maturação | ❌ | Readings, projection chart, events, maturation |
+| 8 | 05 · Envase & degustação | ❌ | Carbonation, packaging, conditioning, result, tasting |
+| 9 | 09 · Copos por estilo | ❌ | Glassware by style; the "Catálogos" pages |
+| 10 | Leftovers | ❌ | "Calculadoras" page (API Wave 6), BeerXML import (parser and endpoint), server-side preferences if users are ever added |
+
+Wave 1 notes: the "Status" filter and the "Último lote" column are derived in
+the app from `GET /api/batches`. A batch refers to the recipe version it
+brewed, so for a recipe past version 1 the app also reads
+`/api/recipes/{id}/versions` to count and pick the last batch across versions.
+"Nova receita" and "Importar BeerXML" are shown disabled until waves 3 and 10.
 
 ## Suggested order
 
@@ -402,7 +417,7 @@ screen below is one activity showing every endpoint it consumes.
    override or mean, tasting date, impressions and next-time notes) and
    optional maturation (racking/vessel, wood barrel, additions and sour pH
    tracking). Nothing open in sections 2 or 3.
-3. ✅ HTTP API (Waves 1–6), then 🟡 the web and mobile app.
+3. ✅ HTTP API (Waves 1–6), then 🟡 the web and mobile app (section 5, one wave per screen; wave 1 done).
 
 ## Code review: what can be fixed in code
 
