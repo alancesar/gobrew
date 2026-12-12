@@ -1,7 +1,7 @@
 # gobrew
 
-[![Go Version](https://img.shields.io/github/go-mod/go-version/alancesar/gobrew)](https://go.dev/)
-[![License](https://img.shields.io/github/license/alancesar/gobrew)](LICENSE)
+[![Go Version](https://img.shields.io/github/go-mod/go-version/alancesar/gobrew?filename=backend/go.mod)](https://go.dev/)
+[![License](https://img.shields.io/github/license/alancesar/gobrew)](../LICENSE)
 
 A homebrewing calculator library written in Go: immutable measurement types
 with unit conversions, and brewing formulas such as bitterness (IBU), gravity,
@@ -716,7 +716,7 @@ make test-integration
 
 ## License
 
-The source code of `gobrew` is licensed under the [MIT License](LICENSE).
+The source code of `gobrew` is licensed under the [MIT License](../LICENSE).
 
 The catalog datasets in `seed/` are derived from third-party sources and remain
 subject to their original licenses and terms, listed in [References](#references).
