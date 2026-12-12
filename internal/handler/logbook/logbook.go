@@ -56,6 +56,14 @@ type (
 		AddPhoto(ctx context.Context, batchID, incidentID int64, key string) (batch.Photo, error)
 		DeletePhoto(ctx context.Context, batchID, incidentID, id int64) error
 		PhotoURLs(ctx context.Context, batchID int64) (map[int64]usecase.PresignedRequest, error)
+		SaveCarbonation(ctx context.Context, batchID int64, v batch.Carbonation) error
+		DeleteCarbonation(ctx context.Context, batchID int64) error
+		SavePackaging(ctx context.Context, batchID int64, v batch.Packaging) error
+		DeletePackaging(ctx context.Context, batchID int64) error
+		SaveConditioning(ctx context.Context, batchID int64, v batch.Conditioning) error
+		DeleteConditioning(ctx context.Context, batchID int64) error
+		SaveTasting(ctx context.Context, batchID int64, v batch.Tasting) error
+		DeleteTasting(ctx context.Context, batchID int64) error
 	}
 
 	// Option customizes a [Handler].
@@ -113,6 +121,14 @@ func (h Handler) Register(r chi.Router) {
 	r.Post("/incidents/{"+incidentParam+"}/photos", h.AddPhoto)
 	r.Delete("/incidents/{"+incidentParam+"}/photos/{"+photoParam+"}", h.DeletePhoto)
 	r.Get("/photos", h.Photos)
+	r.Put("/carbonation", h.SaveCarbonation)
+	r.Delete("/carbonation", h.DeleteCarbonation)
+	r.Put("/packaging", h.SavePackaging)
+	r.Delete("/packaging", h.DeletePackaging)
+	r.Put("/conditioning", h.SaveConditioning)
+	r.Delete("/conditioning", h.DeleteConditioning)
+	r.Put("/tasting", h.SaveTasting)
+	r.Delete("/tasting", h.DeleteTasting)
 }
 
 // Log serves everything recorded for the batch.
