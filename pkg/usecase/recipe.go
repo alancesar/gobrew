@@ -53,7 +53,8 @@ func NewRecipe(repository RecipeRepository) *Recipe {
 }
 
 // Create validates the recipe and stores it as version 1. It returns the
-// stored recipe, the error of [recipe.Recipe.Validate], or an error wrapping
+// stored recipe, read back with its style's ranges and its equipment
+// profile's name, the error of [recipe.Recipe.Validate], or an error wrapping
 // [recipe.ErrInvalidRecipe] for a style without a slug.
 func (u *Recipe) Create(ctx context.Context, r recipe.Recipe) (recipe.Recipe, error) {
 	if err := validate(r); err != nil {
@@ -65,9 +66,7 @@ func (u *Recipe) Create(ctx context.Context, r recipe.Recipe) (recipe.Recipe, er
 		return recipe.Recipe{}, fmt.Errorf("create recipe: %w", err)
 	}
 
-	r.ID, r.Origin, r.Version = id, id, 1
-
-	return r, nil
+	return u.Get(ctx, id)
 }
 
 // Get returns the recipe with the ID, or an error wrapping [ErrNotFound].

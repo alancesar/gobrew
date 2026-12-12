@@ -20,7 +20,10 @@ type (
 	// Routes are the resource handlers the API serves, each mounted at its
 	// own path under /api.
 	Routes struct {
-		Catalog http.Handler
+		Catalog   http.Handler
+		Equipment http.Handler
+		Recipes   http.Handler
+		Batches   http.Handler
 	}
 )
 
@@ -40,8 +43,20 @@ func New(logger *slog.Logger, routes Routes) http.Handler {
 		w.WriteHeader(http.StatusOK)
 	})
 	r.Route("/api", func(api chi.Router) {
-		if routes.Catalog != nil {
-			api.Mount("/catalog", routes.Catalog)
+		mounts := []struct {
+			pattern string
+			handler http.Handler
+		}{
+			{"/catalog", routes.Catalog},
+			{"/equipment", routes.Equipment},
+			{"/recipes", routes.Recipes},
+			{"/batches", routes.Batches},
+		}
+
+		for _, m := range mounts {
+			if m.handler != nil {
+				api.Mount(m.pattern, m.handler)
+			}
 		}
 	})
 

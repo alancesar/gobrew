@@ -20,7 +20,10 @@ func TestNew(t *testing.T) {
 	}
 
 	h := router.New(slog.New(slog.NewTextHandler(io.Discard, nil)), router.Routes{
-		Catalog: resource("catalog"),
+		Catalog:   resource("catalog"),
+		Equipment: resource("equipment"),
+		Recipes:   resource("recipes"),
+		Batches:   resource("batches"),
 	})
 
 	tests := []struct {
@@ -29,6 +32,12 @@ func TestNew(t *testing.T) {
 	}{
 		{"/api/catalog/styles", "catalog"},
 		{"/api/catalog/glassware", "catalog"},
+		{"/api/equipment", "equipment"},
+		{"/api/equipment/3", "equipment"},
+		{"/api/recipes", "recipes"},
+		{"/api/recipes/3/batches", "recipes"},
+		{"/api/batches", "batches"},
+		{"/api/batches/3", "batches"},
 		{"/healthz", ""},
 	}
 
@@ -56,6 +65,21 @@ func TestNew(t *testing.T) {
 				t.Errorf("status = %d, want 404", rec.Code)
 			}
 		})
+	}
+}
+
+func TestNew_UnmountedRoutes(t *testing.T) {
+	t.Parallel()
+
+	h := router.New(slog.New(slog.NewTextHandler(io.Discard, nil)), router.Routes{})
+
+	for _, target := range []string{"/api/catalog/styles", "/api/equipment", "/api/recipes", "/api/batches"} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, target, nil))
+
+		if rec.Code != http.StatusNotFound {
+			t.Errorf("%s: status = %d, want 404 without its handler", target, rec.Code)
+		}
 	}
 }
 

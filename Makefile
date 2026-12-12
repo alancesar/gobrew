@@ -36,7 +36,8 @@ skills:
 	npx skills install
 
 api:
-	DATABASE_URL='$(DATABASE_URL)' go run ./cmd/api
+	DATABASE_URL='$(DATABASE_URL)' S3_ENDPOINT='$(S3_ENDPOINT)' S3_ACCESS_KEY='$(S3_ACCESS_KEY)' \
+		S3_SECRET_KEY='$(S3_SECRET_KEY)' S3_BUCKET='$(S3_BUCKET)' go run ./cmd/api
 
 db-up:
 	docker compose up -d --wait

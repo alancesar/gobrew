@@ -15,7 +15,7 @@ for the catalogs in `seed/` (styles, hops, fermentables, yeasts, glassware),
 read with `usecase.Catalog`, the storage of recipes, equipment profiles,
 batches and their logbook (`pkg/usecase`, `internal/repository/postgres`), with
 the photos of the incidents in RustFS (`internal/objectstore`), and the first
-wave of the HTTP API (`cmd/api`, `internal/router`, `internal/handler`,
+two waves of the HTTP API (`cmd/api`, `internal/router`, `internal/handler`,
 `internal/presenter`, using `chi` and `go-chi/render`). There is no web or
 mobile app yet.
 
@@ -261,19 +261,18 @@ screen below is one activity showing every endpoint it consumes.
   `GET /api/catalog/hops[/{slug}]`, `GET /api/catalog/fermentables[/{slug}]`,
   `GET /api/catalog/yeasts[/{slug}]`, `GET /api/catalog/glassware`,
   `GET /api/catalog/glassware/default`.
-- 🟡 **01 · Receitas (desktop)** (Waves 1–2): `GET /api/catalog/styles` (✅
-  Wave 1); `GET /api/recipes` (`?search=&style=`), `POST /api/recipes`,
-  `GET /api/batches` (❌ Wave 2).
-- ❌ **06 · Receitas (mobile)** (Wave 2): `GET /api/recipes`
+- ✅ **01 · Receitas (desktop)** (Waves 1–2): `GET /api/catalog/styles`;
+  `GET /api/recipes` (`?search=&style=`), `POST /api/recipes`, `GET /api/batches`.
+- ✅ **06 · Receitas (mobile)** (Wave 2): `GET /api/recipes`
   (`?search=&style=`), `GET /api/batches` (active batch cards and counters).
-- 🟡 **02 · Dashboard da receita (desktop)** (Waves 1–2): catalog lookups (✅
-  Wave 1); `GET/PUT/DELETE /api/recipes/{recipeID}`,
+- ✅ **02 · Dashboard da receita (desktop)** (Waves 1–2): catalog lookups;
+  `GET/PUT/DELETE /api/recipes/{recipeID}`,
   `GET /api/recipes/{recipeID}/versions`, `GET /api/recipes/{recipeID}/batches`,
   `GET/POST /api/equipment`, `GET/PUT/DELETE /api/equipment/{equipmentID}`,
-  `POST /api/batches`, `GET/PUT/DELETE /api/batches/{batchID}` (❌ Wave 2).
-- ❌ **07 · Dashboard (mobile)** (Wave 2): `GET /api/recipes/{recipeID}`,
+  `POST /api/batches`, `GET/PUT/DELETE /api/batches/{batchID}`.
+- ✅ **07 · Dashboard (mobile)** (Wave 2): `GET /api/recipes/{recipeID}`,
   `GET /api/recipes/{recipeID}/batches`, `GET /api/batches/{batchID}`.
-- ❌ **Sidebar · Lotes** (Wave 2): `GET/POST /api/batches`,
+- ✅ **Sidebar · Lotes** (Wave 2): `GET/POST /api/batches`,
   `GET/PUT/DELETE /api/batches/{batchID}`.
 - ❌ **03 · Brassagem (D0)** (Waves 3–4): `GET /api/batches/{batchID}/log`,
   `GET /api/batches/{batchID}/report`,
@@ -317,9 +316,15 @@ screen below is one activity showing every endpoint it consumes.
 1. ✅ **Wave 1 — Foundation + Catalogs**: `internal/handler`, `internal/presenter`,
    `internal/router`, `cmd/api`, `internal/handler/catalog` (`/healthz`,
    `/api/catalog/...`). Unlocks Screen 09 and Catálogos sidebar.
-2. ❌ **Wave 2 — Equipment, Recipes & Batches**: `internal/handler/equipment`,
+2. ✅ **Wave 2 — Equipment, Recipes & Batches**: `internal/handler/equipment`,
    `internal/handler/recipe`, `internal/handler/batch` (plus `objectstore` in
-   `cmd/api`). Unlocks Screens 01, 02, 06, 07 and Lotes sidebar.
+   `cmd/api`, which now requires `S3_ENDPOINT`, `S3_ACCESS_KEY`,
+   `S3_SECRET_KEY` and `S3_BUCKET`). Unlocks Screens 01, 02, 06, 07 and Lotes
+   sidebar. A recipe is returned with its estimated statistics; updating a
+   recipe that has batches stores and returns its next version; a batch is
+   returned with its derived status, day Dn and pre-brew checklist
+   (`GET /api/batches` leaves the checklist out); an unknown catalog slug,
+   equipment profile or recipe is a 400.
 3. ❌ **Wave 3 — Brew Day & Report**: `internal/handler/logbook` (log, report,
    steps, hop/misc additions, measurements). Covers core flows of Screens 03
    and 08.
@@ -368,7 +373,7 @@ screen below is one activity showing every endpoint it consumes.
    override or mean, tasting date, impressions and next-time notes) and
    optional maturation (racking/vessel, wood barrel, additions and sour pH
    tracking). Nothing open in sections 2 or 3.
-3. 🟡 HTTP API (Wave 1 ✅; Waves 2–6 ❌), then the web and mobile app.
+3. 🟡 HTTP API (Waves 1–2 ✅; Waves 3–6 ❌), then the web and mobile app.
 
 ## Code review: what can be fixed in code
 

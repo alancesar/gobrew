@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/render"
@@ -162,6 +163,23 @@ func QueryInt64(r *http.Request, name string) (*int64, error) {
 	}
 
 	return &value, nil
+}
+
+// ParseDate parses a JSON date ("2026-12-14") into the day at midnight UTC
+// the batch keeps its dates in. An empty raw is not given: it returns the
+// zero time. A malformed date or one that is not on the calendar returns an
+// error wrapping [ErrInvalidBody] naming field.
+func ParseDate(field, raw string) (time.Time, error) {
+	if raw == "" {
+		return time.Time{}, nil
+	}
+
+	day, err := time.Parse(time.DateOnly, raw)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("%w: %s must be a date as YYYY-MM-DD", ErrInvalidBody, field)
+	}
+
+	return batch.Date(day), nil
 }
 
 func isBadRequest(err error) bool {
