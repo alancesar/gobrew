@@ -12,6 +12,7 @@ import (
 	"gobrew/internal/handler"
 	"gobrew/internal/presenter"
 	"gobrew/pkg/batch"
+	"gobrew/pkg/usecase"
 )
 
 const (
@@ -20,6 +21,10 @@ const (
 	hopParam         = "hopIndex"
 	miscParam        = "miscIndex"
 	measurementParam = "measurementID"
+	eventParam       = "eventID"
+	additionParam    = "additionID"
+	incidentParam    = "incidentID"
+	photoParam       = "photoID"
 )
 
 type (
@@ -36,6 +41,21 @@ type (
 		AddMeasurement(ctx context.Context, batchID int64, m batch.Measurement) (batch.Measurement, error)
 		UpdateMeasurement(ctx context.Context, batchID int64, m batch.Measurement) error
 		DeleteMeasurement(ctx context.Context, batchID, id int64) error
+		AddEvent(ctx context.Context, batchID int64, e batch.Event) (batch.Event, error)
+		UpdateEvent(ctx context.Context, batchID int64, e batch.Event) error
+		DeleteEvent(ctx context.Context, batchID, id int64) error
+		SaveMaturation(ctx context.Context, batchID int64, m batch.Maturation) error
+		DeleteMaturation(ctx context.Context, batchID int64) error
+		AddMaturationAddition(ctx context.Context, batchID int64, a batch.MaturationAddition) (batch.MaturationAddition, error)
+		UpdateMaturationAddition(ctx context.Context, batchID int64, a batch.MaturationAddition) error
+		DeleteMaturationAddition(ctx context.Context, batchID, id int64) error
+		AddIncident(ctx context.Context, batchID int64, i batch.Incident) (batch.Incident, error)
+		UpdateIncident(ctx context.Context, batchID int64, i batch.Incident) error
+		DeleteIncident(ctx context.Context, batchID, id int64) error
+		RequestPhotoUpload(ctx context.Context, batchID, incidentID int64, contentType string) (usecase.PhotoUpload, error)
+		AddPhoto(ctx context.Context, batchID, incidentID int64, key string) (batch.Photo, error)
+		DeletePhoto(ctx context.Context, batchID, incidentID, id int64) error
+		PhotoURLs(ctx context.Context, batchID int64) (map[int64]usecase.PresignedRequest, error)
 	}
 
 	// Option customizes a [Handler].
@@ -78,6 +98,21 @@ func (h Handler) Register(r chi.Router) {
 	r.Post("/measurements", h.AddMeasurement)
 	r.Put("/measurements/{"+measurementParam+"}", h.UpdateMeasurement)
 	r.Delete("/measurements/{"+measurementParam+"}", h.DeleteMeasurement)
+	r.Post("/events", h.AddEvent)
+	r.Put("/events/{"+eventParam+"}", h.UpdateEvent)
+	r.Delete("/events/{"+eventParam+"}", h.DeleteEvent)
+	r.Put("/maturation", h.SaveMaturation)
+	r.Delete("/maturation", h.DeleteMaturation)
+	r.Post("/maturation/additions", h.AddMaturationAddition)
+	r.Put("/maturation/additions/{"+additionParam+"}", h.UpdateMaturationAddition)
+	r.Delete("/maturation/additions/{"+additionParam+"}", h.DeleteMaturationAddition)
+	r.Post("/incidents", h.AddIncident)
+	r.Put("/incidents/{"+incidentParam+"}", h.UpdateIncident)
+	r.Delete("/incidents/{"+incidentParam+"}", h.DeleteIncident)
+	r.Post("/incidents/{"+incidentParam+"}/photos/upload", h.RequestPhotoUpload)
+	r.Post("/incidents/{"+incidentParam+"}/photos", h.AddPhoto)
+	r.Delete("/incidents/{"+incidentParam+"}/photos/{"+photoParam+"}", h.DeletePhoto)
+	r.Get("/photos", h.Photos)
 }
 
 // Log serves everything recorded for the batch.
@@ -328,6 +363,18 @@ func batchMeasurement(r *http.Request) (batchID, id int64, err error) {
 	}
 
 	id, err = handler.URLInt64(r, measurementParam)
+
+	return batchID, id, err
+}
+
+// batchResource reads the batch ID and the ID of the resource named param.
+func batchResource(r *http.Request, param string) (batchID, id int64, err error) {
+	batchID, err = handler.URLInt64(r, batchParam)
+	if err != nil {
+		return 0, 0, err
+	}
+
+	id, err = handler.URLInt64(r, param)
 
 	return batchID, id, err
 }

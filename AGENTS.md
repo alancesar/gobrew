@@ -6,8 +6,8 @@ immutable measurement types with unit conversions, and brewing formulas
 the ingredient and style catalogs, the schema for recipes, batches and
 their logbooks, and use cases that read the catalogs and store recipes,
 equipment profiles, batches and logbooks there, with the photos of the
-incidents in an S3-compatible storage (RustFS). There is
-no HTTP API or app yet.
+incidents in an S3-compatible storage (RustFS). The HTTP API
+(`cmd/api`) is delivered in waves; there is no web or mobile app yet.
 
 ## Commands
 
@@ -149,10 +149,11 @@ database and bucket.
   name, yeasts by alternative name and product code) and `Get*` by slug for styles, hops, fermentables and yeasts,
   `ListGlassware` and `DefaultGlassware`
   (the glass of a recipe without a style).
-- `internal/handler/logbook`: the brew-day endpoints of a batch (log, report,
-  steps, boil additions, measurements), registered on
-  `/api/batches/{batchID}` with `batch.WithSubroutes`; `internal/presenter`
-  holds the JSON models.
+- `internal/handler/logbook`: the logbook endpoints of a batch (log, report,
+  steps, boil additions, measurements, fermentation events, maturation and its
+  additions, incidents and their photos: presigned upload, confirmation,
+  deletion and read URLs), registered on `/api/batches/{batchID}` with
+  `batch.WithSubroutes`; `internal/presenter` holds the JSON models.
 - `internal/repository/postgres`: the repositories, with sqlx on the pgx
   `database/sql` driver; schema-shaped database entities live in
   `internal/repository/postgres/entity` (one file per entity in `snake_case`).

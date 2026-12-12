@@ -17,6 +17,13 @@ type (
 		HopAdditions  []HopAddition  `json:"hop_additions"`
 		MiscAdditions []MiscAddition `json:"misc_additions"`
 		Measurements  []Measurement  `json:"measurements"`
+		// Events are the fermentation events, planned or done.
+		Events []Event `json:"events"`
+		// Maturation is the optional maturation step, null while not
+		// recorded.
+		Maturation          *Maturation          `json:"maturation"`
+		MaturationAdditions []MaturationAddition `json:"maturation_additions"`
+		Incidents           []Incident           `json:"incidents"`
 	}
 
 	// StepLog is a brew-day step with its start and completion times,
@@ -58,7 +65,10 @@ type (
 
 	// Report is the JSON representation of a batch compared with its recipe.
 	Report struct {
-		Brew BrewReport `json:"brew"`
+		Brew         BrewReport         `json:"brew"`
+		Fermentation FermentationReport `json:"fermentation"`
+		Maturation   MaturationReport   `json:"maturation"`
+		Incidents    []IncidentState    `json:"incidents"`
 	}
 
 	// BrewReport is the brew day of a batch: the steps, the boil additions
@@ -75,6 +85,9 @@ type (
 		FermenterVol   Comparison     `json:"fermenter_volume_l"`
 		Efficiency     *float64       `json:"efficiency"`
 		Pending        []string       `json:"pending"`
+		// Pitch is the pitch event with the yeast details, null while not
+		// recorded.
+		Pitch *Event `json:"pitch"`
 	}
 
 	// StepState is a brew-day step with its status: pending, current or done.
@@ -102,12 +115,23 @@ type (
 
 // NewLog returns the JSON representation of l.
 func NewLog(l batch.Log) Log {
-	return Log{
+	out := Log{
 		Steps:         Slice(l.Steps, NewStepLog),
 		HopAdditions:  Slice(l.HopAdditions, NewHopAddition),
 		MiscAdditions: Slice(l.MiscAdditions, NewMiscAddition),
 		Measurements:  Slice(l.Measurements, NewMeasurement),
+		Events:        Slice(l.Events, NewEvent),
+
+		MaturationAdditions: Slice(l.MaturationAdditions, NewMaturationAddition),
+		Incidents:           Slice(l.Incidents, NewIncident),
 	}
+
+	if l.Maturation != nil {
+		m := NewMaturation(*l.Maturation)
+		out.Maturation = &m
+	}
+
+	return out
 }
 
 // NewStepLog returns the JSON representation of s.
@@ -162,7 +186,7 @@ func NewMeasurement(m batch.Measurement) Measurement {
 func NewReport(r batch.Report) Report {
 	b := r.Brew
 
-	return Report{Brew: BrewReport{
+	brew := BrewReport{
 		Steps: Slice(b.Steps, func(s batch.StepState) StepState {
 			return StepState{StepLog: NewStepLog(s.StepLog), Status: string(s.Status)}
 		}),
@@ -183,7 +207,19 @@ func NewReport(r batch.Report) Report {
 		FermenterVol:   comparison(b.FermenterVolume, volumeLiters),
 		Efficiency:     optionalFinite(b.Efficiency),
 		Pending:        Slice(b.Pending, func(p batch.Point) string { return string(p) }),
-	}}
+	}
+
+	if b.Pitch != nil {
+		pitch := NewEvent(*b.Pitch)
+		brew.Pitch = &pitch
+	}
+
+	return Report{
+		Brew:         brew,
+		Fermentation: newFermentationReport(r.Fermentation),
+		Maturation:   newMaturationReport(r.Maturation),
+		Incidents:    Slice(r.Incidents, newIncidentState),
+	}
 }
 
 // formatTime returns t as RFC 3339 in UTC, or "" for the zero time.
