@@ -43,6 +43,17 @@ export function fromApiVolume(liters: number, units: UnitSystem) {
   return units === "imperial" ? liters / LITERS_PER_GALLON : liters;
 }
 
+/** The value of a field in the display temperature unit, in °C. */
+export function toApiTemperature(value: number, units: UnitSystem) {
+  return units === "imperial" ? ((value - 32) * 5) / 9 : value;
+}
+
+export function fromApiTemperature(celsius: number, units: UnitSystem) {
+  return units === "imperial" ? (celsius * 9) / 5 + 32 : celsius;
+}
+
+export const temperatureUnit = (units: UnitSystem) => (units === "imperial" ? "°F" : "°C");
+
 export const volumeUnit = (units: UnitSystem) => (units === "imperial" ? "gal" : "L");
 
 /** Cents as "R$ 186,40". */

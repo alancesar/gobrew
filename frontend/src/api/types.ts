@@ -177,9 +177,25 @@ export interface Batch {
   checklist?: Checklist;
 }
 
+export type Stage =
+  | "preparation"
+  | "milling"
+  | "mash"
+  | "lautering"
+  | "boil"
+  | "chilling"
+  | "pitching"
+  | "fermentation"
+  | "maturation"
+  | "conditioning";
+
+export type Point = "pre_boil" | "post_boil" | "original" | "fermenter" | "final";
+
 export interface StepState {
   stage: string;
   status: "pending" | "current" | "done";
+  started_at?: string;
+  completed_at?: string;
 }
 
 export interface PlannedActual {
@@ -187,15 +203,106 @@ export interface PlannedActual {
   actual: number | null;
 }
 
+/** A boil hop or misc ingredient of the recipe, by index in its list. */
+export interface BoilAddition {
+  ingredient: "hop" | "misc";
+  index: number;
+  minute: number;
+  added_at?: string;
+}
+
+export interface BrewReport {
+  steps: StepState[];
+  steps_done?: number;
+  elapsed_seconds: number;
+  boil?: BoilAddition[];
+  pre_boil_volume_l?: PlannedActual;
+  pre_boil_gravity?: PlannedActual;
+  post_boil_volume_l?: PlannedActual;
+  og?: PlannedActual;
+  fermenter_volume_l?: PlannedActual;
+  /** Brewhouse efficiency so far, as a fraction; null until measured. */
+  efficiency?: number | null;
+  pending?: Point[];
+  pitch?: unknown;
+}
+
+export type Severity = "low" | "medium" | "high";
+
+export interface Photo {
+  id: number;
+  key: string;
+  content_type: string;
+  uploaded_at: string;
+}
+
+export interface Incident {
+  id: number;
+  stage: string;
+  occurred_at: string;
+  title: string;
+  description: string;
+  severity: Severity;
+  photos: Photo[];
+}
+
+export interface IncidentState extends Incident {
+  day: number | null;
+}
+
 export interface BatchReport {
-  brew?: {
-    steps: StepState[];
-    elapsed_seconds: number;
-    og?: PlannedActual;
-    fermenter_volume_l?: PlannedActual;
-  };
+  brew?: BrewReport;
   fermentation?: { gravity: number | null; temperature_c: number | null };
   tasting: { tasted_on?: string; overall: number | null };
+  incidents?: IncidentState[];
+}
+
+export interface StepLog {
+  stage: string;
+  started_at?: string;
+  completed_at?: string;
+}
+
+export interface Measurement {
+  id: number;
+  stage: string;
+  taken_at: string;
+  point?: Point;
+  description: string;
+  volume_l?: number;
+  temperature_c?: number;
+  ph?: number;
+  gravity?: number;
+  gravity_unit?: "sg" | "brix";
+}
+
+export interface HopAddition {
+  hop: number;
+  added_at: string;
+}
+
+export interface MiscAddition {
+  misc: number;
+  added_at: string;
+}
+
+export interface BatchLog {
+  steps: StepLog[];
+  hop_additions: HopAddition[];
+  misc_additions: MiscAddition[];
+  measurements: Measurement[];
+  incidents: Incident[];
+}
+
+export interface PresignedRequest {
+  method: string;
+  url: string;
+  headers: Record<string, string> | null;
+  expires_at?: string;
+}
+
+export interface PhotoUpload extends PresignedRequest {
+  key: string;
 }
 
 export interface CatalogFermentable {

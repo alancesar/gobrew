@@ -107,3 +107,11 @@ export function useCatalogSearch<T>(
     enabled: search.trim().length > 1,
   });
 }
+
+export function useBatchReport(id: number) {
+  return useQuery({ queryKey: ["report", id], queryFn: () => api.batchReport(id) });
+}
+
+export function useBatchLog(id: number) {
+  return useQuery({ queryKey: ["log", id], queryFn: () => api.batchLog(id) });
+}

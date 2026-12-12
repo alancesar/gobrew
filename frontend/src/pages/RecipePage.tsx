@@ -6,6 +6,7 @@ import { api, ApiError } from "../api/client";
 import type { Recipe } from "../api/types";
 import { AppShell } from "../components/AppShell";
 import { buttonGhost, buttonPrimary, Dialog } from "../components/Dialog";
+import { BrewTab } from "../components/brew/BrewTab";
 import { BatchList, NewBatchDialog } from "../components/recipe/BatchList";
 import { ChecklistCard } from "../components/recipe/ChecklistCard";
 import { EquipmentCard } from "../components/recipe/EquipmentCard";
@@ -34,7 +35,8 @@ function Loaded({ recipe }: { recipe: Recipe }) {
   const navigate = useNavigate();
   const client = useQueryClient();
   const [params, setParams] = useSearchParams();
-  const tab = params.get("tab") === "lotes" ? "lotes" : "receita";
+  const tabParam = params.get("tab");
+  const tab = tabParam === "lotes" || tabParam === "brassagem" ? tabParam : "receita";
   const save = useSaveRecipe(recipe);
   const versions = useRecipeVersions(recipe.id);
   const own = useRecipeBatches(recipe.id);
@@ -110,7 +112,8 @@ function Loaded({ recipe }: { recipe: Recipe }) {
 
       <nav aria-label="Seções" className="mt-6 flex gap-6 border-b border-border">
         <button type="button" className={tabClass(tab === "receita")} onClick={() => setParams({})}>Receita</button>
-        {["Brassagem", "Fermentação", "Envase & degustação"].map((t) => (
+        <button type="button" className={tabClass(tab === "brassagem")} onClick={() => setParams({ tab: "brassagem" })}>Brassagem</button>
+        {["Fermentação", "Envase & degustação"].map((t) => (
           <span key={t} aria-disabled title="Chega em uma próxima onda do app" className={`${tabClass(false)} cursor-not-allowed opacity-60`}>{t}</span>
         ))}
         <button type="button" className={tabClass(tab === "lotes")} onClick={() => setParams({ tab: "lotes" })}>
@@ -125,7 +128,9 @@ function Loaded({ recipe }: { recipe: Recipe }) {
       )}
       {save.isError && <p role="alert" className="mt-4 text-sm text-destructive">Não foi possível salvar a receita.</p>}
 
-      {tab === "lotes" ? (
+      {tab === "brassagem" ? (
+        <div className="mt-6"><BrewTab recipe={recipe} batch={lastOfThis} /></div>
+      ) : tab === "lotes" ? (
         <div className="mt-6"><BatchList batches={batches} versionOf={versionOf} /></div>
       ) : (
         <div className="mt-6 flex flex-col gap-6">

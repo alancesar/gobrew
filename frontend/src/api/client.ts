@@ -1,11 +1,16 @@
 import type {
   Batch,
+  BatchLog,
   BatchReport,
   CatalogFermentable,
   CatalogHop,
   CatalogYeast,
   Equipment,
   IbuResult,
+  Incident,
+  Measurement,
+  Photo,
+  PhotoUpload,
   Recipe,
   Style,
 } from "./types";
@@ -70,6 +75,32 @@ export interface BatchBody {
   wort_correction?: number;
 }
 
+export interface StepBody {
+  started_at?: string;
+  completed_at?: string;
+}
+
+/** A logbook entry; a value left out is not measured. */
+export interface MeasurementBody {
+  stage: string;
+  taken_at: string;
+  point?: string;
+  description: string;
+  volume_l?: number;
+  temperature_c?: number;
+  ph?: number;
+  gravity?: number;
+  gravity_unit?: "sg" | "brix";
+}
+
+export interface IncidentBody {
+  stage: string;
+  occurred_at: string;
+  title: string;
+  description: string;
+  severity: string;
+}
+
 export interface IbuRequest {
   method: string;
   wort_gravity: number;
@@ -83,6 +114,17 @@ export interface IbuRequest {
     application: string;
     duration: number;
   }[];
+}
+
+/** Sends a file to the object storage with the presigned request, as is. */
+export async function uploadToStorage(upload: PhotoUpload, file: Blob) {
+  const res = await fetch(upload.url, {
+    method: upload.method,
+    headers: upload.headers ?? undefined,
+    body: file,
+  });
+
+  if (!res.ok) throw new ApiError(res.status, "photo upload");
 }
 
 export const api = {
@@ -108,6 +150,32 @@ export const api = {
   updateBatch: (id: number, body: BatchBody) =>
     request<Batch>("PUT", `/api/batches/${id}`, body),
   batchReport: (id: number) => get<BatchReport>(`/api/batches/${id}/report`),
+  batchLog: (id: number) => get<BatchLog>(`/api/batches/${id}/log`),
+
+  saveStep: (id: number, stage: string, body: StepBody) =>
+    request<void>("PUT", `/api/batches/${id}/steps/${stage}`, body),
+  deleteStep: (id: number, stage: string) =>
+    request<void>("DELETE", `/api/batches/${id}/steps/${stage}`),
+  saveAddition: (id: number, kind: "hop" | "misc", index: number, addedAt: string) =>
+    request<void>("PUT", `/api/batches/${id}/${kind}-additions/${index}`, { added_at: addedAt }),
+  deleteAddition: (id: number, kind: "hop" | "misc", index: number) =>
+    request<void>("DELETE", `/api/batches/${id}/${kind}-additions/${index}`),
+
+  addMeasurement: (id: number, body: MeasurementBody) =>
+    request<Measurement>("POST", `/api/batches/${id}/measurements`, body),
+  updateMeasurement: (id: number, measurementID: number, body: MeasurementBody) =>
+    request<Measurement>("PUT", `/api/batches/${id}/measurements/${measurementID}`, body),
+  deleteMeasurement: (id: number, measurementID: number) =>
+    request<void>("DELETE", `/api/batches/${id}/measurements/${measurementID}`),
+
+  addIncident: (id: number, body: IncidentBody) =>
+    request<Incident>("POST", `/api/batches/${id}/incidents`, body),
+  requestPhotoUpload: (id: number, incidentID: number, contentType: string) =>
+    request<PhotoUpload>("POST", `/api/batches/${id}/incidents/${incidentID}/photos/upload`, {
+      content_type: contentType,
+    }),
+  addPhoto: (id: number, incidentID: number, key: string) =>
+    request<Photo>("POST", `/api/batches/${id}/incidents/${incidentID}/photos`, { key }),
 
   styles: () => get<Style[]>("/api/catalog/styles"),
   hops: (search: string) => get<CatalogHop[]>("/api/catalog/hops", { search }),
