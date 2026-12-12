@@ -41,6 +41,7 @@ type (
 		batches   Service
 		recipes   RecipeReader
 		now       func() time.Time
+		subroutes []func(chi.Router)
 	}
 )
 
@@ -66,9 +67,15 @@ func (h Handler) Routes() chi.Router {
 	r := chi.NewRouter()
 	r.Get("/", h.List)
 	r.Post("/", h.Create)
-	r.Get("/{"+idParam+"}", h.Get)
-	r.Put("/{"+idParam+"}", h.Update)
-	r.Delete("/{"+idParam+"}", h.Delete)
+	r.Route("/{"+idParam+"}", func(r chi.Router) {
+		r.Get("/", h.Get)
+		r.Put("/", h.Update)
+		r.Delete("/", h.Delete)
+
+		for _, register := range h.subroutes {
+			register(r)
+		}
+	})
 
 	return r
 }
@@ -185,6 +192,14 @@ func (h Handler) respondBatch(w http.ResponseWriter, r *http.Request, status int
 	}
 
 	h.responder.RespondStatus(w, r, status, presenter.NewBatch(b, h.now(), &rec), nil)
+}
+
+// WithSubroutes adds the routes register puts on the router of a single batch,
+// served at /batches/{batchID}, such as its logbook.
+func WithSubroutes(register func(chi.Router)) Option {
+	return func(h *Handler) {
+		h.subroutes = append(h.subroutes, register)
+	}
 }
 
 // WithClock sets the clock that gives the day the status and day Dn of the
