@@ -207,3 +207,46 @@ describe("BrewTab", () => {
     expect(screen.getByText("Nenhum lote desta receita")).toBeInTheDocument();
   });
 });
+
+describe("BrewTab on mobile", () => {
+  const phone = () =>
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {} }));
+
+  it("shows the quick layout with the next addition", async () => {
+    phone();
+    mockApi();
+    renderTab();
+
+    expect(await screen.findByText(/etapa 5 de 7/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Tempo da etapa")).toHaveTextContent("32:0");
+    expect(screen.getByText(/Cascade · 25 g/)).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Dia de brassagem" })).not.toBeInTheDocument();
+  });
+
+  it("ticks the next addition with Feito", async () => {
+    phone();
+    mockApi();
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: /^Feito/ }));
+
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT" && c.path === "/api/batches/1/hop-additions/1")).toBe(true));
+  });
+
+  it("sends a refractometer reading with volume and temperature", async () => {
+    phone();
+    mockApi();
+    renderTab();
+    await userEvent.click(await screen.findByRole("button", { name: /Nova medição/ }));
+
+    await userEvent.type(screen.getByLabelText("Gravidade"), "10,7");
+    await userEvent.selectOptions(screen.getByLabelText("Unidade da gravidade"), "brix");
+    expect(screen.getByLabelText("SG corrigido")).toHaveTextContent("1,041");
+    await userEvent.type(screen.getByLabelText("Volume"), "28,4");
+    await userEvent.type(screen.getByLabelText("Temperatura"), "20");
+    await userEvent.click(screen.getByRole("button", { name: "Salvar" }));
+
+    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/api/batches/1/measurements")).toBe(true));
+    const post = calls.find((c) => c.method === "POST" && c.path === "/api/batches/1/measurements");
+    expect(post?.body).toMatchObject({ gravity: 10.7, gravity_unit: "brix", volume_l: 28.4, temperature_c: 20 });
+  });
+});

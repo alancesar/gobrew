@@ -7,6 +7,7 @@ import {
   formatVolume,
   parseDecimal,
   rulerPosition,
+  sgFromBrix,
 } from "./measure";
 
 describe("units", () => {
@@ -54,5 +55,13 @@ describe("BU:GU", () => {
     expect(buguLabel(1.0)).toBe("lupulada");
     expect(buguPosition(0.3)).toBe(0);
     expect(buguPosition(1.2)).toBeCloseTo(1);
+  });
+});
+
+describe("sgFromBrix", () => {
+  it("divides by the WCF before converting to SG", () => {
+    expect(sgFromBrix(10.7, 1.04)).toBeCloseTo(1.041, 3);
+    expect(sgFromBrix(10.7)).toBeCloseTo(1.041, 3);
+    expect(sgFromBrix(12, 1)).toBeCloseTo(1.048, 3);
   });
 });

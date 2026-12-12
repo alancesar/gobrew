@@ -95,6 +95,7 @@ export function IncidentDialog({ batchID, stage, onClose }: { batchID: number; s
             aria-label="Fotos"
             type="file"
             accept="image/*"
+            capture="environment"
             multiple
             onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
             className="text-sm file:mr-3 file:h-8 file:rounded-md file:border file:border-border file:bg-background file:px-3 file:text-[13px]"
