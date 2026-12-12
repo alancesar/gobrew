@@ -15,7 +15,7 @@ for the catalogs in `seed/` (styles, hops, fermentables, yeasts, glassware),
 read with `usecase.Catalog`, the storage of recipes, equipment profiles,
 batches and their logbook (`pkg/usecase`, `internal/repository/postgres`), with
 the photos of the incidents in RustFS (`internal/objectstore`), and the first
-four waves of the HTTP API (`cmd/api`, `internal/router`, `internal/handler`,
+five waves of the HTTP API (`cmd/api`, `internal/router`, `internal/handler`,
 `internal/presenter`, using `chi` and `go-chi/render`). There is no web or
 mobile app yet.
 
@@ -299,7 +299,7 @@ screen below is one activity showing every endpoint it consumes.
   `POST /api/batches/{batchID}/incidents/{incidentID}/photos`,
   `DELETE /api/batches/{batchID}/incidents/{incidentID}/photos/{photoID}`,
   `GET /api/batches/{batchID}/photos` (Wave 4).
-- ❌ **05 · Envase & degustação** (Wave 5):
+- ✅ **05 · Envase & degustação** (Wave 5):
   `GET /api/batches/{batchID}/report`, `PUT /api/batches/{batchID}`,
   `PUT/DELETE /api/batches/{batchID}/carbonation`,
   `PUT/DELETE /api/batches/{batchID}/packaging`,
@@ -343,9 +343,17 @@ screen below is one activity showing every endpoint it consumes.
    incidents, and the report adds `fermentation` (readings, projection
    sampled once a day, events, stability), `maturation` and `incidents`, and
    the `pitch` in `brew`.
-5. ❌ **Wave 5 — Packaging, Carbonation, Conditioning & Tasting**:
-   `internal/handler/logbook` (carbonation, packaging, conditioning, tasting).
-   Completes Screen 05.
+5. ✅ **Wave 5 — Packaging, Carbonation, Conditioning & Tasting**:
+   `internal/handler/logbook` (carbonation, packaging, conditioning, tasting),
+   each a `PUT` that replaces the step and a `DELETE`, both answering 204.
+   Completes Screen 05. Dates are `YYYY-MM-DD`, pressure in bar, temperatures
+   in °C and volumes in liters (`keg_volume_l`, `bottle_size_l`, `losses_l`,
+   `volume_l`); a `losses_l` of 0 is a value, left out it is derived. The
+   priming sugar is `"sucrose"` or `"dextrose"`. The log now holds the four
+   steps, and the report adds `carbonation` (dissolved CO₂ or residual CO₂ and
+   priming sugar against the style's range), `packaging`, `conditioning`,
+   `result` (planned vs. actual OG, FG, ABV, ABW and attenuation) and
+   `tasting`.
 6. ❌ **Wave 6 — Standalone Calculators**: `internal/handler/calculator`.
    Completes Calculadoras sidebar.
 
@@ -384,7 +392,7 @@ screen below is one activity showing every endpoint it consumes.
    override or mean, tasting date, impressions and next-time notes) and
    optional maturation (racking/vessel, wood barrel, additions and sour pH
    tracking). Nothing open in sections 2 or 3.
-3. 🟡 HTTP API (Waves 1–4 ✅; Waves 5–6 ❌), then the web and mobile app.
+3. 🟡 HTTP API (Waves 1–5 ✅; Wave 6 ❌), then the web and mobile app.
 
 ## Code review: what can be fixed in code
 

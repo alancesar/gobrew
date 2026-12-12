@@ -46,6 +46,12 @@ type (
 		deleted    [3]int64
 		deletedMat bool
 		urls       map[int64]usecase.PresignedRequest
+
+		carbonation  batch.Carbonation
+		packaging    batch.Packaging
+		conditioning batch.Conditioning
+		tasting      batch.Tasting
+		deletedStage string
 	}
 )
 

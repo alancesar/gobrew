@@ -152,7 +152,8 @@ database and bucket.
 - `internal/handler/logbook`: the logbook endpoints of a batch (log, report,
   steps, boil additions, measurements, fermentation events, maturation and its
   additions, incidents and their photos: presigned upload, confirmation,
-  deletion and read URLs), registered on `/api/batches/{batchID}` with
+  deletion and read URLs, and the carbonation, packaging, conditioning and
+  tasting steps), registered on `/api/batches/{batchID}` with
   `batch.WithSubroutes`; `internal/presenter` holds the JSON models.
 - `internal/repository/postgres`: the repositories, with sqlx on the pgx
   `database/sql` driver; schema-shaped database entities live in

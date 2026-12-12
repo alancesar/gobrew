@@ -24,6 +24,12 @@ type (
 		Maturation          *Maturation          `json:"maturation"`
 		MaturationAdditions []MaturationAddition `json:"maturation_additions"`
 		Incidents           []Incident           `json:"incidents"`
+		// Carbonation, Packaging, Conditioning and Tasting are the steps
+		// after fermentation, null while not recorded.
+		Carbonation  *Carbonation  `json:"carbonation"`
+		Packaging    *Packaging    `json:"packaging"`
+		Conditioning *Conditioning `json:"conditioning"`
+		Tasting      *Tasting      `json:"tasting"`
 	}
 
 	// StepLog is a brew-day step with its start and completion times,
@@ -68,6 +74,11 @@ type (
 		Brew         BrewReport         `json:"brew"`
 		Fermentation FermentationReport `json:"fermentation"`
 		Maturation   MaturationReport   `json:"maturation"`
+		Carbonation  CarbonationReport  `json:"carbonation"`
+		Packaging    PackagingReport    `json:"packaging"`
+		Conditioning ConditioningReport `json:"conditioning"`
+		Result       ResultReport       `json:"result"`
+		Tasting      TastingReport      `json:"tasting"`
 		Incidents    []IncidentState    `json:"incidents"`
 	}
 
@@ -129,6 +140,26 @@ func NewLog(l batch.Log) Log {
 	if l.Maturation != nil {
 		m := NewMaturation(*l.Maturation)
 		out.Maturation = &m
+	}
+
+	if l.Carbonation != nil {
+		c := NewCarbonation(*l.Carbonation)
+		out.Carbonation = &c
+	}
+
+	if l.Packaging != nil {
+		p := NewPackaging(*l.Packaging)
+		out.Packaging = &p
+	}
+
+	if l.Conditioning != nil {
+		c := NewConditioning(*l.Conditioning)
+		out.Conditioning = &c
+	}
+
+	if l.Tasting != nil {
+		t := NewTasting(*l.Tasting)
+		out.Tasting = &t
 	}
 
 	return out
@@ -218,6 +249,11 @@ func NewReport(r batch.Report) Report {
 		Brew:         brew,
 		Fermentation: newFermentationReport(r.Fermentation),
 		Maturation:   newMaturationReport(r.Maturation),
+		Carbonation:  newCarbonationReport(r.Carbonation),
+		Packaging:    newPackagingReport(r.Packaging),
+		Conditioning: newConditioningReport(r.Conditioning),
+		Result:       newResultReport(r.Result),
+		Tasting:      newTastingReport(r.Tasting),
 		Incidents:    Slice(r.Incidents, newIncidentState),
 	}
 }
