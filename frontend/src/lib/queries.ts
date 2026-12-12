@@ -1,6 +1,6 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
-import type { BatchStatus } from "../api/types";
+import type { Batch, BatchStatus } from "../api/types";
 import { activeStatuses } from "./format";
 import { buildRows, filterByStatus } from "./recipes";
 
@@ -62,4 +62,16 @@ export function useRecipeList(search: string, style: string, status: BatchStatus
 
 export function useStyles() {
   return useQuery({ queryKey: ["styles"], queryFn: api.styles });
+}
+
+/** The reports of the batches in progress, by batch id. */
+export function useActiveReports(active: { batch: Batch }[]) {
+  const reports = useQueries({
+    queries: active.map(({ batch }) => ({
+      queryKey: ["report", batch.id],
+      queryFn: () => api.batchReport(batch.id),
+    })),
+  });
+
+  return new Map(active.map(({ batch }, i) => [batch.id, reports[i]?.data] as const));
 }

@@ -1,4 +1,4 @@
-import type { Batch, BatchStatus } from "../api/types";
+import type { Batch, BatchReport, BatchStatus } from "../api/types";
 
 export type UnitSystem = "metric" | "imperial";
 
@@ -86,3 +86,61 @@ export const activeStatuses: BatchStatus[] = [
   "fermenting",
   "conditioning",
 ];
+
+const stages: Record<string, string> = {
+  preparation: "Preparação",
+  milling: "Moagem",
+  mash: "Mostura",
+  lautering: "Lavagem",
+  boil: "Fervura",
+  chilling: "Resfriamento",
+  pitching: "Inoculação",
+};
+
+export const stageLabel = (stage: string) => stages[stage] ?? stage;
+
+/** Seconds as "32 min" or "2 h 10". */
+export function formatElapsed(seconds: number) {
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes} min`;
+  const rest = minutes % 60;
+  return `${Math.floor(minutes / 60)} h${rest ? ` ${String(rest).padStart(2, "0")}` : ""}`;
+}
+
+/** The short status of a batch: the day Dn while fermenting. */
+export function pillLabel(b: Batch) {
+  switch (b.status) {
+    case "brew_day":
+      return "Brassagem";
+    case "fermenting":
+      return b.day === undefined ? "Fermentando" : `D${b.day}`;
+    case "conditioning":
+      return "Condicionando";
+    case "planned":
+      return "Planejado";
+    case "completed":
+      return "Concluído";
+  }
+}
+
+/** The sub-line of an active batch card, from its report. */
+export function activeDetail(b: Batch, report?: BatchReport) {
+  switch (b.status) {
+    case "brew_day": {
+      const step = report?.brew?.steps.find((s) => s.status === "current");
+      if (!step) return undefined;
+      const elapsed = report?.brew?.elapsed_seconds;
+      return elapsed ? `${stageLabel(step.stage)} · ${formatElapsed(elapsed)}` : stageLabel(step.stage);
+    }
+    case "fermenting": {
+      const f = report?.fermentation;
+      if (!f || f.gravity == null) return undefined;
+      const sg = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 3, maximumFractionDigits: 3 }).format(f.gravity);
+      return f.temperature_c == null ? sg : `${sg} · ${Math.round(f.temperature_c)} °C`;
+    }
+    case "conditioning":
+      return b.packaged_on ? `Envasado em ${formatDay(b.packaged_on)}` : undefined;
+    default:
+      return undefined;
+  }
+}

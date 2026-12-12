@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Batch, Recipe } from "../api/types";
-import { buildRows, filterByStatus, summary } from "./recipes";
+import { buildRows, filterByStatus, sortRecent, summary } from "./recipes";
 
 const recipe = (id: number, origin: number, version = 1): Recipe => ({
   id, origin_id: origin, version, name: `r${id}`,
@@ -38,5 +38,17 @@ describe("recipes", () => {
     expect(summary(buildRows([recipe(1, 1)], batches, new Map()), batches)).toEqual({
       recipes: 1, batches: 2, active: 1,
     });
+  });
+});
+
+describe("sortRecent", () => {
+  it("puts the latest batch first and recipes without batches last", () => {
+    const rows = buildRows(
+      [recipe(1, 1), recipe(2, 2), recipe(3, 3)],
+      [batch(5, 1), batch(9, 3)],
+      new Map(),
+    );
+
+    expect(sortRecent(rows).map((r) => r.recipe.id)).toEqual([3, 1, 2]);
   });
 });

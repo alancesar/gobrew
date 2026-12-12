@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { Batch } from "../api/types";
-import { colorLabel, formatABV, formatColor, formatDay, formatGravity, statusDetail, statusLabel } from "./format";
+import type { Batch, BatchReport } from "../api/types";
+import {
+  activeDetail, colorLabel, formatABV, formatColor, formatDay, formatElapsed, formatGravity,
+  pillLabel, stageLabel, statusDetail, statusLabel,
+} from "./format";
 
 const batch = (b: Partial<Batch>): Batch => ({
   id: 1, recipe_id: 1, number: 7, status: "planned", ...b,
@@ -33,5 +36,39 @@ describe("format", () => {
     expect(statusDetail(batch({ status: "fermenting", brewed_on: "2025-11-28" }))).toBe("#07 · brassado em 28 nov");
     expect(statusDetail(batch({ planned_on: "2025-12-14" }))).toBe("Brassagem marcada para 14 dez");
     expect(statusDetail(batch({ status: "completed" }), "2025-10-14")).toBe("#07 · degustado em 14 out");
+  });
+});
+
+describe("active batches", () => {
+  const active = (over: Partial<Batch>) => batch({ status: "brew_day", ...over });
+
+  it("formats the elapsed time", () => {
+    expect(formatElapsed(32 * 60)).toBe("32 min");
+    expect(formatElapsed(130 * 60)).toBe("2 h 10");
+    expect(formatElapsed(120 * 60)).toBe("2 h");
+  });
+
+  it("labels the stage", () => {
+    expect(stageLabel("boil")).toBe("Fervura");
+    expect(stageLabel("unknown")).toBe("unknown");
+  });
+
+  it("gives the pill of a batch", () => {
+    expect(pillLabel(active({ status: "fermenting", day: 5 }))).toBe("D5");
+    expect(pillLabel(active({}))).toBe("Brassagem");
+  });
+
+  it("describes a batch on its brew day by the current step", () => {
+    const report = {
+      brew: { steps: [{ stage: "mash", status: "done" }, { stage: "boil", status: "current" }], elapsed_seconds: 7800 },
+      tasting: { overall: null },
+    } as BatchReport;
+    expect(activeDetail(active({}), report)).toBe("Fervura · 2 h 10");
+    expect(activeDetail(active({}), undefined)).toBeUndefined();
+  });
+
+  it("describes a fermenting batch by its gravity and temperature", () => {
+    const report = { fermentation: { gravity: 1.014, temperature_c: 19.2 }, tasting: { overall: null } } as BatchReport;
+    expect(activeDetail(active({ status: "fermenting" }), report)).toBe("1,014 · 19 °C");
   });
 });
