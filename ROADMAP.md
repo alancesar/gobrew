@@ -14,8 +14,8 @@ library (`pkg/measure`, `pkg/recipe`, `pkg/numeric`), the PostgreSQL seed
 for the catalogs in `seed/` (styles, hops, fermentables, yeasts, glassware),
 read with `usecase.Catalog`, the storage of recipes, equipment profiles,
 batches and their logbook (`pkg/usecase`, `internal/repository/postgres`), with
-the photos of the incidents in RustFS (`internal/objectstore`), and the first
-five waves of the HTTP API (`cmd/api`, `internal/router`, `internal/handler`,
+the photos of the incidents in RustFS (`internal/objectstore`), and the six
+waves of the HTTP API (`cmd/api`, `internal/router`, `internal/handler`,
 `internal/presenter`, using `chi` and `go-chi/render`). There is no web or
 mobile app yet.
 
@@ -305,7 +305,7 @@ screen below is one activity showing every endpoint it consumes.
   `PUT/DELETE /api/batches/{batchID}/packaging`,
   `PUT/DELETE /api/batches/{batchID}/conditioning`,
   `PUT/DELETE /api/batches/{batchID}/tasting`.
-- ❌ **Sidebar · Calculadoras** (Wave 6):
+- ✅ **Sidebar · Calculadoras** (Wave 6):
   `POST /api/calculators/alcohol`, `POST /api/calculators/refractometer`,
   `POST /api/calculators/carbonation/forced`,
   `POST /api/calculators/carbonation/priming`, `POST /api/calculators/ibu`,
@@ -354,8 +354,18 @@ screen below is one activity showing every endpoint it consumes.
    priming sugar against the style's range), `packaging`, `conditioning`,
    `result` (planned vs. actual OG, FG, ABV, ABW and attenuation) and
    `tasting`.
-6. ❌ **Wave 6 — Standalone Calculators**: `internal/handler/calculator`.
-   Completes Calculadoras sidebar.
+6. ✅ **Wave 6 — Standalone Calculators**: `internal/handler/calculator`, a
+   stateless handler (no use case, no storage) mounted at `/api/calculators`.
+   Every endpoint is a `POST` answering unrounded values; volumes in liters,
+   masses in grams, temperatures in °C, pressure in bar, fractions decimal.
+   `alcohol` takes `og`/`fg` in SG (or `gravity_unit: "brix"`); `refractometer`
+   takes `og_brix`, an optional `fg_brix` and `wort_correction` (1.04 when
+   omitted); `carbonation/forced` and `carbonation/priming` (sugar
+   `"sucrose"` or `"dextrose"`); `ibu` takes a method, the boil gravity and
+   volumes and the hops, and answers total, per hop and BU:GU; `color` and
+   `efficiency` take a grist (`pre_boil` picks the pre-boil reading). Inputs
+   the formulas cannot handle (gravity outside 1–1.775, zero volumes, no hops
+   or grist) are a 400. Completes the Calculadoras sidebar.
 
 ## 5. App (all ❌)
 
@@ -392,7 +402,7 @@ screen below is one activity showing every endpoint it consumes.
    override or mean, tasting date, impressions and next-time notes) and
    optional maturation (racking/vessel, wood barrel, additions and sour pH
    tracking). Nothing open in sections 2 or 3.
-3. 🟡 HTTP API (Waves 1–5 ✅; Wave 6 ❌), then the web and mobile app.
+3. ✅ HTTP API (Waves 1–6), then 🟡 the web and mobile app.
 
 ## Code review: what can be fixed in code
 

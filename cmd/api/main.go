@@ -13,6 +13,7 @@ import (
 
 	"gobrew/internal/handler"
 	"gobrew/internal/handler/batch"
+	"gobrew/internal/handler/calculator"
 	"gobrew/internal/handler/catalog"
 	"gobrew/internal/handler/equipment"
 	"gobrew/internal/handler/logbook"
@@ -92,6 +93,7 @@ func run(logger *slog.Logger) error {
 		Batches: batch.NewHandler(responder, batchUC, recipeUC,
 			batch.WithSubroutes(logbook.NewHandler(responder, logbookUC).Register),
 		).Routes(),
+		Calculators: calculator.NewHandler(responder).Routes(),
 	})
 
 	server := &http.Server{

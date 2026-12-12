@@ -24,6 +24,8 @@ type (
 		Equipment http.Handler
 		Recipes   http.Handler
 		Batches   http.Handler
+		// Calculators serves the stateless calculators.
+		Calculators http.Handler
 	}
 )
 
@@ -51,6 +53,7 @@ func New(logger *slog.Logger, routes Routes) http.Handler {
 			{"/equipment", routes.Equipment},
 			{"/recipes", routes.Recipes},
 			{"/batches", routes.Batches},
+			{"/calculators", routes.Calculators},
 		}
 
 		for _, m := range mounts {
