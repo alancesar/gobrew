@@ -155,6 +155,9 @@ database and bucket.
   deletion and read URLs, and the carbonation, packaging, conditioning and
   tasting steps), registered on `/api/batches/{batchID}` with
   `batch.WithSubroutes`; `internal/presenter` holds the JSON models.
+- `internal/handler/calculator`: the stateless calculators (alcohol,
+  refractometer, forced carbonation, priming, IBU, color, efficiency), mounted
+  at `/api/calculators`; no use case, only the formulas of `pkg/`.
 - `internal/repository/postgres`: the repositories, with sqlx on the pgx
   `database/sql` driver; schema-shaped database entities live in
   `internal/repository/postgres/entity` (one file per entity in `snake_case`).

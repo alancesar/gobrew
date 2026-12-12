@@ -20,10 +20,11 @@ func TestNew(t *testing.T) {
 	}
 
 	h := router.New(slog.New(slog.NewTextHandler(io.Discard, nil)), router.Routes{
-		Catalog:   resource("catalog"),
-		Equipment: resource("equipment"),
-		Recipes:   resource("recipes"),
-		Batches:   resource("batches"),
+		Catalog:     resource("catalog"),
+		Equipment:   resource("equipment"),
+		Recipes:     resource("recipes"),
+		Batches:     resource("batches"),
+		Calculators: resource("calculators"),
 	})
 
 	tests := []struct {
@@ -38,6 +39,7 @@ func TestNew(t *testing.T) {
 		{"/api/recipes/3/batches", "recipes"},
 		{"/api/batches", "batches"},
 		{"/api/batches/3", "batches"},
+		{"/api/calculators/ibu", "calculators"},
 		{"/healthz", ""},
 	}
 
