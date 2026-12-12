@@ -15,7 +15,7 @@ for the catalogs in `seed/` (styles, hops, fermentables, yeasts, glassware),
 read with `usecase.Catalog`, the storage of recipes, equipment profiles,
 batches and their logbook (`pkg/usecase`, `internal/repository/postgres`), with
 the photos of the incidents in RustFS (`internal/objectstore`), and the first
-three waves of the HTTP API (`cmd/api`, `internal/router`, `internal/handler`,
+four waves of the HTTP API (`cmd/api`, `internal/router`, `internal/handler`,
 `internal/presenter`, using `chi` and `go-chi/render`). There is no web or
 mobile app yet.
 
@@ -274,21 +274,21 @@ screen below is one activity showing every endpoint it consumes.
   `GET /api/recipes/{recipeID}/batches`, `GET /api/batches/{batchID}`.
 - ✅ **Sidebar · Lotes** (Wave 2): `GET/POST /api/batches`,
   `GET/PUT/DELETE /api/batches/{batchID}`.
-- 🟡 **03 · Brassagem (D0)** (Wave 3 ✅, Wave 4 ❌): `GET /api/batches/{batchID}/log`,
+- ✅ **03 · Brassagem (D0)** (Waves 3–4): `GET /api/batches/{batchID}/log`,
   `GET /api/batches/{batchID}/report`,
   `PUT/DELETE /api/batches/{batchID}/steps/{stage}`,
   `PUT/DELETE /api/batches/{batchID}/hop-additions/{hopIndex}`,
   `PUT/DELETE /api/batches/{batchID}/misc-additions/{miscIndex}`,
   `POST/PUT/DELETE /api/batches/{batchID}/measurements[/{measurementID}]`
   (Wave 3), plus incidents and photos (Wave 4).
-- 🟡 **08 · Brassagem rápida (mobile)** (Wave 3 ✅, Wave 4 ❌):
+- ✅ **08 · Brassagem rápida (mobile)** (Waves 3–4):
   `GET /api/batches/{batchID}/report`,
   `PUT /api/batches/{batchID}/steps/{stage}`,
   `PUT /api/batches/{batchID}/hop-additions/{hopIndex}`,
   `PUT /api/batches/{batchID}/misc-additions/{miscIndex}`,
   `POST /api/batches/{batchID}/measurements` (Wave 3), plus incident photo
   upload (Wave 4).
-- 🟡 **04 · Fermentação & maturação** (Wave 3 ✅, Wave 4 ❌):
+- ✅ **04 · Fermentação & maturação** (Waves 3–4):
   `GET /api/batches/{batchID}/report`,
   `POST/PUT/DELETE /api/batches/{batchID}/measurements[/{measurementID}]`
   (Wave 3); `POST/PUT/DELETE /api/batches/{batchID}/events[/{eventID}]`,
@@ -330,12 +330,19 @@ screen below is one activity showing every endpoint it consumes.
    `batch.WithSubroutes` on `/api/batches/{batchID}`. Covers core flows of
    Screens 03 and 08. Times are RFC 3339; measurements take liters, °C and a
    gravity in `sg` (default) or `brix`. The report holds only the `brew` section
-   (steps, boil, planned vs. actual, efficiency, pending points); the later
-   waves add the other sections and the pitch event.
-4. ❌ **Wave 4 — Fermentation, Maturation, Incidents & Photos**:
+   (steps, boil, planned vs. actual, efficiency, pending points); Wave 4 adds
+   the fermentation, maturation and incident sections and the pitch event.
+4. ✅ **Wave 4 — Fermentation, Maturation, Incidents & Photos**:
    `internal/handler/logbook` (events, maturation, maturation additions,
    incidents, presigned photo upload/confirm/delete/URLs). Completes Screens
-   03, 04 and 08.
+   03, 04 and 08. Days are `YYYY-MM-DD`, times RFC 3339, temperatures °C. The
+   app never sends a photo to the API: it asks for a presigned upload
+   (`.../photos/upload`), sends the file to the storage, then records it with
+   its key (`.../photos`); `GET /photos` gives the signed read requests (the
+   `Host` header is left out). The log now holds the events, maturation and
+   incidents, and the report adds `fermentation` (readings, projection
+   sampled once a day, events, stability), `maturation` and `incidents`, and
+   the `pitch` in `brew`.
 5. ❌ **Wave 5 — Packaging, Carbonation, Conditioning & Tasting**:
    `internal/handler/logbook` (carbonation, packaging, conditioning, tasting).
    Completes Screen 05.
@@ -377,7 +384,7 @@ screen below is one activity showing every endpoint it consumes.
    override or mean, tasting date, impressions and next-time notes) and
    optional maturation (racking/vessel, wood barrel, additions and sour pH
    tracking). Nothing open in sections 2 or 3.
-3. 🟡 HTTP API (Waves 1–3 ✅; Waves 4–6 ❌), then the web and mobile app.
+3. 🟡 HTTP API (Waves 1–4 ✅; Waves 5–6 ❌), then the web and mobile app.
 
 ## Code review: what can be fixed in code
 

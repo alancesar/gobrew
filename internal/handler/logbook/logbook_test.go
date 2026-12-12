@@ -36,6 +36,16 @@ type (
 		measurement batch.Measurement
 		deletedID   int64
 		batchID     int64
+
+		event      batch.Event
+		maturation batch.Maturation
+		addition   batch.MaturationAddition
+		incident   batch.Incident
+		contentTyp string
+		photoKey   string
+		deleted    [3]int64
+		deletedMat bool
+		urls       map[int64]usecase.PresignedRequest
 	}
 )
 
