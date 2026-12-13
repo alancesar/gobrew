@@ -12,9 +12,8 @@ ingredient catalogs, and recipes, batches and their logbooks.
 | [`backend/`](backend/)   | Go module: calculators, use cases, HTTP API, PostgreSQL seed and schema. See its [README](backend/README.md) for the formulas. |
 | [`frontend/`](frontend/) | The app: Vite + React + TypeScript + Tailwind.                                                |
 
-Other documents: [ROADMAP.md](ROADMAP.md) (what the wireframes ask for and the
-order of work) and [AGENTS.md](AGENTS.md) (conventions for contributors and
-agents).
+Other documents: [AGENTS.md](AGENTS.md) (conventions for contributors and
+agents). Pending work is tracked in GitHub issues.
 
 ## Getting started
 
