@@ -11,6 +11,6 @@ describe("MobileTabBar", () => {
     expect(screen.getByRole("link", { name: "Lotes" })).toHaveAttribute("href", "/batches");
     expect(screen.getByRole("link", { name: "Nova receita" })).toHaveAttribute("href", "/recipes/new");
     expect(screen.getByRole("link", { name: "Catálogo" })).toHaveAttribute("href", "/catalog");
-    expect(screen.getByText("Calcular").closest("[aria-disabled]")).not.toBeNull();
+    expect(screen.getByRole("link", { name: "Calcular" })).toHaveAttribute("href", "/calculators");
   });
 });

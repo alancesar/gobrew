@@ -36,6 +36,13 @@ export function formatTemperature(celsius: number, units: UnitSystem) {
     : `${nf(0).format(celsius)} °C`;
 }
 
+/** Mass fields are in grams, or ounces when imperial. */
+export function toApiMass(value: number, units: UnitSystem) {
+  return units === "imperial" ? value * GRAMS_PER_OUNCE : value;
+}
+
+export const massUnit = (units: UnitSystem) => (units === "imperial" ? "oz" : "g");
+
 /** The value a field in the display unit holds, in the API unit. */
 export function toApiVolume(value: number, units: UnitSystem) {
   return units === "imperial" ? value * LITERS_PER_GALLON : value;
