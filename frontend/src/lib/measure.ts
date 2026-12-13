@@ -9,6 +9,8 @@ const nf = (digits: number) =>
 
 const GRAMS_PER_OUNCE = 28.349523125;
 const LITERS_PER_GALLON = 3.785411784;
+const PSI_PER_BAR = 14.5037738;
+const FEET_PER_METER = 3.280839895;
 
 /** Grams as "4,50 kg" / "20 g", or in pounds and ounces when imperial. */
 export function formatMass(grams: number, units: UnitSystem) {
@@ -51,6 +53,28 @@ export function toApiTemperature(value: number, units: UnitSystem) {
 export function fromApiTemperature(celsius: number, units: UnitSystem) {
   return units === "imperial" ? (celsius * 9) / 5 + 32 : celsius;
 }
+
+/** Pressure fields are in bar, or psi when imperial. */
+export function toApiPressure(value: number, units: UnitSystem) {
+  return units === "imperial" ? value / PSI_PER_BAR : value;
+}
+
+export function fromApiPressure(bar: number, units: UnitSystem) {
+  return units === "imperial" ? bar * PSI_PER_BAR : bar;
+}
+
+/** Elevation fields are in meters, or feet when imperial. */
+export function toApiElevation(value: number, units: UnitSystem) {
+  return units === "imperial" ? value / FEET_PER_METER : value;
+}
+
+export function fromApiElevation(meters: number, units: UnitSystem) {
+  return units === "imperial" ? meters * FEET_PER_METER : meters;
+}
+
+export const pressureUnit = (units: UnitSystem) => (units === "imperial" ? "psi" : "bar");
+
+export const elevationUnit = (units: UnitSystem) => (units === "imperial" ? "ft" : "m");
 
 export const temperatureUnit = (units: UnitSystem) => (units === "imperial" ? "°F" : "°C");
 

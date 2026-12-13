@@ -254,7 +254,11 @@ export interface BatchReport {
   brew?: BrewReport;
   fermentation?: FermentationReport;
   maturation?: MaturationReport;
-  tasting: { tasted_on?: string; overall: number | null };
+  carbonation?: CarbonationReport;
+  packaging?: PackagingReport;
+  conditioning?: ConditioningReport;
+  result?: ResultReport;
+  tasting: TastingReport;
   incidents?: IncidentState[];
 }
 
@@ -296,6 +300,10 @@ export interface BatchLog {
   maturation: Maturation | null;
   maturation_additions: MaturationAddition[];
   incidents: Incident[];
+  carbonation?: Carbonation | null;
+  packaging?: Packaging | null;
+  conditioning?: Conditioning | null;
+  tasting?: Tasting | null;
 }
 
 export interface PresignedRequest {
@@ -459,4 +467,102 @@ export interface MaturationReport {
   temperature_c: number | null;
   target_temperature_c: number | null;
   in_range: boolean;
+}
+
+export type CarbonationMethod = "forced" | "priming";
+
+export type Sugar = "sucrose" | "dextrose";
+
+/** How a batch was carbonated; what does not apply is null. */
+export interface Carbonation {
+  method: CarbonationMethod;
+  pressure_bar: number | null;
+  temperature_c: number | null;
+  elevation_m: number | null;
+  target_volumes: number | null;
+  sugar?: Sugar;
+  volume_l: number | null;
+  days: number;
+}
+
+export interface Packaging {
+  keg_volume_l: number | null;
+  bottle_count: number;
+  bottle_size_l: number | null;
+  losses_l: number | null;
+  label?: string;
+}
+
+export interface Conditioning {
+  days: number;
+  temperature_c: number | null;
+  ended_on?: string;
+  notes?: string;
+}
+
+/** The scores are in [0, 5], null while not given. */
+export interface Tasting {
+  tasted_on?: string;
+  appearance: number | null;
+  aroma: number | null;
+  flavor: number | null;
+  body: number | null;
+  carbonation: number | null;
+  overall: number | null;
+  impressions?: string;
+  next_time?: string;
+}
+
+export interface CarbonationReport {
+  style_target: Range | null;
+  carbonation: Carbonation | null;
+  volumes: number | null;
+  verdict: Verdict;
+  elevation_m: number | null;
+  temperature_c: number | null;
+  volume_l: number | null;
+  residual_co2: number | null;
+  priming_sugar_g: number | null;
+}
+
+export interface PackagingReport {
+  packaged_on?: string;
+  day: number | null;
+  packaging: Packaging | null;
+  bottle_volume_l: number | null;
+  total_volume_l: number | null;
+  losses_l: number | null;
+}
+
+export interface ConditioningReport {
+  status: "pending" | "current" | "done";
+  started_on?: string;
+  started_day: number | null;
+  conditioning: Conditioning | null;
+  days: number;
+  temperature_c: number | null;
+  ready_on?: string;
+  ready_day: number | null;
+  ended_on?: string;
+  ended_day: number | null;
+  elapsed_days: number | null;
+  remaining_days: number | null;
+  progress: number | null;
+}
+
+/** Planned and actual values of the finished beer; strengths are fractions. */
+export interface ResultReport {
+  og: Comparison;
+  fg: Comparison;
+  abv: Comparison;
+  abw: Comparison;
+  attenuation: Comparison;
+}
+
+export interface TastingReport {
+  tasted_on?: string;
+  day: number | null;
+  days_after_packaging: number | null;
+  tasting: Tasting | null;
+  overall: number | null;
 }

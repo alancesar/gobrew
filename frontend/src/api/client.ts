@@ -130,6 +130,47 @@ export interface MaturationAdditionBody {
   notes?: string;
 }
 
+/** Forced carbonation gives pressure, temperature and elevation; priming gives target volumes and sugar. */
+export interface CarbonationBody {
+  method: "forced" | "priming";
+  pressure_bar?: number;
+  temperature_c?: number;
+  elevation_m?: number;
+  target_volumes?: number;
+  sugar?: string;
+  volume_l?: number;
+  days: number;
+}
+
+/** Volumes in liters; `losses_l` left out is derived, 0 is a value. */
+export interface PackagingBody {
+  keg_volume_l?: number;
+  bottle_count: number;
+  bottle_size_l?: number;
+  losses_l?: number;
+  label?: string;
+}
+
+export interface ConditioningBody {
+  days: number;
+  temperature_c?: number;
+  ended_on?: string;
+  notes?: string;
+}
+
+/** Scores in [0, 5]; a score left out is not given. */
+export interface TastingBody {
+  tasted_on?: string;
+  appearance?: number;
+  aroma?: number;
+  flavor?: number;
+  body?: number;
+  carbonation?: number;
+  overall?: number;
+  impressions?: string;
+  next_time?: string;
+}
+
 export interface IncidentBody {
   stage: string;
   occurred_at: string;
@@ -221,6 +262,19 @@ export const api = {
     request<MaturationAddition>("PUT", `/api/batches/${id}/maturation/additions/${additionID}`, body),
   deleteMaturationAddition: (id: number, additionID: number) =>
     request<void>("DELETE", `/api/batches/${id}/maturation/additions/${additionID}`),
+
+  saveCarbonation: (id: number, body: CarbonationBody) =>
+    request<void>("PUT", `/api/batches/${id}/carbonation`, body),
+  deleteCarbonation: (id: number) => request<void>("DELETE", `/api/batches/${id}/carbonation`),
+  savePackaging: (id: number, body: PackagingBody) =>
+    request<void>("PUT", `/api/batches/${id}/packaging`, body),
+  deletePackaging: (id: number) => request<void>("DELETE", `/api/batches/${id}/packaging`),
+  saveConditioning: (id: number, body: ConditioningBody) =>
+    request<void>("PUT", `/api/batches/${id}/conditioning`, body),
+  deleteConditioning: (id: number) => request<void>("DELETE", `/api/batches/${id}/conditioning`),
+  saveTasting: (id: number, body: TastingBody) =>
+    request<void>("PUT", `/api/batches/${id}/tasting`, body),
+  deleteTasting: (id: number) => request<void>("DELETE", `/api/batches/${id}/tasting`),
 
   addIncident: (id: number, body: IncidentBody) =>
     request<Incident>("POST", `/api/batches/${id}/incidents`, body),
