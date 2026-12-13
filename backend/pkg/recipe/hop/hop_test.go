@@ -189,7 +189,7 @@ func TestHops_ExpectedBitterness_LowGravityHasNoAdjustment(t *testing.T) {
 }
 
 // TestHops_ExpectedBitterness_FullBoil covers the reference example of
-// TODO.md: 1 oz of 5% alpha acid hops boiled 60 minutes in a full boil
+// the README: 1 oz of 5% alpha acid hops boiled 60 minutes in a full boil
 // ending at 5 US gal. Following Daniels, the boil gravity of a full boil is
 // the original gravity itself (OG 1.080 → C_gravity 1.15); the pre-boil
 // volume plays no part.

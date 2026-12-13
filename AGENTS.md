@@ -263,11 +263,9 @@ them unless the user asks:
 
 ## Reference documents
 
-- [backend/README.md](backend/README.md): the formulas as they are now. Keep it consolidated:
-  state rules and their sources, not how they were reached.
-- [backend/TODO.md](backend/TODO.md): the decision log behind the formulas (sources checked,
-  alternatives rejected, items still open). Read it only to revisit a
-  decision or work on an open item; record new decisions there.
+- [backend/README.md](backend/README.md): the formulas and the logbook rules as they are now.
+  Keep it consolidated: state rules and their sources, not how they were
+  reached. Record new decisions there.
 - [backend/seed/TODO.md](backend/seed/TODO.md): data-quality issues in the catalog sources
   and what was applied in the generated SQL.
 - Bear notes "IBU Formulas" and "Fórmulas Simplificadas": the user's
@@ -292,7 +290,7 @@ only documentation of facts.
   Great Beers*. Where it is silent, follow the rules above.
 - **Doc comments are concise:** state the formula and its inputs, naming the
   author when it identifies the method (Tinseth, Rager, Garetz, Morey,
-  Hall). No source citations (books, chapters, tables, articles, TODO.md):
+  Hall). No source citations (books, chapters, tables, articles):
   those belong in the README.
 - Formulas return unrounded values; rounding happens on presentation.
 - Units follow the book: avoirdupois ounces and US gallons.

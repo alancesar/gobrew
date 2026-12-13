@@ -516,6 +516,63 @@ There is no imperial system: the formulas use US units, and imperial volumes
 remain available in `volume`. Color (SRM, EBC) and density (SG, Brix) depend
 on the source or instrument, not on the system, and are left out.
 
+## Batch logbook rules
+
+`batch.NewReport` joins `Recipe.Stats` with what the logbook recorded and
+derives every comparison; nothing derived is stored, and the app only
+formats (deltas, colors, timer, charts).
+
+- **Measurements:** one table. A measurement has a time, a stage (a brew-day
+  step, fermentation, maturation or conditioning) and any of a volume, a
+  temperature, a pH and a gravity. A *point* (pre-boil, post-boil, original,
+  fermenter, final), at most one per batch, makes it the actual value of a
+  planned one. A gravity in Brix is a refractometer reading, in SG a
+  hydrometer reading; the wort correction factor belongs to the batch.
+- **Efficiency so far:** from the end-of-boil gravity (the post-boil point,
+  else the OG) and the post-boil volume; before that, from the pre-boil
+  point.
+- **Corrected gravity:** an unfermented Brix reading is Brix ÷ WCF. A Brix
+  reading of fermenting beer goes through Terrill's formula against the raw
+  OG measurement, else the recipe's planned OG; an SG reading is used as is.
+- **Fermentation so far:** attenuation and ABV from the OG (measured, else
+  planned) to the latest reading. The pitch time is the completion of the
+  pitching step, else its start, else the time of the OG point, else of the
+  first reading. The projection's FG comes from the measured OG with the
+  yeast's expected attenuation, else the recipe's FG; a fit that fails gives
+  no projection, not an error.
+- **Events:** planned as a range of days Dn (both included), done as start
+  and end times; the status comes from the times. One pitch and, per dry hop
+  of the recipe, one event. An event in progress with a temperature (not the
+  pitch) replaces the yeast's range with that temperature ±1 °C.
+- **End of fermentation:** stable when two corrected gravities are within
+  half a point (0.0005 SG) and at least two calendar days apart. The latest
+  reading is compared with the most recent one that far back; the OG is
+  never compared. The final gravity is the final point, corrected like a
+  reading, and is not held back until the beer is stable.
+- **Carbonation:** one record per batch, forced (keg) or priming (bottles).
+  The style's target vol CO₂ range does not change `style.Style.Check`.
+  Omitted inputs fall back to the recipe's equipment elevation, the highest
+  fermentation temperature measured and the fermenter volume; without a
+  fermentation temperature, the residual CO₂ and priming sugar stay nil.
+- **Packaging:** the date is `Batch.PackagedOn`, not stored twice. Losses
+  omitted are the fermenter volume minus the packaged volume, never negative
+  and never from the recipe's planned volume; an explicit `0` is a value.
+- **Conditioning:** starts on `Batch.PackagedOn`. Duration falls back to the
+  carbonation's days, and temperature to the carbonation's for forced
+  carbonation only. It is done when its end date or `Batch.CompletedOn` is
+  set, or when the ready date is reached.
+- **Maturation:** unlike conditioning, it is done only when its end date or
+  `Batch.PackagedOn` is set; reaching the target duration leaves it current,
+  with the progress clamped at 1. pH, gravity and temperature come from the
+  maturation-stage measurements, with the temperature checked against the
+  target ±1 °C.
+- **Result:** needs the final point. Without a measured OG it uses the
+  recipe's planned OG; an OG at or below 1.000 or from 1.775 leaves the
+  actual strength nil.
+- **Tasting:** scores are any finite value in [0, 5]; the overall score is
+  the unrounded mean of the scored criteria unless set. An omitted tasting
+  date is `Batch.CompletedOn`.
+
 ## Catalog ingestion
 
 The catalog seed files (`seed/*_insert.sql`) are generated from external
