@@ -3,7 +3,9 @@ import type { BitternessMethod, Equipment, Recipe } from "../../api/types";
 import { fromApiVolume, parseDecimal, toApiVolume, volumeUnit } from "../../lib/measure";
 import { useEquipment } from "../../lib/queries";
 import { useUnits } from "../../lib/units";
-import { buttonGhost, buttonPrimary, Dialog, field } from "../Dialog";
+import { buttonGhost, buttonPrimary, Dialog } from "../Dialog";
+import { Input } from "../ui/input";
+import { NativeSelect } from "../ui/native-select";
 
 const methods: [BitternessMethod, string][] = [
   ["tinseth", "Tinseth"],
@@ -34,7 +36,7 @@ export function EquipmentCard({ recipe, save }: { recipe: Recipe; save: (r: Reci
     <label className="flex flex-col gap-1.5 text-[13px] font-medium">
       {label}
       <span className="flex h-10 items-center rounded-md border border-input px-3">
-        <input
+        <Input
           aria-label={label}
           inputMode="decimal"
           value={shown(key, text)}
@@ -69,14 +71,14 @@ export function EquipmentCard({ recipe, save }: { recipe: Recipe; save: (r: Reci
         {num("boil", String(eq.boil_time_min), (n) => ({ ...eq, boil_time_min: Math.round(n) }), "Fervura", "min", eq.boil_time_min)}
         <label className="flex flex-col gap-1.5 text-[13px] font-medium">
           Fórmula de IBU
-          <select
+          <NativeSelect
             aria-label="Fórmula de IBU"
             value={eq.bitterness_method}
             onChange={(e) => save({ ...recipe, equipment: { ...eq, bitterness_method: e.target.value as BitternessMethod } })}
-            className={`${field} h-10`}
+            className="h-10"
           >
             {methods.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
+          </NativeSelect>
         </label>
       </div>
       {picking && (

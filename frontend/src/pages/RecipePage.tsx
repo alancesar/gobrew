@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, Copy, Plus } from "lucide-react";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import type { Recipe } from "../api/types";
@@ -8,6 +8,7 @@ import { AppShell } from "../components/AppShell";
 import { buttonGhost, buttonPrimary, Dialog } from "../components/Dialog";
 import { BeerSwatch } from "../components/BeerSwatch";
 import { BrewTab } from "../components/brew/BrewTab";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BatchList, NewBatchDialog } from "../components/recipe/BatchList";
 import { ChecklistCard } from "../components/recipe/ChecklistCard";
 import { EquipmentCard } from "../components/recipe/EquipmentCard";
@@ -22,8 +23,11 @@ import { useUnits } from "../lib/units";
 import { useBatches, useRecipe, useRecipeBatches, useRecipeVersions, useRecipeList } from "../lib/queries";
 import { useSaveRecipe } from "../lib/useSaveRecipe";
 
-const tabClass = (active: boolean) =>
-  `border-b-2 pb-3 text-sm ${active ? "border-foreground font-medium" : "border-transparent text-muted-foreground"}`;
+// The chart library weighs most of the app: load it with the tab.
+const FermentTab = lazy(() => import("../components/ferment/FermentTab").then((m) => ({ default: m.FermentTab })));
+
+const tabTrigger =
+  "h-auto flex-none rounded-none px-0 pt-0 pb-3 text-sm data-active:font-medium group-data-horizontal/tabs:after:bottom-0";
 
 function Shell({ title, children }: { title?: string; children: React.ReactNode }) {
   const list = useRecipeList("", "", "");
@@ -40,7 +44,7 @@ function Loaded({ recipe }: { recipe: Recipe }) {
   const client = useQueryClient();
   const [params, setParams] = useSearchParams();
   const tabParam = params.get("tab");
-  const tab = tabParam === "lotes" || tabParam === "brassagem" ? tabParam : "receita";
+  const tab = tabParam === "lotes" || tabParam === "brassagem" || tabParam === "fermentacao" ? tabParam : "receita";
   const { units } = useUnits();
   const save = useSaveRecipe(recipe);
   const versions = useRecipeVersions(recipe.id);
@@ -121,16 +125,17 @@ function Loaded({ recipe }: { recipe: Recipe }) {
         </div>
       </div>
 
-      <nav aria-label="Seções" className="-mx-5 mt-6 flex gap-6 overflow-x-auto whitespace-nowrap border-b border-border px-5 lg:mx-0 lg:px-0">
-        <button type="button" className={tabClass(tab === "receita")} onClick={() => setParams({})}>Receita</button>
-        <button type="button" className={tabClass(tab === "brassagem")} onClick={() => setParams({ tab: "brassagem" })}>Brassagem</button>
-        {["Fermentação", "Envase & degustação"].map((t) => (
-          <span key={t} aria-disabled title="Chega em uma próxima onda do app" className={`${tabClass(false)} cursor-not-allowed opacity-60`}>{t}</span>
-        ))}
-        <button type="button" className={tabClass(tab === "lotes")} onClick={() => setParams({ tab: "lotes" })}>
-          Lotes <span className="font-mono text-xs text-muted-foreground">{batches.length}</span>
-        </button>
-      </nav>
+      <Tabs value={tab} onValueChange={(v) => setParams(v === "receita" ? {} : { tab: v })} className="mt-6 gap-0">
+        <TabsList variant="line" aria-label="Seções" className="-mx-5 h-auto w-auto justify-start gap-6 overflow-x-auto rounded-none border-b border-border p-0 px-5 whitespace-nowrap lg:mx-0 lg:px-0">
+          <TabsTrigger value="receita" className={tabTrigger}>Receita</TabsTrigger>
+          <TabsTrigger value="brassagem" className={tabTrigger}>Brassagem</TabsTrigger>
+          <TabsTrigger value="fermentacao" className={tabTrigger}>Fermentação</TabsTrigger>
+          <TabsTrigger value="envase" disabled title="Chega em uma próxima onda do app" className={tabTrigger}>Envase & degustação</TabsTrigger>
+          <TabsTrigger value="lotes" className={tabTrigger}>
+            Lotes <span className="font-mono text-xs text-muted-foreground">{batches.length}</span>
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
 
       {versions.data && recipe.version < Math.max(...originVersions.map((v) => v.version)) && (
         <p className="mt-4 rounded-md bg-info-soft px-3 py-2 text-[13px] text-info">
@@ -141,6 +146,10 @@ function Loaded({ recipe }: { recipe: Recipe }) {
 
       {tab === "brassagem" ? (
         <div className="mt-6"><BrewTab recipe={recipe} batch={lastOfThis} /></div>
+      ) : tab === "fermentacao" ? (
+        <div className="mt-6">
+          <Suspense fallback={<p className="text-muted-foreground">Carregando…</p>}><FermentTab recipe={recipe} batch={lastOfThis} /></Suspense>
+        </div>
       ) : tab === "lotes" ? (
         <div className="mt-6"><BatchList batches={batches} versionOf={versionOf} /></div>
       ) : (

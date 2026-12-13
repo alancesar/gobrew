@@ -224,7 +224,7 @@ export interface BrewReport {
   /** Brewhouse efficiency so far, as a fraction; null until measured. */
   efficiency?: number | null;
   pending?: Point[];
-  pitch?: unknown;
+  pitch?: EventRecord | null;
 }
 
 export type Severity = "low" | "medium" | "high";
@@ -252,7 +252,8 @@ export interface IncidentState extends Incident {
 
 export interface BatchReport {
   brew?: BrewReport;
-  fermentation?: { gravity: number | null; temperature_c: number | null };
+  fermentation?: FermentationReport;
+  maturation?: MaturationReport;
   tasting: { tasted_on?: string; overall: number | null };
   incidents?: IncidentState[];
 }
@@ -291,6 +292,9 @@ export interface BatchLog {
   hop_additions: HopAddition[];
   misc_additions: MiscAddition[];
   measurements: Measurement[];
+  events: EventRecord[];
+  maturation: Maturation | null;
+  maturation_additions: MaturationAddition[];
   incidents: Incident[];
 }
 
@@ -337,4 +341,122 @@ export interface IbuResult {
   ibu: number;
   per_hop: number[];
   bu_gu: number;
+}
+
+export type EventKind = "pitch" | "krausen" | "dry_hop" | "diacetyl_rest" | "cold_crash";
+
+/** Something planned for, or done to, a batch over a range of days Dn. */
+export interface EventRecord {
+  id: number;
+  kind: EventKind;
+  start_day: number;
+  end_day: number;
+  started_at?: string;
+  ended_at?: string;
+  description: string;
+  temperature_c?: number;
+  /** Index of the dry hop in the recipe. */
+  hop?: number;
+  quantity_g?: number;
+  generation?: number;
+  hydrated?: boolean;
+}
+
+export interface EventState extends EventRecord {
+  status: "pending" | "current" | "done";
+  started_day: number | null;
+  ended_day: number | null;
+}
+
+export type Vessel = "primary" | "secondary" | "barrel";
+
+export interface Maturation {
+  vessel?: Vessel;
+  barrel?: string;
+  started_on?: string;
+  days?: number;
+  temperature_c?: number;
+  ended_on?: string;
+  notes?: string;
+}
+
+export interface MaturationAddition {
+  id: number;
+  misc?: number;
+  name?: string;
+  amount?: number;
+  unit?: string;
+  added_at: string;
+  removed_at?: string;
+  notes?: string;
+}
+
+export interface MaturationAdditionState extends MaturationAddition {
+  resolved_name: string;
+  resolved_amount: number;
+  resolved_unit?: string;
+  added_day: number | null;
+  removed_day: number | null;
+  contact_days: number;
+}
+
+/** A gravity measurement with its day Dn and the corrected SG. */
+export interface Reading extends Measurement {
+  day: number;
+  sg: number;
+}
+
+export interface PHReading extends Measurement {
+  day: number | null;
+}
+
+export interface Comparison {
+  planned: number;
+  actual: number | null;
+}
+
+export interface ProjectionPoint {
+  day: number;
+  gravity: number;
+}
+
+export interface FermentationReport {
+  readings: Reading[];
+  gravity: number | null;
+  attenuation: Comparison;
+  alcohol: Comparison;
+  temperature_c: number | null;
+  target_temperature_c: Range;
+  target_event?: string;
+  in_range: boolean;
+  pitched_at?: string;
+  projection: { final_gravity: number; points: ProjectionPoint[] } | null;
+  done_by?: string;
+  events: EventState[];
+  stability: { previous: Reading | null; latest: Reading | null; stable: boolean };
+  final_gravity: Comparison;
+}
+
+export interface MaturationReport {
+  active: boolean;
+  status: "pending" | "current" | "done";
+  maturation: Maturation | null;
+  started_on?: string;
+  started_day: number | null;
+  days: number;
+  ready_on?: string;
+  ready_day: number | null;
+  ended_on?: string;
+  ended_day: number | null;
+  elapsed_days: number | null;
+  remaining_days: number | null;
+  progress: number | null;
+  additions: MaturationAdditionState[];
+  readings: Reading[];
+  gravity: number | null;
+  ph_readings: PHReading[];
+  ph: number | null;
+  temperature_c: number | null;
+  target_temperature_c: number | null;
+  in_range: boolean;
 }

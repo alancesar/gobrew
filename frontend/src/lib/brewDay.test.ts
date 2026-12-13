@@ -69,7 +69,7 @@ describe("brewDay", () => {
       { step: 6, strong: "OG real", text: ", volume no fermentador" },
       { step: 7, text: "Levedura, quantidade, geração, hidratação e hora do pitch" },
     ]);
-    expect(pendingGroups({ ...brew, pending: [], pitch: {} })).toEqual([]);
+    expect(pendingGroups({ ...brew, pending: [], pitch: { id: 1, kind: "pitch", start_day: 0, end_day: 0, description: "" } })).toEqual([]);
   });
 
   it("formats the timer and the brew time", () => {

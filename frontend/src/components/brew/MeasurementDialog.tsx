@@ -3,7 +3,7 @@ import type { MeasurementBody } from "../../api/client";
 import type { Measurement, Point } from "../../api/types";
 import { useIsMobile } from "../../lib/useIsMobile";
 import { fromLocalInput, toLocalInput } from "../../lib/datetime";
-import { brewStages, pointLabel, stageLabel, type UnitSystem } from "../../lib/format";
+import { logStages, pointLabel, stageLabel, type UnitSystem } from "../../lib/format";
 import {
   fromApiTemperature,
   defaultWCF,
@@ -15,9 +15,11 @@ import {
   toApiVolume,
   volumeUnit,
 } from "../../lib/measure";
-import { buttonGhost, buttonPrimary, Dialog, Field, field } from "../Dialog";
+import { buttonGhost, buttonPrimary, Dialog, Field } from "../Dialog";
+import { Input } from "../ui/input";
+import { NativeSelect } from "../ui/native-select";
 
-const points: Point[] = ["pre_boil", "post_boil", "original", "fermenter"];
+const points: Point[] = ["pre_boil", "post_boil", "original", "fermenter", "final"];
 
 const text = (n: number | undefined, digits = 2) => (n === undefined ? "" : String(Number(n.toFixed(digits))).replace(".", ","));
 
@@ -117,26 +119,26 @@ export function MeasurementDialog({
     <>
       <div className="flex gap-3">
         <Field label="Etapa">
-          <select aria-label="Etapa" value={f.stage} onChange={(e) => set({ stage: e.target.value })} className={field}>
-            {brewStages.map((s) => <option key={s} value={s}>{stageLabel(s)}</option>)}
-          </select>
+          <NativeSelect aria-label="Etapa" value={f.stage} onChange={(e) => set({ stage: e.target.value })}>
+            {logStages.map((s) => <option key={s} value={s}>{stageLabel(s)}</option>)}
+          </NativeSelect>
         </Field>
         <Field label="Hora">
-          <input aria-label="Hora" type="datetime-local" value={f.takenAt} onChange={(e) => set({ takenAt: e.target.value })} className={field} />
+          <Input aria-label="Hora" type="datetime-local" value={f.takenAt} onChange={(e) => set({ takenAt: e.target.value })} />
         </Field>
       </div>
       <Field label="Ponto da brassagem (opcional)">
-        <select aria-label="Ponto" value={f.point} onChange={(e) => set({ point: e.target.value })} className={field}>
+        <NativeSelect aria-label="Ponto" value={f.point} onChange={(e) => set({ point: e.target.value })}>
           <option value="">Nenhum</option>
           {points.map((p) => (
             <option key={p} value={p} disabled={takenPoints.has(p) && p !== measurement?.point}>
               {pointLabel(p)}{takenPoints.has(p) && p !== measurement?.point ? " (já medido)" : ""}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </Field>
       <Field label="Descrição">
-        <input aria-label="Descrição" value={f.description} onChange={(e) => set({ description: e.target.value })} placeholder="Ex.: Dough-in, pH da mostura" className={field} />
+        <Input aria-label="Descrição" value={f.description} onChange={(e) => set({ description: e.target.value })} placeholder="Ex.: Dough-in, pH da mostura" />
       </Field>
     </>
   );
@@ -152,24 +154,24 @@ export function MeasurementDialog({
         ) : details}
         <div className="flex gap-3">
           <Field label={`Volume (${volumeUnit(units)})`}>
-            <input aria-label="Volume" inputMode="decimal" value={f.volume} onChange={(e) => set({ volume: e.target.value })} className={field} />
+            <Input aria-label="Volume" inputMode="decimal" value={f.volume} onChange={(e) => set({ volume: e.target.value })} />
           </Field>
           <Field label={`Temperatura (${temperatureUnit(units)})`}>
-            <input aria-label="Temperatura" inputMode="decimal" value={f.temperature} onChange={(e) => set({ temperature: e.target.value })} className={field} />
+            <Input aria-label="Temperatura" inputMode="decimal" value={f.temperature} onChange={(e) => set({ temperature: e.target.value })} />
           </Field>
           <Field label="pH">
-            <input aria-label="pH" inputMode="decimal" value={f.ph} onChange={(e) => set({ ph: e.target.value })} className={field} />
+            <Input aria-label="pH" inputMode="decimal" value={f.ph} onChange={(e) => set({ ph: e.target.value })} />
           </Field>
         </div>
         <div className="flex gap-3 max-lg:order-first">
           <Field label="Gravidade">
-            <input aria-label="Gravidade" inputMode="decimal" value={f.gravity} onChange={(e) => set({ gravity: e.target.value })} className={`${field} max-lg:h-14 max-lg:font-mono max-lg:text-2xl`} />
+            <Input aria-label="Gravidade" inputMode="decimal" value={f.gravity} onChange={(e) => set({ gravity: e.target.value })} className="max-lg:h-14 max-lg:font-mono max-lg:text-2xl" />
           </Field>
           <Field label="Leitura">
-            <select aria-label="Unidade da gravidade" value={f.gravityUnit} onChange={(e) => set({ gravityUnit: e.target.value as "sg" | "brix" })} className={field}>
+            <NativeSelect aria-label="Unidade da gravidade" value={f.gravityUnit} onChange={(e) => set({ gravityUnit: e.target.value as "sg" | "brix" })}>
               <option value="sg">Densímetro (SG)</option>
               <option value="brix">Refratômetro (°Bx)</option>
-            </select>
+            </NativeSelect>
           </Field>
         </div>
         {preview !== undefined && (

@@ -9,7 +9,9 @@ import type {
 } from "../../api/types";
 import { useCatalogSearch } from "../../lib/queries";
 import { parseDecimal } from "../../lib/measure";
-import { buttonGhost, buttonPrimary, Dialog, field, Field } from "../Dialog";
+import { buttonGhost, buttonPrimary, Dialog, Field } from "../Dialog";
+import { Input } from "../ui/input";
+import { NativeSelect } from "../ui/native-select";
 
 const mid = (r?: { min: number; max: number }, fallback = 0) => (r ? (r.min + r.max) / 2 : fallback);
 
@@ -30,12 +32,11 @@ function Search<T extends { slug: string; name: string }>({
 
   return (
     <div className="flex flex-col gap-2">
-      <input
+      <Input
         value={term}
         onChange={(e) => setTerm(e.target.value)}
         placeholder="Buscar no catálogo…"
         aria-label="Buscar no catálogo"
-        className={field}
       />
       {results.data && results.data.length > 0 && (
         <ul className="max-h-40 overflow-auto rounded-md border border-border">
@@ -112,7 +113,7 @@ export function FermentableDialog({
         )}
         {item && <div className="rounded-md bg-muted px-3 py-2 text-sm font-medium">{item.name}</div>}
         <Field label="Peso (g)">
-          <input className={`${field} font-mono`} value={grams} onChange={(e) => setGrams(e.target.value)} inputMode="decimal" />
+          <Input className="font-mono" value={grams} onChange={(e) => setGrams(e.target.value)} inputMode="decimal" />
         </Field>
         <Actions onCancel={onClose} label={editing ? "Salvar" : "Adicionar"} disabled={!item || !(quantity > 0)} />
       </form>
@@ -176,16 +177,16 @@ export function HopDialog({
         )}
         <div className="flex gap-2">
           <Field label="Peso (g)">
-            <input className={`${field} font-mono`} value={grams} onChange={(e) => setGrams(e.target.value)} inputMode="decimal" />
+            <Input className="font-mono" value={grams} onChange={(e) => setGrams(e.target.value)} inputMode="decimal" />
           </Field>
           <Field label="Uso">
-            <select className={field} value={application} onChange={(e) => setApplication(e.target.value as RecipeHop["application"])}>
+            <NativeSelect value={application} onChange={(e) => setApplication(e.target.value as RecipeHop["application"])}>
               <option value="boil">Fervura</option>
               <option value="dry_hopping">Dry hop</option>
-            </select>
+            </NativeSelect>
           </Field>
           <Field label={application === "boil" ? "Tempo (min)" : "Tempo (dias)"}>
-            <input className={`${field} font-mono`} value={minutes} onChange={(e) => setMinutes(e.target.value)} inputMode="numeric" />
+            <Input className="font-mono" value={minutes} onChange={(e) => setMinutes(e.target.value)} inputMode="numeric" />
           </Field>
         </div>
         <Actions onCancel={onClose} label={editing ? "Salvar" : "Adicionar"} disabled={!item || !(quantity > 0)} />
@@ -248,10 +249,10 @@ export function YeastDialog({
         {item && <div className="rounded-md bg-muted px-3 py-2 text-sm font-medium">{item.name}</div>}
         <div className="flex gap-2">
           <Field label="Quantidade (g)">
-            <input className={`${field} font-mono`} value={grams} onChange={(e) => setGrams(e.target.value)} inputMode="decimal" />
+            <Input className="font-mono" value={grams} onChange={(e) => setGrams(e.target.value)} inputMode="decimal" />
           </Field>
           <Field label="Starter (L)">
-            <input className={`${field} font-mono`} value={starter} onChange={(e) => setStarter(e.target.value)} inputMode="decimal" />
+            <Input className="font-mono" value={starter} onChange={(e) => setStarter(e.target.value)} inputMode="decimal" />
           </Field>
         </div>
         <Actions onCancel={onClose} label="Salvar" disabled={!item} />

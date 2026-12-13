@@ -3,9 +3,11 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import { AppShell } from "../components/AppShell";
-import { buttonGhost, buttonPrimary, field, Field } from "../components/Dialog";
+import { buttonGhost, buttonPrimary, Field } from "../components/Dialog";
 import { useEquipment, useRecipeList, useStyles } from "../lib/queries";
 import { emptyBody } from "../lib/recipeBody";
+import { Input } from "../components/ui/input";
+import { NativeSelect } from "../components/ui/native-select";
 
 export function NewRecipePage() {
   const navigate = useNavigate();
@@ -34,19 +36,19 @@ export function NewRecipePage() {
         onSubmit={(e) => { e.preventDefault(); if (chosen && name.trim()) create.mutate(); }}
       >
         <Field label="Nome">
-          <input className={field} value={name} onChange={(e) => setName(e.target.value)} aria-label="Nome" autoFocus />
+          <Input value={name} onChange={(e) => setName(e.target.value)} aria-label="Nome" autoFocus />
         </Field>
         <div className="flex gap-3">
           <Field label="Estilo">
-            <select className={field} value={style} onChange={(e) => setStyle(e.target.value)} aria-label="Estilo">
+            <NativeSelect value={style} onChange={(e) => setStyle(e.target.value)} aria-label="Estilo">
               <option value="">Sem estilo</option>
               {styles.data?.map((s) => <option key={s.slug} value={s.slug}>{s.id} · {s.name}</option>)}
-            </select>
+            </NativeSelect>
           </Field>
           <Field label="Perfil de equipamento">
-            <select className={field} value={profile} onChange={(e) => setProfile(e.target.value)} aria-label="Perfil de equipamento">
+            <NativeSelect value={profile} onChange={(e) => setProfile(e.target.value)} aria-label="Perfil de equipamento">
               {profiles.data?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
+            </NativeSelect>
           </Field>
         </div>
         {profiles.data?.length === 0 && (

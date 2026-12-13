@@ -1,5 +1,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { api, type MeasurementBody, type StepBody } from "../api/client";
+import {
+  api,
+  type EventBody,
+  type MaturationAdditionBody,
+  type MaturationBody,
+  type MeasurementBody,
+  type StepBody,
+} from "../api/client";
 
 /**
  * The writes of the brew-day logbook of a batch. Each one refreshes what the
@@ -35,5 +42,50 @@ export function useLogbook(batchID: number) {
     onSuccess: refresh,
   });
 
-  return { step, addition, measurement, removeMeasurement };
+  const event = useMutation({
+    mutationFn: (e: { id?: number; body: EventBody }) =>
+      e.id === undefined ? api.addEvent(batchID, e.body) : api.updateEvent(batchID, e.id, e.body),
+    onSuccess: refresh,
+  });
+
+  const removeEvent = useMutation({
+    mutationFn: (id: number) => api.deleteEvent(batchID, id),
+    onSuccess: refresh,
+  });
+
+  const maturation = useMutation({
+    mutationFn: (body: MaturationBody) => api.saveMaturation(batchID, body),
+    onSuccess: refresh,
+  });
+
+  const removeMaturation = useMutation({
+    mutationFn: () => api.deleteMaturation(batchID),
+    onSuccess: refresh,
+  });
+
+  const maturationAddition = useMutation({
+    mutationFn: (a: { id?: number; body: MaturationAdditionBody }) =>
+      a.id === undefined
+        ? api.addMaturationAddition(batchID, a.body)
+        : api.updateMaturationAddition(batchID, a.id, a.body),
+    onSuccess: refresh,
+  });
+
+  const removeMaturationAddition = useMutation({
+    mutationFn: (id: number) => api.deleteMaturationAddition(batchID, id),
+    onSuccess: refresh,
+  });
+
+  return {
+    step,
+    addition,
+    measurement,
+    removeMeasurement,
+    event,
+    removeEvent,
+    maturation,
+    removeMaturation,
+    maturationAddition,
+    removeMaturationAddition,
+  };
 }

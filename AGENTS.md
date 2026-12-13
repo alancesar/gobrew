@@ -137,8 +137,12 @@ which sits beside it.
 - `frontend/` (repository root): the app, Vite + React + TypeScript + Tailwind v4. `src/api` (typed
   fetch of the JSON in `internal/presenter`), `src/lib` (pt-BR formatting,
   units in `localStorage`, queries with TanStack Query, grouping of batches
-  under recipes), `src/components`, `src/pages`. Tokens of the Paper file are
-  the Tailwind `@theme` in `src/styles.css`.
+  under recipes), `src/components` (`ui/` is shadcn, radix base, configured in
+  `components.json`; `cn` is in `src/lib/utils.ts`; `ferment/` is the
+  fermentation tab), `src/pages`. Tokens of the Paper file are the shadcn
+  variables and Tailwind `@theme` in `src/styles.css`. `npx shadcn add` also
+  installs a wrong `cn` npm package and imports it: rewrite those imports to
+  `@/lib/utils` and `npm uninstall cn`.
 - `internal/layout`, `cmd/layout`: the analyzer for the parts of the
   file layout (see Conventions) that golangci-lint does not check.
 - `pkg/usecase`: `Equipment`, `Recipe` and `Batch` use cases (Create and

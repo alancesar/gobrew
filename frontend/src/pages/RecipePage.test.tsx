@@ -108,7 +108,7 @@ describe("RecipePage", () => {
   it("lists the batches in the Lotes tab", async () => {
     mockApi(routes);
     renderPage();
-    await userEvent.click(await screen.findByRole("button", { name: /Lotes/ }));
+    await userEvent.click(await screen.findByRole("tab", { name: /Lotes/ }));
 
     expect(await screen.findByText("#01")).toBeInTheDocument();
     expect(screen.getByText("Concluído")).toBeInTheDocument();
