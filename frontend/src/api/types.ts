@@ -36,6 +36,24 @@ export interface Style {
   color?: ColorRange;
   alcohol_by_volume?: Range;
   carbonation?: Range;
+  glassware?: Glassware;
+  tags?: string[];
+  country?: string;
+  commercial_examples?: string[];
+  overall_impression?: string;
+  aroma?: string;
+  appearance?: string;
+  flavor?: string;
+  mouthfeel?: string;
+  comments?: string;
+  history?: string;
+  characteristic_ingredients?: string;
+}
+
+export interface Glassware {
+  slug: string;
+  name: string;
+  default: boolean;
 }
 
 export interface StyleVerdict {
@@ -327,11 +345,21 @@ export interface CatalogFermentable {
   ppg: number;
 }
 
+export type CatalogKind = "styles" | "hops" | "fermentables" | "yeasts";
+
 export interface CatalogHop {
   slug: string;
   name: string;
   country?: string;
   alpha_acids?: Range;
+  beta_acids?: Range;
+  alpha_level?: string;
+  alt_names?: string[];
+  description?: string;
+  purposes?: string[];
+  flavors?: { name: string; category: string }[];
+  substitutes?: string[];
+  pairings?: string[];
 }
 
 export interface CatalogYeast {
@@ -343,6 +371,10 @@ export interface CatalogYeast {
   temperature_c?: Range;
   attenuation?: Range;
   flocculation?: string;
+  alcohol_tolerance?: string;
+  alcohol_tolerance_abv?: number;
+  alt_names?: string[];
+  description?: string;
 }
 
 export interface IbuResult {

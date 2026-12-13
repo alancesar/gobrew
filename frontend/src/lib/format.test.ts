@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Batch, BatchReport } from "../api/types";
 import {
   activeDetail, colorLabel, formatABV, formatColor, formatDay, formatElapsed, formatGravity,
-  pillLabel, stageLabel, statusDetail, statusLabel,
+  formatPercentRange, pillLabel, stageLabel, statusDetail, statusLabel,
 } from "./format";
 
 const batch = (b: Partial<Batch>): Batch => ({
@@ -70,5 +70,12 @@ describe("active batches", () => {
   it("describes a fermenting batch by its gravity and temperature", () => {
     const report = { fermentation: { gravity: 1.014, temperature_c: 19.2 }, tasting: { overall: null } } as BatchReport;
     expect(activeDetail(active({ status: "fermenting" }), report)).toBe("1,014 · 19 °C");
+  });
+});
+
+describe("formatPercentRange", () => {
+  it("shows one value when both ends agree, else a range with one percent sign", () => {
+    expect(formatPercentRange({ min: 0.725, max: 0.725 })).toBe("72,5 %");
+    expect(formatPercentRange({ min: 0.049, max: 0.089 })).toBe("4,9–8,9 %");
   });
 });
