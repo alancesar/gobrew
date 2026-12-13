@@ -6,8 +6,11 @@ import type {
   CatalogHop,
   CatalogYeast,
   Equipment,
+  EventRecord,
   IbuResult,
   Incident,
+  Maturation,
+  MaturationAddition,
   Measurement,
   Photo,
   PhotoUpload,
@@ -93,6 +96,40 @@ export interface MeasurementBody {
   gravity_unit?: "sg" | "brix";
 }
 
+/** A fermentation event; days are Dn, times RFC 3339, a value left out is not set. */
+export interface EventBody {
+  kind: string;
+  start_day: number;
+  end_day: number;
+  started_at?: string;
+  ended_at?: string;
+  description: string;
+  temperature_c?: number;
+  hop?: number;
+  quantity_g?: number;
+}
+
+/** The maturation step; dates are YYYY-MM-DD. */
+export interface MaturationBody {
+  vessel?: string;
+  barrel?: string;
+  started_on?: string;
+  days?: number;
+  temperature_c?: number;
+  ended_on?: string;
+  notes?: string;
+}
+
+export interface MaturationAdditionBody {
+  misc?: number;
+  name?: string;
+  amount?: number;
+  unit?: string;
+  added_at: string;
+  removed_at?: string;
+  notes?: string;
+}
+
 export interface IncidentBody {
   stage: string;
   occurred_at: string;
@@ -167,6 +204,23 @@ export const api = {
     request<Measurement>("PUT", `/api/batches/${id}/measurements/${measurementID}`, body),
   deleteMeasurement: (id: number, measurementID: number) =>
     request<void>("DELETE", `/api/batches/${id}/measurements/${measurementID}`),
+
+  addEvent: (id: number, body: EventBody) =>
+    request<EventRecord>("POST", `/api/batches/${id}/events`, body),
+  updateEvent: (id: number, eventID: number, body: EventBody) =>
+    request<EventRecord>("PUT", `/api/batches/${id}/events/${eventID}`, body),
+  deleteEvent: (id: number, eventID: number) =>
+    request<void>("DELETE", `/api/batches/${id}/events/${eventID}`),
+
+  saveMaturation: (id: number, body: MaturationBody) =>
+    request<Maturation>("PUT", `/api/batches/${id}/maturation`, body),
+  deleteMaturation: (id: number) => request<void>("DELETE", `/api/batches/${id}/maturation`),
+  addMaturationAddition: (id: number, body: MaturationAdditionBody) =>
+    request<MaturationAddition>("POST", `/api/batches/${id}/maturation/additions`, body),
+  updateMaturationAddition: (id: number, additionID: number, body: MaturationAdditionBody) =>
+    request<MaturationAddition>("PUT", `/api/batches/${id}/maturation/additions/${additionID}`, body),
+  deleteMaturationAddition: (id: number, additionID: number) =>
+    request<void>("DELETE", `/api/batches/${id}/maturation/additions/${additionID}`),
 
   addIncident: (id: number, body: IncidentBody) =>
     request<Incident>("POST", `/api/batches/${id}/incidents`, body),

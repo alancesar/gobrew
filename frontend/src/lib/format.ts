@@ -95,6 +95,9 @@ const stages: Record<string, string> = {
   boil: "Fervura",
   chilling: "Resfriamento",
   pitching: "Inoculação",
+  fermentation: "Fermentação",
+  maturation: "Maturação",
+  conditioning: "Condicionamento",
 };
 
 export const stageLabel = (stage: string) => stages[stage] ?? stage;
@@ -172,9 +175,18 @@ const points: Record<string, string> = {
   post_boil: "Pós-fervura",
   original: "OG",
   fermenter: "No fermentador",
+  final: "FG",
 };
 
 export const pointLabel = (point: string) => points[point] ?? point;
+
+/** Every stage a measurement or an incident can belong to. */
+export const logStages = [...brewStages, "fermentation", "maturation", "conditioning"] as const;
+
+const stamp = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short" });
+
+/** An RFC 3339 time as "3 dez · 08:10" in the local time zone. */
+export const formatStamp = (iso: string) => `${stamp.format(new Date(iso)).replace(" de ", " ").replace(".", "")} · ${formatClock(iso)}`;
 
 /** Seconds as "3h05", or "32 min" under one hour. */
 export function formatBrewTime(seconds: number) {

@@ -5,8 +5,9 @@ import type { Batch } from "../../api/types";
 import { formatDay } from "../../lib/format";
 import { parseDecimal } from "../../lib/measure";
 import { useIsMobile } from "../../lib/useIsMobile";
-import { buttonGhost, buttonPrimary, Dialog, field, Field } from "../Dialog";
+import { buttonGhost, buttonPrimary, Dialog, Field } from "../Dialog";
 import { StatusBadge } from "../StatusBadge";
+import { Input } from "../ui/input";
 
 /** The batches of a recipe, newest first. */
 export function BatchList({ batches, versionOf }: { batches: Batch[]; versionOf?: Map<number, number> }) {
@@ -105,10 +106,10 @@ export function NewBatchDialog({
       <p className="text-[13px] text-muted-foreground">Será o lote #{String(nextNumber).padStart(2, "0")} desta versão da receita.</p>
       <form className="flex flex-col gap-3.5" onSubmit={(e) => { e.preventDefault(); create.mutate(); }}>
         <Field label="Data planejada">
-          <input type="date" className={field} value={planned} onChange={(e) => setPlanned(e.target.value)} />
+          <Input type="date" value={planned} onChange={(e) => setPlanned(e.target.value)} />
         </Field>
         <Field label="Custo estimado (R$)">
-          <input className={`${field} font-mono`} inputMode="decimal" placeholder="186,40" value={cost} onChange={(e) => setCost(e.target.value)} />
+          <Input className="font-mono" inputMode="decimal" placeholder="186,40" value={cost} onChange={(e) => setCost(e.target.value)} />
         </Field>
         {create.isError && <p role="alert" className="text-sm text-destructive">Não foi possível criar o lote.</p>}
         <div className="flex justify-end gap-2">

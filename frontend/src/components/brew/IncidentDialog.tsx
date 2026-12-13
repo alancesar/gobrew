@@ -2,8 +2,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, uploadToStorage } from "../../api/client";
 import { fromLocalInput, toLocalInput } from "../../lib/datetime";
-import { brewStages, stageLabel } from "../../lib/format";
-import { buttonGhost, buttonPrimary, Dialog, Field, field } from "../Dialog";
+import { logStages, stageLabel } from "../../lib/format";
+import { buttonGhost, buttonPrimary, Dialog, Field } from "../Dialog";
+import { Input } from "../ui/input";
+import { NativeSelect } from "../ui/native-select";
+import { Textarea } from "../ui/textarea";
 
 export const severityLabel: Record<string, string> = { low: "Baixa", medium: "Média", high: "Alta" };
 
@@ -70,28 +73,28 @@ export function IncidentDialog({ batchID, stage, onClose }: { batchID: number; s
     <Dialog open onClose={onClose} title="Registrar ocorrência">
       <form onSubmit={submit} className="flex flex-col gap-3.5">
         <Field label="Título">
-          <input aria-label="Título" value={f.title} disabled={incidentID !== undefined} onChange={(e) => set({ title: e.target.value })} placeholder="Ex.: Boil-over na fervura" className={field} />
+          <Input aria-label="Título" value={f.title} disabled={incidentID !== undefined} onChange={(e) => set({ title: e.target.value })} placeholder="Ex.: Boil-over na fervura" />
         </Field>
         <div className="flex gap-3">
           <Field label="Etapa">
-            <select aria-label="Etapa da ocorrência" value={f.stage} disabled={incidentID !== undefined} onChange={(e) => set({ stage: e.target.value })} className={field}>
-              {brewStages.map((s) => <option key={s} value={s}>{stageLabel(s)}</option>)}
-            </select>
+            <NativeSelect aria-label="Etapa da ocorrência" value={f.stage} disabled={incidentID !== undefined} onChange={(e) => set({ stage: e.target.value })}>
+              {logStages.map((s) => <option key={s} value={s}>{stageLabel(s)}</option>)}
+            </NativeSelect>
           </Field>
           <Field label="Gravidade">
-            <select aria-label="Gravidade da ocorrência" value={f.severity} disabled={incidentID !== undefined} onChange={(e) => set({ severity: e.target.value })} className={field}>
+            <NativeSelect aria-label="Gravidade da ocorrência" value={f.severity} disabled={incidentID !== undefined} onChange={(e) => set({ severity: e.target.value })}>
               {Object.entries(severityLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
+            </NativeSelect>
           </Field>
         </div>
         <Field label="Hora">
-          <input aria-label="Hora da ocorrência" type="datetime-local" value={f.at} disabled={incidentID !== undefined} onChange={(e) => set({ at: e.target.value })} className={field} />
+          <Input aria-label="Hora da ocorrência" type="datetime-local" value={f.at} disabled={incidentID !== undefined} onChange={(e) => set({ at: e.target.value })} />
         </Field>
         <Field label="Descrição">
-          <textarea aria-label="Descrição da ocorrência" value={f.description} disabled={incidentID !== undefined} onChange={(e) => set({ description: e.target.value })} rows={3} className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:border-ring" />
+          <Textarea aria-label="Descrição da ocorrência" value={f.description} disabled={incidentID !== undefined} onChange={(e) => set({ description: e.target.value })} rows={3} className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:border-ring" />
         </Field>
         <Field label="Fotos">
-          <input
+          <Input
             aria-label="Fotos"
             type="file"
             accept="image/*"

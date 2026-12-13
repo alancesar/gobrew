@@ -52,6 +52,9 @@ const log: BatchLog = {
   steps: [],
   hop_additions: [],
   misc_additions: [],
+  events: [],
+  maturation: null,
+  maturation_additions: [],
   incidents: [],
   measurements: [
     { id: 1, stage: "mash", taken_at: "2025-11-28T11:00:00Z", description: "pH da mostura", ph: 5.4 },
