@@ -27,10 +27,11 @@ export function Dialog({
       onClose={onClose}
       onClick={(e) => e.target === ref.current && onClose()}
       aria-label={title}
-      className="m-auto w-[440px] max-w-[calc(100vw-32px)] rounded-xl border border-border bg-background p-0 text-foreground backdrop:bg-foreground/30"
+      className="m-auto w-[440px] max-w-[calc(100vw-32px)] rounded-xl border border-border bg-background p-0 text-foreground backdrop:bg-foreground/30 max-lg:m-0! max-lg:mt-auto! max-lg:max-h-[92dvh] max-lg:w-full max-lg:max-w-none max-lg:rounded-b-none max-lg:rounded-t-2xl"
     >
       {open && (
-        <div className="flex flex-col gap-3.5 p-6">
+        <div className="flex flex-col gap-3.5 p-6 max-lg:px-5 max-lg:pb-8">
+          <span aria-hidden className="mx-auto -mt-2 h-1 w-9 rounded-full bg-border lg:hidden" />
           <h2 className="text-lg font-semibold">{title}</h2>
           {children}
         </div>

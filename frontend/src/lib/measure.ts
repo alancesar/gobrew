@@ -101,3 +101,13 @@ export function buguLabel(ratio: number) {
   if (ratio <= 0.8) return "equilibrada";
   return "lupulada";
 }
+
+/** The default wort correction factor of a refractometer. */
+export const defaultWCF = 1.04;
+
+/** The SG of an unfermented wort read in °Bx: the reading ÷ WCF, then Brix to SG. */
+export function sgFromBrix(brix: number, wcf = defaultWCF) {
+  const b = brix / wcf;
+
+  return 1 + b / (258.6 - (b / 258.2) * 227.1);
+}

@@ -10,6 +10,7 @@ import { useBatchLog, useBatchReport } from "../../lib/queries";
 import { formatBrewTime, stageLabel } from "../../lib/format";
 import { useLogbook } from "../../lib/useLogbook";
 import { useNow } from "../../lib/useNow";
+import { useIsMobile } from "../../lib/useIsMobile";
 import { useUnits } from "../../lib/units";
 import { buttonGhost, buttonPrimary } from "../Dialog";
 import { batchBody } from "../recipe/ChecklistCard";
@@ -18,6 +19,7 @@ import { DayLog } from "./DayLog";
 import { IncidentDialog, severityLabel } from "./IncidentDialog";
 import { MeasurementDialog } from "./MeasurementDialog";
 import { PendingCard } from "./PendingCard";
+import { QuickBrew } from "./QuickBrew";
 import { PlannedActual } from "./PlannedActual";
 import { StepList } from "./StepList";
 import { StepTimer } from "./StepTimer";
@@ -69,6 +71,7 @@ function Brewing({ recipe, batch }: { recipe: Recipe; batch: Batch }) {
   const { step, addition, measurement, removeMeasurement } = useLogbook(batch.id);
   const [editing, setEditing] = useState<Measurement | "new">();
   const [incident, setIncident] = useState(false);
+  const mobile = useIsMobile();
   const now = useNow(1000, batch.status === "brew_day");
 
   if (report.isPending || log.isPending) return <p className="text-muted-foreground">Carregando…</p>;
@@ -113,6 +116,75 @@ function Brewing({ recipe, batch }: { recipe: Recipe; batch: Batch }) {
       ? `${Math.floor(elapsedSeconds(current.started_at, now) / 60)} de ${boilMinutes} min`
       : formatBrewTime(elapsedSeconds(current.started_at, now))
     : undefined;
+
+  const incidentsSection = brewIncidents.length > 0 && (
+      <section aria-label="Ocorrências" className="flex flex-col gap-2.5 rounded-lg border border-border p-5">
+        <h2 className="text-base font-semibold leading-5">Ocorrências</h2>
+        <ul className="flex flex-col gap-2.5">
+          {brewIncidents.map((i) => (
+            <li key={i.id} className="flex flex-col gap-0.5 text-sm">
+              <span className="font-medium">{i.title}</span>
+              <span className="text-xs text-muted-foreground">
+                {stageLabel(i.stage)} · {severityLabel[i.severity]}
+                {i.photos.length > 0 && ` · ${i.photos.length} ${i.photos.length === 1 ? "foto" : "fotos"}`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+
+  const dialogs = (
+    <>
+      {editing && (
+        <MeasurementDialog
+          measurement={editing === "new" ? undefined : editing}
+          stage={current?.stage ?? "preparation"}
+          units={units}
+          takenPoints={takenPoints}
+          wcf={batch.wort_correction}
+          busy={measurement.isPending || removeMeasurement.isPending}
+          failed={measurement.isError || removeMeasurement.isError}
+          onClose={() => { measurement.reset(); removeMeasurement.reset(); setEditing(undefined); }}
+          onSave={(body) => measurement.mutate({ id: editing === "new" ? undefined : editing.id, body }, { onSuccess: () => setEditing(undefined) })}
+          onDelete={editing === "new" ? undefined : () => removeMeasurement.mutate(editing.id, { onSuccess: () => setEditing(undefined) })}
+        />
+      )}
+      {incident && <IncidentDialog batchID={batch.id} stage={current?.stage ?? "preparation"} onClose={() => setIncident(false)} />}
+    </>
+  );
+
+  if (mobile) {
+    return (
+      <div className="flex flex-col gap-6">
+        <QuickBrew
+          recipe={recipe}
+          number={batch.number}
+          brewedOn={batch.brewed_on}
+          brew={brew}
+          current={current}
+          next={next}
+          rows={rows}
+          boilRunning={boil?.status === "current"}
+          boilSeconds={boilSeconds}
+          stepBusy={step.isPending}
+          additionBusy={addition.isPending}
+          stepFailed={step.isError}
+          additionFailed={addition.isError}
+          onStart={startStep}
+          onComplete={completeStep}
+          onToggle={(r) => addition.mutate({ kind: r.kind, index: r.index, addedAt: r.addedAt ? null : stamp() })}
+          onMeasure={() => setEditing("new")}
+          onIncident={() => setIncident(true)}
+        />
+        <PlannedActual brew={brew} units={units} />
+        <PendingCard brew={brew} />
+        <div className="overflow-x-auto"><DayLog measurements={measurements} units={units} onAdd={() => setEditing("new")} onEdit={setEditing} /></div>
+        {incidentsSection}
+        {dialogs}
+      </div>
+    );
+  }
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[248px_minmax(0,1fr)_272px]">
@@ -160,38 +232,10 @@ function Brewing({ recipe, batch }: { recipe: Recipe; batch: Batch }) {
         <button type="button" onClick={() => setIncident(true)} className="flex items-center gap-2.5 rounded-lg border border-dashed border-ring px-4 py-3.5 text-sm text-muted-foreground hover:bg-muted">
           <TriangleAlert className="size-4" /> Registrar ocorrência ou foto
         </button>
-        {brewIncidents.length > 0 && (
-          <section aria-label="Ocorrências" className="flex flex-col gap-2.5 rounded-lg border border-border p-5">
-            <h2 className="text-base font-semibold leading-5">Ocorrências</h2>
-            <ul className="flex flex-col gap-2.5">
-              {brewIncidents.map((i) => (
-                <li key={i.id} className="flex flex-col gap-0.5 text-sm">
-                  <span className="font-medium">{i.title}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {stageLabel(i.stage)} · {severityLabel[i.severity]}
-                    {i.photos.length > 0 && ` · ${i.photos.length} ${i.photos.length === 1 ? "foto" : "fotos"}`}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+        {incidentsSection}
       </div>
 
-      {editing && (
-        <MeasurementDialog
-          measurement={editing === "new" ? undefined : editing}
-          stage={current?.stage ?? "preparation"}
-          units={units}
-          takenPoints={takenPoints}
-          busy={measurement.isPending || removeMeasurement.isPending}
-          failed={measurement.isError || removeMeasurement.isError}
-          onClose={() => { measurement.reset(); removeMeasurement.reset(); setEditing(undefined); }}
-          onSave={(body) => measurement.mutate({ id: editing === "new" ? undefined : editing.id, body }, { onSuccess: () => setEditing(undefined) })}
-          onDelete={editing === "new" ? undefined : () => removeMeasurement.mutate(editing.id, { onSuccess: () => setEditing(undefined) })}
-        />
-      )}
-      {incident && <IncidentDialog batchID={batch.id} stage={current?.stage ?? "preparation"} onClose={() => setIncident(false)} />}
+      {dialogs}
     </div>
   );
 }
