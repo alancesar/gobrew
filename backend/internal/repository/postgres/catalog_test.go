@@ -337,8 +337,8 @@ func TestCatalogRepository_Glassware(t *testing.T) {
 		t.Fatalf("ListGlassware() error = %v", err)
 	}
 
-	if len(glassware) != 12 {
-		t.Errorf("ListGlassware() = %d glasses, want 12", len(glassware))
+	if len(glassware) != 17 {
+		t.Errorf("ListGlassware() = %d glasses, want 17", len(glassware))
 	}
 
 	if !slices.IsSortedFunc(glassware, func(a, b catalog.Glassware) int { return strings.Compare(a.Name, b.Name) }) {

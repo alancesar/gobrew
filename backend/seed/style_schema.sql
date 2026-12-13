@@ -138,6 +138,11 @@ INSERT INTO glassware (id, slug, name, is_default) VALUES
     (9, 'pilsner', 'Pilsner', false),
     (10, 'tulip', 'Tulip', false),
     (11, 'weizen', 'Weizen', false),
-    (12, 'ipa-glass', 'IPA Glass', false);
+    (12, 'ipa-glass', 'IPA Glass', false),
+    (13, 'stemmed', 'Stemmed', false),
+    (14, 'oversized-wine', 'Oversized Wine', false),
+    (15, 'seidel', 'Seidel', false),
+    (16, 'beer-boot', 'Beer Boot', false),
+    (17, 'taster', 'Taster', false);
 
 COMMIT;
