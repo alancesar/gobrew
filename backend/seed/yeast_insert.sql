@@ -5,7 +5,7 @@
 --
 -- The site gives one attenuation, stored as min = max. Invalid values (a reversed
 -- temperature range, an attenuation below 10% or of 100%) are NULL. A description
--- is the page's profile. See seed/TODO.md.
+-- is the page's profile. See seed/NOTES.md.
 
 BEGIN;
 

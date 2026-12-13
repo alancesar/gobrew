@@ -1,13 +1,13 @@
-# TODO
+# Notes
 
-Open data-quality issues in the catalog sources, found while generating the
+Data-quality notes on the catalog sources, found while generating the
 `*_schema.sql` and `*_insert.sql` files in this directory: Brewer's Friend's
 fermentables table (`fermentable_pages.csv`) for fermentables, beer-analytics' hop
 pages, `hops.csv` and `flavors.csv` for hops, the *BJCP 2021 Style
 Guidelines* for styles, and beer-analytics' yeast pages for yeasts.
 
-Each item says what was done in the generated SQL (**applied**) and what is
-still **open**.
+Each item says what was done in the generated SQL (**applied**). Pending
+clean-up is tracked in GitHub issues.
 
 ## Fermentables
 
@@ -28,15 +28,11 @@ them as they are: `agrria-pale-ale-malt` (Agrária),
 `candi-syrup-belgian-candi-syrup-brun-l-ger` (Léger),
 `canada-malting-qubcoise-malt` (Québécoise).
 
-- **Open:** decide whether to derive these slugs from the name instead.
-
 ### Non-mashed ingredients in the Adjunct category
 
 `fi-raspberry-puree` (Adjunct / Puree) and
 `us-pb2-dehydrated-peanut-butter` (Adjunct / Other) are counted as mashed,
 so the brewhouse efficiency applies to them. The earlier export did the same.
-
-- **Open:** reclassify them (Fruit for the puree) or override `Mashed`.
 
 ### Records without a category
 
@@ -45,7 +41,6 @@ so the brewhouse efficiency applies to them. The earlier export did the same.
 
 - **Applied:** imported as `Liquid Extract` / `Extract`, since it is a canned
   liquid extract kit.
-- **Open:** confirm the classification.
 
 ### PPG entered as specific gravity
 
@@ -55,8 +50,6 @@ Two rows on the page carry specific gravity in the PPG column:
 - `great-lakes-malting-white-wheat-malt` (1.037)
 
 - **Applied:** dropped from `fermentable_insert.sql`.
-- **Open:** check the suppliers' specifications and restore if needed.
-
 ### Same product under multiple entries
 
 Name + country appears twice for:
@@ -68,9 +61,6 @@ Name + country appears twice for:
 | `american-pilsner`, `us-pilsner` | Pilsner (USA) | Grain / Base malt | 2, 2 | 37, 37.7 |
 
 - **Applied:** all kept under their sanitized Brewer's Friend URL slugs.
-- **Open:** "Maple Syrup" as a Fruit with 0 °L looks like a bad copy of the
-  Sugar entry and could be removed; confirm whether the duplicate `Smoked Malt`
-  and `Pilsner` entries are distinct products.
 
 ### PPG of 0 on malts and extracts
 
@@ -84,20 +74,14 @@ value:
 
 "Oat hulls" and "Rice Hulls" also have 0 PPG and 0 °L, which is expected.
 
-- **Open:** fill in the maltsters' PPG values.
-
 ### Very high color ratings
 
 Kept as given, worth checking against the maltsters' specs (e.g.
 `weyermann-sinamar` at 3111 °L, where Sinamar is around 3000 EBC ≈ 1500 °L).
 
-- **Open:** confirm the scale of each high-color source value.
-
 ### Missing country
 
 172 rows on the page have no country and are imported with `country = NULL`.
-
-- **Open:** fill in where the maltster is known from the name.
 
 ## Hops
 
@@ -144,7 +128,7 @@ The acid ranges are computed by the site from the recipes that use the hop:
 the range without the 2% of values at each end ("Alpha Acid 7.4 < 14.0 <
 14.5 %" for Pink; the mean in the middle is not stored).
 
-- **Open:**
+- **Limits:**
   - The ranges are wider than the growers' specifications (Citra 11–18%,
     against 10–15% in their data sheets), and a hop with few recipes can be
     far off. Beta acids are recorded by fewer recipes and are less reliable
@@ -215,7 +199,6 @@ sub-styles under one code.
 - **Applied:** `style.bjcp_id` is indexed but not unique; identity is the
   `slug`. Specialty IPAs are named "Specialty IPA - Black IPA", as in the
   2015 seed; historical beers keep their bare names ("Sahti").
-- **Open:** none, unless a sub-style suffix (e.g. `21B-black`) is wanted.
 
 ### Local styles (Appendix B)
 
@@ -229,8 +212,6 @@ text in Spanish or Portuguese before the English one.
   English alternative names that precede it ("Pampas Golden Ale",
   "Argentine IPA") are dropped. X2 and X3 have no Comments, so
   `style.comments` is nullable.
-- **Open:** X1 has no commercial examples. Decide whether the alternative
-  names are worth a column.
 
 ### Styles without vital statistics
 
@@ -249,7 +230,6 @@ and FG for the standard strength only.
 
 - **Applied:** the ranges are the envelope (SRM 5-22, ABV 3.5-9.5%) and the
   variants go to `vital_statistics_notes`.
-- **Open:** decide whether to model variants (e.g. a `style_variant` table).
 
 ### Entry instructions and introductions
 
@@ -268,8 +248,6 @@ them once for the historical beers, but 27A Kellerbier has its own.
 (aroma, appearance, the Session / Standard / Double strength classes). The
 seed only has its types.
 
-- **Open:** decide whether parent styles get their own rows.
-
 ### Tags
 
 Tags follow the guidelines' "Style Tag Reference" table.
@@ -277,7 +255,7 @@ Tags follow the guidelines' "Style Tag Reference" table.
 - **Applied:** tags are lower-cased ("Specialty-beer, Fruit" in X3), and
   `wild-fermentation` (28A, 28B, 28C) is normalized to `wild-fermented`, the
   form the table defines.
-- **Open:** `specialty-family` (the seven Specialty IPAs) is used but not
+- **Applied:** `specialty-family` (the seven Specialty IPAs) is used but not
   listed in the reference table. It is kept, since it is not a variant of
   another tag.
 
@@ -310,14 +288,9 @@ glasses.
     23A-23C; "Czech Lager" -> 03A-03D; "Belgian Ale" -> Belgian Pale Ale and
     Belgian Blond Ale; "Premium Lager" -> International Pale Lager;
     "Oktoberfest" -> Festbier; "Helles" -> Munich Helles only.
-- **Open:** names too generic to map were left out ("Ales em geral",
+- **Not mapped:** names too generic to map were left out ("Ales em geral",
   "Lager", "Lagers", "Cervejas delicadas", "Método champenoise"), and so was
-  Weiss under Chalice (one source, against Weizen in the others). Review the
-  tie-breaks above, and whether styles such as Helles Bock, Weizenbock or
-  Wheatwine should get a glass. The styles new in 2021 other than the IPAs
-  have none: 23G Gose (which had none as 27A either), 27A Kellerbier,
-  28D Straight Sour Beer, 29D Grape Ale, 30D Specialty Spice Beer and the
-  five local styles (X1-X5).
+  Weiss under Chalice (one source, against Weizen in the others).
 - **Review (2026-12-13):** the glass of each style was checked against
   Wikipedia ("Beer glassware"), Brew Your Own ("Choosing Glassware to Showcase
   Your Brew"), Craft Beer & Brewing ("Your Essential Guide to Lager Drinkware")
@@ -338,13 +311,14 @@ glasses.
   - Gose -> Stange.
   Five glasses with no style were added (Stemmed, Oversized Wine, Seidel,
   Beer Boot, Taster): the sources do not recommend them for any BJCP style.
-  **Open conflicts**, left as they were: Czech lagers (Pilsner vs. Mug or
+  **Conflicts between sources**, left as they were: Czech lagers (Pilsner vs. Mug or
   Tübinger), Altbier (Stange vs. Willi Becher), Rauchbier and 32A (Stange vs.
   Seidel), 26D (Tulip vs. Chalice), Double IPA (IPA glass vs. Snifter or
   Tulip), American Light and American Lager and International Pale Lager
   (Shaker vs. Pilsner), Flanders Red and Oud Bruin (Flute vs. Tulip or
   Chalice). The styles that depend on the base beer (categories 29-34, X3)
-  stay in the default glass.
+  stay in the default glass, and so do 28D Straight Sour Beer, 29D Grape Ale,
+  30D Specialty Spice Beer and the local styles X1-X5.
 
 ### Carbonation
 
@@ -359,9 +333,8 @@ The BJCP 2021 guidelines describe carbonation qualitatively in each style's
   `10A Weissbier` 3.3–4.5). The 20 styles whose vital statistics vary with the
   base beer (`27A Kellerbier` and the 19 specialty styles without numeric ranges
   in categories 28–34) stay `NULL`.
-- **Open:** review individual ranges for British cask vs. bottled/kegged styles
-  (currently using standard bottled/kegged targets such as 1.5–2.0 for Bitters)
-  and local styles (X1–X5).
+- **Note:** British cask styles use the standard bottled/kegged targets (such
+  as 1.5–2.0 for Bitters).
 
 ### Origins that are not countries
 
@@ -373,8 +346,6 @@ alpha-3 and are now kept in `style_overrides.csv`.
 - Specialty-type styles, the international lagers and 09C Baltic Porter
   -> `NULL`.
 
-- **Open:** decide whether a free-text region column is worth keeping.
-
 ### Commercial examples that are prose
 
 Commercial examples are split at commas and semicolons. Some entries are
@@ -384,8 +355,6 @@ Others carry variant labels such as "Dark Versions –" (09A Doppelbock),
 "Märzen –" (27A Kellerbier).
 
 - **Applied:** kept as given.
-- **Open:** clean these entries, or model the variant labels.
-
 ### Other notes
 
 - EBC is SRM × 1.97, so only SRM is stored (`color_min` / `color_max`).
@@ -447,7 +416,6 @@ The site gives one apparent attenuation per strain, apparently the midpoint
 of the laboratory's range (76.5% for WLP001, whose range is 73–80%).
 
 - **Applied:** stored as `attenuation_min = attenuation_max`.
-- **Open:** fill in the ranges from the laboratories' data sheets.
 
 ### Invalid values
 
@@ -461,9 +429,8 @@ of the laboratory's range (76.5% for WLP001, whose range is 73–80%).
 15 pages show no attenuation (mostly bacteria), 23 no flocculation and 124
 no tolerance.
 
-- **Open:** fill in the values from the data sheets. Some others look
-  doubtful but are kept: Lalvin ICV D47 is liquid with 95% attenuation, and
-  EC-1118 has 65%.
+Some other values look doubtful but are kept: Lalvin ICV D47 is liquid with
+95% attenuation, and EC-1118 has 65%.
 
 ### Alternative names
 

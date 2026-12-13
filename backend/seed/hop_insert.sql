@@ -9,7 +9,7 @@
 -- end, not a grower's specification. A description is the page's profile;
 -- pages with only a sentence built from the numbers have none. Substitutes and
 -- pairings are the pages' links, pairings ranked in the pages' order. See
--- seed/TODO.md.
+-- seed/NOTES.md.
 
 BEGIN;
 

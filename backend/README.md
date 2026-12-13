@@ -579,7 +579,7 @@ The catalog seed files (`seed/*_insert.sql`) are generated from external
 sources by four CLI tools under `cmd/`. Do not edit the generated SQL files by
 hand: update the snapshot or override CSV and re-run the generator. Known
 data-quality quirks in the upstream sources are documented in
-[seed/TODO.md](seed/TODO.md).
+[seed/NOTES.md](seed/NOTES.md).
 
 | Catalog      | Generator            | External source                               | Committed CSV(s)           | Generated SQL                 |
 |--------------|----------------------|-----------------------------------------------|----------------------------|-------------------------------|
