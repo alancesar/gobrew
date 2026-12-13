@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { UnitsProvider } from "./lib/units";
 import { BatchesPage } from "./pages/BatchesPage";
+import { CatalogPage } from "./pages/CatalogPage";
 import { NewRecipePage } from "./pages/NewRecipePage";
 import { RecipePage } from "./pages/RecipePage";
 import { RecipesPage } from "./pages/RecipesPage";
@@ -23,6 +24,7 @@ createRoot(document.getElementById("root")!).render(
             <Route path="/recipes/new" element={<NewRecipePage />} />
             <Route path="/recipes/:id" element={<RecipePage />} />
             <Route path="/batches" element={<BatchesPage />} />
+            <Route path="/catalog" element={<CatalogPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </BrowserRouter>

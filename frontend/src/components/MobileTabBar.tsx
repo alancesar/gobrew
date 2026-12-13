@@ -48,7 +48,15 @@ export function MobileTabBar() {
         <Plus className="size-6" strokeWidth={2.5} />
       </NavLink>
       <Soon icon={<Calculator className="size-[22px]" />} label="Calcular" />
-      <Soon icon={<List className="size-[22px]" />} label="Catálogo" />
+      <NavLink
+        to="/catalog"
+        className={({ isActive }) =>
+          `flex w-16 shrink-0 flex-col items-center gap-[3px] ${isActive ? "text-primary" : "text-muted-foreground"}`
+        }
+      >
+        <List className="size-[22px]" />
+        <span className="text-[11px] font-medium leading-[14px]">Catálogo</span>
+      </NavLink>
     </nav>
   );
 }

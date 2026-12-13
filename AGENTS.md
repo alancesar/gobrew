@@ -139,7 +139,8 @@ which sits beside it.
   units in `localStorage`, queries with TanStack Query, grouping of batches
   under recipes), `src/components` (`ui/` is shadcn, radix base, configured in
   `components.json`; `cn` is in `src/lib/utils.ts`; `ferment/` is the
-  fermentation tab, `package/` the packaging and tasting tab), `src/pages`. Tokens of the Paper file are the shadcn
+  fermentation tab, `package/` the packaging and tasting tab, `catalog/` the
+  glassware and catalog pages), `src/pages`. Tokens of the Paper file are the shadcn
   variables and Tailwind `@theme` in `src/styles.css`. `npx shadcn add` also
   installs a wrong `cn` npm package and imports it: rewrite those imports to
   `@/lib/utils` and `npm uninstall cn`.

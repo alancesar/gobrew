@@ -70,7 +70,12 @@ export function AppShell({
             <span className="flex-1">Lotes</span>
             {active.length > 0 && <span className="font-mono text-xs text-muted-foreground">{active.length} ativos</span>}
           </NavLink>
-          <Disabled icon={<List className="size-4" />} label="Catálogos" />
+          <NavLink
+            to="/catalog"
+            className={({ isActive }) => `flex items-center gap-2.5 rounded-md px-3 py-2 ${isActive ? "bg-muted font-medium" : ""}`}
+          >
+            <List className="size-4" /> Catálogos
+          </NavLink>
           <Disabled icon={<Calculator className="size-4" />} label="Calculadoras" />
         </nav>
 

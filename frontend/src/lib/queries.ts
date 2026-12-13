@@ -1,6 +1,6 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
-import type { Batch, BatchStatus } from "../api/types";
+import type { Batch, BatchStatus, CatalogKind } from "../api/types";
 import { activeStatuses } from "./format";
 import { buildRows, filterByStatus } from "./recipes";
 
@@ -114,4 +114,25 @@ export function useBatchReport(id: number) {
 
 export function useBatchLog(id: number) {
   return useQuery({ queryKey: ["log", id], queryFn: () => api.batchLog(id) });
+}
+
+export function useGlassware() {
+  return useQuery({ queryKey: ["glassware"], queryFn: api.glassware });
+}
+
+/** A catalog list, with the search the API takes. */
+export function useCatalogList<T>(kind: CatalogKind, search: string) {
+  return useQuery({
+    queryKey: ["catalog-list", kind, search],
+    queryFn: () => api.catalogList<T>(kind, { search: search.trim() }),
+  });
+}
+
+/** One catalog entry by slug, read when the sheet of an entry opens. */
+export function useCatalogItem<T>(kind: CatalogKind, slug: string | undefined) {
+  return useQuery({
+    queryKey: ["catalog-item", kind, slug],
+    queryFn: () => api.catalogItem<T>(kind, slug ?? ""),
+    enabled: !!slug,
+  });
 }

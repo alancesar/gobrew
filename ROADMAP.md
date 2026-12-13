@@ -386,7 +386,7 @@ Until the API has users, preferences (metric / imperial, pt-BR) live in
 | 6 | 08 · Brassagem rápida (mobile) | ✅ | "Nova medição", step and hop actions, photo upload |
 | 7 | 04 · Fermentação & maturação | ✅ | Readings, projection chart, events, maturation |
 | 8 | 05 · Envase & degustação | ✅ | End of fermentation and final gravity, carbonation (keg forced or bottle priming), packaging, conditioning, result, tasting |
-| 9 | 09 · Copos por estilo | ❌ | Glassware by style; the "Catálogos" pages |
+| 9 | 09 · Copos por estilo | ✅ | Glassware by style, the colour scale, and the "Catálogos" pages (styles, hops, fermentables, yeasts) |
 | 10 | Leftovers | ❌ | "Calculadoras" page (API Wave 6), BeerXML import (parser and endpoint), server-side preferences if users are ever added |
 
 Wave 1 notes: the "Status" filter and the "Último lote" column are derived in
@@ -402,8 +402,8 @@ filters reachable. An active card reads the batch report: the current step and
 the elapsed brew time on brew day (the step timer belongs to wave 5, so the
 wireframe's "32 min" is the whole brew day so far), the gravity and temperature
 while fermenting, the packaging date while conditioning. "Recentes" is a fixed
-order (latest batch first). Lotes, Calcular, Catálogo and "+" are disabled
-until waves 3, 9 and 10. The Paper artboard 06 got the same details and three
+order (latest batch first). Lotes, Calcular, Catálogo and "+" were disabled
+until waves 3, 9 and 10 (only Calcular still is). The Paper artboard 06 got the same details and three
 state artboards (06b loading, 06c empty, 06d error).
 
 Wave 3 notes: `/recipes/:id` (tab Lotes by `?tab=lotes`), `/recipes/new` and
@@ -503,6 +503,24 @@ bottle sizes are typed in ml or fl oz. Fields with a unit use the shadcn
 segments. Left out: clearing a packaging date, and a Switch for forced / priming
 (the `Tabs` do it). Artboard 05 of the Paper file now follows the shadcn cards, badge, tabs and progress; the action buttons and the packaging, conditioning and tasting dialogs are not drawn there yet.
 
+Wave 9 notes: `/catalog` (link "Catálogos" in the sidebar, "Catálogo" in the mobile
+tab bar), with tabs in `?tab=`: Copos (screen 09), Estilos, Lúpulos, Fermentáveis
+and Leveduras. Copos reads `GET /catalog/glassware` and `/catalog/styles` and groups
+the styles by their glass in the app (`lib/glassware.ts`); the API lists the glasses
+alphabetically, so the catalog's order (and the "01–17" numbers) is fixed in the app.
+The default glass (Shaker) is not a card: the API gives the Shaker both to the styles
+that recommend it and to those with no glass, so the "Padrão" block lists them all.
+The silhouettes (`GlassSilhouette`) are drawn from a small profile per glass, not
+the traced paths of the Paper file, and are filled with the mean colour of the
+glass's styles (`srmColor`). "A cerveja muda com o EBC calculado" is a scale with a
+style picker (default 18B) and six glasses between the style's lightest and darkest
+colour. The four catalogs are read-only lists with a search (the API's), one filter
+(style category, hop purpose, fermentable category, yeast laboratory; filled from the
+unfiltered list and applied in the app), at most 150 rows shown, and a dialog
+(`Dialog`, a sheet below `lg`) with the entry read by slug. Yeast temperatures follow
+the unit toggle. Left out: deep links to an entry, more filters (flavor, alpha
+level, tags) and the Paper artboards for the states of the catalog pages.
+
 ## Suggested order
 
 1. ✅ Library: BU:GU, GU and IBU per item, a Garetz `Method`, priming,
@@ -527,7 +545,7 @@ segments. Left out: clearing a packaging date, and a Switch for forced / priming
    override or mean, tasting date, impressions and next-time notes) and
    optional maturation (racking/vessel, wood barrel, additions and sour pH
    tracking). Nothing open in sections 2 or 3.
-3. ✅ HTTP API (Waves 1–6), then 🟡 the web and mobile app (section 5, one wave per screen; waves 1–8 done).
+3. ✅ HTTP API (Waves 1–6), then 🟡 the web and mobile app (section 5, one wave per screen; waves 1–9 done).
 
 ## Code review: what can be fixed in code
 

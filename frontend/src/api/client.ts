@@ -3,10 +3,12 @@ import type {
   BatchLog,
   BatchReport,
   CatalogFermentable,
+  CatalogKind,
   CatalogHop,
   CatalogYeast,
   Equipment,
   EventRecord,
+  Glassware,
   IbuResult,
   Incident,
   Maturation,
@@ -290,6 +292,12 @@ export const api = {
   fermentables: (search: string) =>
     get<CatalogFermentable[]>("/api/catalog/fermentables", { search }),
   yeasts: (search: string) => get<CatalogYeast[]>("/api/catalog/yeasts", { search }),
+  glassware: () => get<Glassware[]>("/api/catalog/glassware"),
+  /** A catalog list with its search; styles also filter by BJCP category. */
+  catalogList: <T>(kind: CatalogKind, params: Record<string, string>) =>
+    get<T[]>(`/api/catalog/${kind}`, params),
+  catalogItem: <T>(kind: CatalogKind, slug: string) =>
+    get<T>(`/api/catalog/${kind}/${encodeURIComponent(slug)}`),
 
   ibu: (body: IbuRequest) => request<IbuResult>("POST", "/api/calculators/ibu", body),
 };

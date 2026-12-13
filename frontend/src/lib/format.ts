@@ -15,6 +15,12 @@ const zero = nf(0);
 export const formatGravity = (sg: number) => gravity.format(sg);
 /** ABV given as a fraction (0.051), shown as "5,1 %". */
 export const formatABV = (abv: number) => `${one.format(abv * 100)} %`;
+/** A range of fractions as "4,9–8,9 %", or one value when both ends agree. */
+export function formatPercentRange(range: { min: number; max: number }) {
+  if (range.min === range.max) return formatABV(range.min);
+
+  return `${one.format(range.min * 100)}–${formatABV(range.max)}`;
+}
 export const formatIBU = (ibu: number) => zero.format(ibu);
 
 /** Color as EBC in the metric system and SRM in the imperial one. */
