@@ -381,7 +381,7 @@ Until the API has users, preferences (metric / imperial, pt-BR) live in
 | 1 | 01 · Receitas (desktop) | ✅ | App shell (sidebar, top bar, unit toggle), recipe list in list and grid views, search, Estilo and Status filters, counters, "Em andamento" block |
 | 2 | 06 · Receitas (mobile) | ✅ | Responsive shell with bottom navigation and "+" button, active-batch cards and counters |
 | 3 | 02 · Dashboard da receita (desktop) | ✅ | Stats, ingredients, IBU per addition, style check, versions, batch list of the recipe, pre-brew checklist, equipment profile; new recipe, duplicate recipe, new batch; the "Lotes" list of the sidebar |
-| 4 | 07 · Dashboard (mobile) | ❌ | Responsive dashboard |
+| 4 | 07 · Dashboard (mobile) | ✅ | Responsive dashboard: back link, 2×3 stats grid, section rows that open the cards, stacked side cards and batch cards |
 | 5 | 03 · Brassagem (D0) | ✅ | Steps, boil schedule, measurements, planned vs. actual, incidents |
 | 6 | 08 · Brassagem rápida (mobile) | ❌ | "Nova medição", step and hop actions, photo upload |
 | 7 | 04 · Fermentação & maturação | ❌ | Readings, projection chart, events, maturation |
@@ -442,6 +442,14 @@ incident so a retry only resends photos; the photos are not shown yet, only
 counted. Below `lg` the columns stack; the quick mobile screen is wave 6. The
 Paper file got the artboard 03b (states and dialogs).
 
+Wave 4 notes: below `lg` (`useIsMobile`) the recipe page shows a "‹ Receitas"
+link, a 32 px title with the beer swatch, scrollable tabs, the stats in a 2×3
+grid, and Fermentáveis, Lúpulos, Levedura and "Lote e equipamento" as rows with a
+one-line summary (`lib/recipes.ts`) that open the same editing card in place
+(`MobileSection`); the side cards stack below. The batches tab lists cards
+instead of the table. The actions (versão, Duplicar, Novo lote) wrap under the
+title instead of moving into a "…" menu. Misc and notes stay as cards.
+
 ## Suggested order
 
 1. ✅ Library: BU:GU, GU and IBU per item, a Garetz `Method`, priming,
@@ -466,7 +474,7 @@ Paper file got the artboard 03b (states and dialogs).
    override or mean, tasting date, impressions and next-time notes) and
    optional maturation (racking/vessel, wood barrel, additions and sour pH
    tracking). Nothing open in sections 2 or 3.
-3. ✅ HTTP API (Waves 1–6), then 🟡 the web and mobile app (section 5, one wave per screen; waves 1–3 and 5 done).
+3. ✅ HTTP API (Waves 1–6), then 🟡 the web and mobile app (section 5, one wave per screen; waves 1–5 done except 6).
 
 ## Code review: what can be fixed in code
 

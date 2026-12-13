@@ -45,7 +45,7 @@ function Vital({
   accent?: boolean;
 }) {
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-2.5 border-r border-border px-5 py-4 last:border-r-0">
+    <div className="flex min-w-0 flex-1 flex-col gap-2.5 border-b border-r border-border px-4 py-4 even:border-r-0 lg:border-b-0 lg:border-r lg:px-5 lg:last:border-r-0">
       <div className="flex items-center justify-between text-[11px] uppercase tracking-[0.06em] text-muted-foreground">
         <span>{label}</span>
         {verdict !== "unknown" && (
@@ -54,7 +54,7 @@ function Vital({
           </span>
         )}
       </div>
-      <div className={`${num} text-3xl leading-8 ${accent ? "text-primary" : ""}`}>
+      <div className={`${num} text-2xl leading-8 lg:text-3xl ${accent ? "text-primary" : ""}`}>
         {measure}
         {unit && <span className="ml-1 text-sm text-muted-foreground">{unit}</span>}
       </div>
@@ -87,7 +87,7 @@ export function Vitals({ recipe }: { recipe: Recipe }) {
   const v = stats.style;
 
   return (
-    <section aria-label="Estatísticas" className="flex rounded-xl border border-border">
+    <section aria-label="Estatísticas" className="grid grid-cols-2 overflow-hidden rounded-xl border border-border lg:flex">
       <Vital label="OG" measure={formatGravity(stats.og)} value={stats.og} verdict={v.og} range={style?.og} rangeText={rangeOf(style?.og, formatGravity)} />
       <Vital label="FG" measure={formatGravity(stats.fg)} value={stats.fg} verdict={v.fg} range={style?.fg} rangeText={rangeOf(style?.fg, formatGravity)} />
       <Vital
@@ -108,9 +108,9 @@ export function Vitals({ recipe }: { recipe: Recipe }) {
         range={colorRange}
         rangeText={colorRange ? `${colorRange.min.toFixed(1).replace(".", ",")} – ${colorRange.max.toFixed(1).replace(".", ",")}` : "sem faixa"}
       />
-      <div className="flex min-w-0 flex-1 flex-col gap-2.5 px-5 py-4">
+      <div className="flex min-w-0 flex-1 flex-col gap-2.5 px-4 py-4 lg:px-5">
         <div className="text-[11px] uppercase tracking-[0.06em] text-muted-foreground">BU:GU</div>
-        <div className={`${num} text-3xl leading-8`}>
+        <div className={`${num} text-2xl leading-8 lg:text-3xl`}>
           {stats.bu_gu.toFixed(2).replace(".", ",")}
           <span className="ml-2 font-sans text-xs text-muted-foreground">{buguLabel(stats.bu_gu)}</span>
         </div>
