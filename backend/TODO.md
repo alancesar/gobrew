@@ -383,7 +383,7 @@ What it does not settle: Rager, Garetz, the pellet factor and MCU → SRM.
 
 ## 11. Efficiency and post-boil volume — **decided**
 
-Code review items 4, 5, 10 and 12 (ROADMAP.md) for `pkg/recipe/fermentable`.
+Code review items 4, 5, 10 and 12 for `pkg/recipe/fermentable`.
 The book does not define the efficiency the library uses, so this is a
 decision, not a citation. Efficiency is the brewhouse efficiency **into the
 boil kettle**. The kettle gravity at the end of the boil is points ÷
@@ -562,7 +562,7 @@ derived.
 - **Boil schedule: hops only.** The batch records when each boil hop of
   the recipe went in, by its index in the recipe version it brews. Kettle
   finings, nutrients and other "misc" ingredients are not in the recipe
-  yet (ROADMAP).
+  yet.
 - **Steps:** the seven brew-day steps store a start and a completion time;
   the status (pending, current, done), the count done and the time elapsed
   are derived.
@@ -602,8 +602,7 @@ The **Eventos** card of screen 04 (`batch.Event`), stored in `batch_event`
 and reported by `batch.NewReport` (`FermentationReport.Events`).
 
 - **Kinds:** pitch, krausen (with blow-off), dry hop, diacetyl rest, cold
-  crash. Maturation (racking, additions) and incidents are separate work
-  (ROADMAP).
+  crash. Maturation (racking, additions) and incidents are separate work.
 - **Plan in days, actual in times:** the plan is a range of days Dn from the
   brew day (`StartDay`, `EndDay`, both included), so it follows the brew
   day if that date moves. What happened is a start and an end time, either

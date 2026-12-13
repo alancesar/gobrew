@@ -9,7 +9,7 @@ their logbooks, and use cases that read the catalogs and store recipes,
 equipment profiles, batches and logbooks there, with the photos of the
 incidents in an S3-compatible storage (RustFS). The HTTP API
 (`backend/cmd/api`) is delivered in waves. The app (`frontend/`) is built one wave per
-Paper screen (ROADMAP.md, section 5).
+Paper screen.
 
 ## Commands
 
@@ -270,8 +270,6 @@ them unless the user asks:
   decision or work on an open item; record new decisions there.
 - [backend/seed/TODO.md](backend/seed/TODO.md): data-quality issues in the catalog sources
   and what was applied in the generated SQL.
-- [ROADMAP.md](ROADMAP.md): what the wireframes ask for compared with what
-  the repository has today, and the suggested order of work.
 - Bear notes "IBU Formulas" and "Fórmulas Simplificadas": the user's
   reference notes, kept in line with the README. Read them with
   `/Applications/Bear.app/Contents/MacOS/bearcli cat --title "<title>"`.
@@ -280,8 +278,13 @@ them unless the user asks:
 
 The "gobrew — Diário de bordo" wireframes live in Paper:
 <https://app.paper.design/file/01M8Z4R81221QDTR8210TX3F4V/p-1-0>.
-ROADMAP.md lists the screens (01–09) and maps them to features. Use the
+The screens are: desktop 01 Receitas, 02 Dashboard da receita, 03 Brassagem
+(D0), 04 Fermentação & maturação, 05 Envase & degustação, 09 Copos por estilo;
+mobile 06 Receitas, 07 Dashboard, 08 Brassagem rápida ("Nova medição"). Use the
 Paper MCP tools to read them when a feature depends on a screen.
+
+Pending work is tracked in GitHub issues, not in files: the repository keeps
+only documentation of facts.
 
 ## Conventions
 
