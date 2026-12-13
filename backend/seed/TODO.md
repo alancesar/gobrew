@@ -290,8 +290,8 @@ sua" infographic. It recommends 12 glasses for generic style names
 ("Stout", "Pilsen", "Cervejas ácidas"), often the same name for several
 glasses.
 
-- **Applied:** `glassware` (12 glasses) and a nullable `style.glassware_id`,
-  set for 61 of the 127 styles; the others are not mentioned in the guide
+- **Applied:** `glassware` (12 glasses, 17 after the review below) and a nullable
+  `style.glassware_id`, set for 61 of the 127 styles (83 after the review); the others are not mentioned in the guide
   and stay `NULL`. They are served in the default glass, the Shaker
   (caldereta, American pint), marked by `glassware.is_default`; the
   repository falls back to it when it reads a style. The glass is the `glassware` column of
@@ -318,6 +318,33 @@ glasses.
   have none: 23G Gose (which had none as 27A either), 27A Kellerbier,
   28D Straight Sour Beer, 29D Grape Ale, 30D Specialty Spice Beer and the
   five local styles (X1-X5).
+- **Review (2026-12-13):** the glass of each style was checked against
+  Wikipedia ("Beer glassware"), Brew Your Own ("Choosing Glassware to Showcase
+  Your Brew"), Craft Beer & Brewing ("Your Essential Guide to Lager Drinkware")
+  and VinePair ("Germany Regional Beer Glassware Map"). The Brewers
+  Association, Cicerone and BJCP pages were not reachable or do not give a
+  glass per style, so most confirmations are medium or low confidence.
+  Applied (medium or high confidence only), 83 of the 127 styles now have a
+  glass and 44 use the default:
+  - Scottish Light, Heavy and Export, Wee Heavy and Mixed-Fermentation Sour
+    Beer -> Tulip;
+  - Helles Bock, Dunkles Bock, Doppelbock and Berliner Weisse (was Flute)
+    -> Chalice;
+  - International Dark Lager, Munich Dunkel and Kellerbier -> Mug;
+  - German Helles Exportbier and Schwarzbier -> Pilsner;
+  - American Wheat Beer and Weizenbock -> Weizen;
+  - British Golden Ale, Dark Mild and British Brown Ale -> Pint;
+  - British Strong Ale, Old Ale and Wheatwine -> Snifter;
+  - Gose -> Stange.
+  Five glasses with no style were added (Stemmed, Oversized Wine, Seidel,
+  Beer Boot, Taster): the sources do not recommend them for any BJCP style.
+  **Open conflicts**, left as they were: Czech lagers (Pilsner vs. Mug or
+  Tübinger), Altbier (Stange vs. Willi Becher), Rauchbier and 32A (Stange vs.
+  Seidel), 26D (Tulip vs. Chalice), Double IPA (IPA glass vs. Snifter or
+  Tulip), American Light and American Lager and International Pale Lager
+  (Shaker vs. Pilsner), Flanders Red and Oud Bruin (Flute vs. Tulip or
+  Chalice). The styles that depend on the base beer (categories 29-34, X3)
+  stay in the default glass.
 
 ### Carbonation
 

@@ -115,8 +115,8 @@ screen.
   button) matches the style's slug. Only the latest version of each recipe is
   matched. The "Status" filter is derived from the batches and belongs to
   the app.
-- ✅ **Glassware per style** (09): `style.glassware_id` is seeded for 61
-  styles. The other 66, and a recipe without a style, are served in the
+- ✅ **Glassware per style** (09): `style.glassware_id` is seeded for 83
+  styles, from 17 glasses (5 of them without a style yet). The other 44, and a recipe without a style, are served in the
   default glass, the Shaker (caldereta, American pint), marked by
   `glassware.is_default`: a catalog style always has a glass
   (`Glassware.Default` tells which is the default), and
