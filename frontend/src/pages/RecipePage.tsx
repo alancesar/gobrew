@@ -25,6 +25,7 @@ import { useSaveRecipe } from "../lib/useSaveRecipe";
 
 // The chart library weighs most of the app: load it with the tab.
 const FermentTab = lazy(() => import("../components/ferment/FermentTab").then((m) => ({ default: m.FermentTab })));
+const PackageTab = lazy(() => import("../components/package/PackageTab").then((m) => ({ default: m.PackageTab })));
 
 const tabTrigger =
   "h-auto flex-none rounded-none px-0 pt-0 pb-3 text-sm data-active:font-medium group-data-horizontal/tabs:after:bottom-0";
@@ -44,7 +45,7 @@ function Loaded({ recipe }: { recipe: Recipe }) {
   const client = useQueryClient();
   const [params, setParams] = useSearchParams();
   const tabParam = params.get("tab");
-  const tab = tabParam === "lotes" || tabParam === "brassagem" || tabParam === "fermentacao" ? tabParam : "receita";
+  const tab = tabParam === "lotes" || tabParam === "brassagem" || tabParam === "fermentacao" || tabParam === "envase" ? tabParam : "receita";
   const { units } = useUnits();
   const save = useSaveRecipe(recipe);
   const versions = useRecipeVersions(recipe.id);
@@ -130,7 +131,7 @@ function Loaded({ recipe }: { recipe: Recipe }) {
           <TabsTrigger value="receita" className={tabTrigger}>Receita</TabsTrigger>
           <TabsTrigger value="brassagem" className={tabTrigger}>Brassagem</TabsTrigger>
           <TabsTrigger value="fermentacao" className={tabTrigger}>Fermentação</TabsTrigger>
-          <TabsTrigger value="envase" disabled title="Chega em uma próxima onda do app" className={tabTrigger}>Envase & degustação</TabsTrigger>
+          <TabsTrigger value="envase" className={tabTrigger}>Envase & degustação</TabsTrigger>
           <TabsTrigger value="lotes" className={tabTrigger}>
             Lotes <span className="font-mono text-xs text-muted-foreground">{batches.length}</span>
           </TabsTrigger>
@@ -149,6 +150,10 @@ function Loaded({ recipe }: { recipe: Recipe }) {
       ) : tab === "fermentacao" ? (
         <div className="mt-6">
           <Suspense fallback={<p className="text-muted-foreground">Carregando…</p>}><FermentTab recipe={recipe} batch={lastOfThis} /></Suspense>
+        </div>
+      ) : tab === "envase" ? (
+        <div className="mt-6">
+          <Suspense fallback={<p className="text-muted-foreground">Carregando…</p>}><PackageTab recipe={recipe} batch={lastOfThis} /></Suspense>
         </div>
       ) : tab === "lotes" ? (
         <div className="mt-6"><BatchList batches={batches} versionOf={versionOf} /></div>

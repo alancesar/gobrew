@@ -5,14 +5,15 @@ import { useUnits } from "../../lib/units";
 
 const num = "font-mono tabular-nums";
 
-function Ruler({ value, range, verdict }: { value: number; range?: Range; verdict: Verdict }) {
-  if (!range) return <div className="h-1.5 rounded-full bg-muted" />;
+/** A value on the ruler of a style range; `track` colors the bar. */
+export function Ruler({ value, range, verdict, track = "bg-muted" }: { value: number; range?: Range; verdict: Verdict; track?: string }) {
+  if (!range) return <div className={`h-1.5 rounded-full ${track}`} />;
 
   const marker = rulerPosition(value, range) * 100;
   const tone = verdict === "within" ? "bg-success/30" : "bg-destructive/20";
 
   return (
-    <div className="relative h-1.5 rounded-full bg-muted" data-testid="ruler">
+    <div className={`relative h-1.5 rounded-full ${track}`} data-testid="ruler">
       <div
         className={`absolute inset-y-0 rounded-full ${tone}`}
         style={{ left: `${rulerBand.start * 100}%`, width: `${(rulerBand.end - rulerBand.start) * 100}%` }}

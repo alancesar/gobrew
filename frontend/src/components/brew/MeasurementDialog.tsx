@@ -24,11 +24,11 @@ const points: Point[] = ["pre_boil", "post_boil", "original", "fermenter", "fina
 const text = (n: number | undefined, digits = 2) => (n === undefined ? "" : String(Number(n.toFixed(digits))).replace(".", ","));
 
 /** Everything a field can hold, as typed. */
-function initial(m: Measurement | undefined, stage: string, units: UnitSystem) {
+function initial(m: Measurement | undefined, stage: string, units: UnitSystem, point: Point | "") {
   return {
     stage: m?.stage ?? stage,
     takenAt: toLocalInput(m ? new Date(m.taken_at) : new Date()),
-    point: m?.point ?? "",
+    point: (m?.point ?? point) as string,
     description: m?.description ?? "",
     volume: text(m?.volume_l === undefined ? undefined : fromApiVolume(m.volume_l, units)),
     temperature: text(m?.temperature_c === undefined ? undefined : fromApiTemperature(m.temperature_c, units), 1),
@@ -42,6 +42,7 @@ function initial(m: Measurement | undefined, stage: string, units: UnitSystem) {
 export function MeasurementDialog({
   measurement,
   stage,
+  defaultPoint,
   units,
   takenPoints,
   wcf,
@@ -54,6 +55,8 @@ export function MeasurementDialog({
   measurement?: Measurement;
   /** The step in progress, the default stage of a new measurement. */
   stage: string;
+  /** The point a new measurement starts with, such as the final gravity. */
+  defaultPoint?: Point;
   units: UnitSystem;
   /** Points another measurement already holds: each is measured once. */
   takenPoints: Set<string>;
@@ -65,7 +68,7 @@ export function MeasurementDialog({
   onDelete?: () => void;
   onClose: () => void;
 }) {
-  const [f, setF] = useState(() => initial(measurement, stage, units));
+  const [f, setF] = useState(() => initial(measurement, stage, units, defaultPoint ?? ""));
   const [invalid, setInvalid] = useState<string>();
   const mobile = useIsMobile();
   const set = (patch: Partial<typeof f>) => setF((prev) => ({ ...prev, ...patch }));

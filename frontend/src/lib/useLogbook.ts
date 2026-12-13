@@ -1,11 +1,15 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   api,
+  type CarbonationBody,
+  type ConditioningBody,
   type EventBody,
   type MaturationAdditionBody,
   type MaturationBody,
   type MeasurementBody,
+  type PackagingBody,
   type StepBody,
+  type TastingBody,
 } from "../api/client";
 
 /**
@@ -76,6 +80,46 @@ export function useLogbook(batchID: number) {
     onSuccess: refresh,
   });
 
+  const carbonation = useMutation({
+    mutationFn: (body: CarbonationBody) => api.saveCarbonation(batchID, body),
+    onSuccess: refresh,
+  });
+
+  const removeCarbonation = useMutation({
+    mutationFn: () => api.deleteCarbonation(batchID),
+    onSuccess: refresh,
+  });
+
+  const packaging = useMutation({
+    mutationFn: (body: PackagingBody) => api.savePackaging(batchID, body),
+    onSuccess: refresh,
+  });
+
+  const removePackaging = useMutation({
+    mutationFn: () => api.deletePackaging(batchID),
+    onSuccess: refresh,
+  });
+
+  const conditioning = useMutation({
+    mutationFn: (body: ConditioningBody) => api.saveConditioning(batchID, body),
+    onSuccess: refresh,
+  });
+
+  const removeConditioning = useMutation({
+    mutationFn: () => api.deleteConditioning(batchID),
+    onSuccess: refresh,
+  });
+
+  const tasting = useMutation({
+    mutationFn: (body: TastingBody) => api.saveTasting(batchID, body),
+    onSuccess: refresh,
+  });
+
+  const removeTasting = useMutation({
+    mutationFn: () => api.deleteTasting(batchID),
+    onSuccess: refresh,
+  });
+
   return {
     step,
     addition,
@@ -87,5 +131,13 @@ export function useLogbook(batchID: number) {
     removeMaturation,
     maturationAddition,
     removeMaturationAddition,
+    carbonation,
+    removeCarbonation,
+    packaging,
+    removePackaging,
+    conditioning,
+    removeConditioning,
+    tasting,
+    removeTasting,
   };
 }

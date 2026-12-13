@@ -5,9 +5,13 @@ import {
   formatMass,
   formatTemperature,
   formatVolume,
+  fromApiElevation,
+  fromApiPressure,
   parseDecimal,
   rulerPosition,
   sgFromBrix,
+  toApiElevation,
+  toApiPressure,
 } from "./measure";
 
 describe("units", () => {
@@ -23,6 +27,17 @@ describe("units", () => {
     expect(formatVolume(3.785411784, "imperial")).toBe("1,00 gal");
     expect(formatTemperature(20, "metric")).toBe("20 °C");
     expect(formatTemperature(20, "imperial")).toBe("68 °F");
+  });
+});
+
+describe("pressure and elevation", () => {
+  it("converts bar and meters to psi and feet and back", () => {
+    expect(fromApiPressure(1, "metric")).toBe(1);
+    expect(fromApiPressure(1, "imperial")).toBeCloseTo(14.5038, 3);
+    expect(toApiPressure(fromApiPressure(0.83, "imperial"), "imperial")).toBeCloseTo(0.83);
+    expect(fromApiElevation(760, "imperial")).toBeCloseTo(2493.4, 1);
+    expect(toApiElevation(fromApiElevation(760, "imperial"), "imperial")).toBeCloseTo(760);
+    expect(toApiElevation(760, "metric")).toBe(760);
   });
 });
 

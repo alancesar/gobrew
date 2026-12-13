@@ -385,7 +385,7 @@ Until the API has users, preferences (metric / imperial, pt-BR) live in
 | 5 | 03 · Brassagem (D0) | ✅ | Steps, boil schedule, measurements, planned vs. actual, incidents |
 | 6 | 08 · Brassagem rápida (mobile) | ✅ | "Nova medição", step and hop actions, photo upload |
 | 7 | 04 · Fermentação & maturação | ✅ | Readings, projection chart, events, maturation |
-| 8 | 05 · Envase & degustação | ❌ | Carbonation, packaging, conditioning, result, tasting |
+| 8 | 05 · Envase & degustação | ✅ | End of fermentation and final gravity, carbonation (keg forced or bottle priming), packaging, conditioning, result, tasting |
 | 9 | 09 · Copos por estilo | ❌ | Glassware by style; the "Catálogos" pages |
 | 10 | Leftovers | ❌ | "Calculadoras" page (API Wave 6), BeerXML import (parser and endpoint), server-side preferences if users are ever added |
 
@@ -415,8 +415,8 @@ stored as its next version, and the app moves to it. "Duplicar" posts a copy,
 "Novo lote" posts a batch, the pre-brew checklist marks "ingredientes" and
 "starter" by hand and stores the cost, and "Excluir" shows the `ErrInUse` (409)
 message. "Amargor por fórmula" calls `POST /api/calculators/ibu` once per
-formula. The Envase tab stays disabled until wave 8 (Brassagem came in wave 5,
-Fermentação in wave 7). Misc ingredients are shown and removed but not added or edited, and the
+formula. The Envase tab came in wave 8 (Brassagem in wave 5, Fermentação in
+wave 7). Misc ingredients are shown and removed but not added or edited, and the
 "Trocar perfil" dialog only switches between existing profiles (the profile CRUD
 is left out). The Paper file got the artboards 02b (loading), 02c (error), 02d
 (not found), 02e (Lotes tab) and 02f (versions, row menu and edit row, add
@@ -483,6 +483,26 @@ lists. shadcn is now real: `components.json` (radix, `radix-nova`),
 a Switch for SG/°Bx and tooltips. The Paper file got the artboard 04b (states and
 dialogs) and 04 follows the shadcn buttons and badges.
 
+Wave 8 notes: `/recipes/:id?tab=envase` shows `PackageTab` (lazy chunk) for the
+last batch of the recipe version, with the same waiting states as wave 7.
+Desktop is a main column (1 · Confirmar o fim da fermentação, 2 · Carbonatar,
+4 · Degustação) plus a 320 px column (the dark result card, 3 · Envasar,
+Condicionamento); below `lg` the cards stack in step order. Step 1 shows the two
+readings that mark the fermentation "Estável" and the final gravity, recorded
+with the measurement dialog on the `final` point. Carbonation does both
+methods, so the wireframe's "priming em breve" is gone: a `Tabs` switch between
+"Barril · forçada" and "Garrafa · priming", the CO₂ ruler against the style's
+range (`Ruler`, shared with the recipe dashboard) and, for priming, the sugar
+mass; blank optional fields fall back to the report's values, shown as
+placeholders. Packaging writes the date on the batch (`packaged_on`) and then
+the step; removing the step keeps the date. "Concluir lote" in the
+Condicionamento card sets `completed_on` to today: it is how the app finishes a
+batch. Pressure and elevation follow the unit toggle (bar / psi, m / ft) and
+bottle sizes are typed in ml or fl oz. Fields with a unit use the shadcn
+`input-group` (new in `ui/`); notes and scores are read-only text and Tailwind
+segments. Left out: clearing a packaging date, and a Switch for forced / priming
+(the `Tabs` do it). Artboard 05 of the Paper file now follows the shadcn cards, badge, tabs and progress; the action buttons and the packaging, conditioning and tasting dialogs are not drawn there yet.
+
 ## Suggested order
 
 1. ✅ Library: BU:GU, GU and IBU per item, a Garetz `Method`, priming,
@@ -507,7 +527,7 @@ dialogs) and 04 follows the shadcn buttons and badges.
    override or mean, tasting date, impressions and next-time notes) and
    optional maturation (racking/vessel, wood barrel, additions and sour pH
    tracking). Nothing open in sections 2 or 3.
-3. ✅ HTTP API (Waves 1–6), then 🟡 the web and mobile app (section 5, one wave per screen; waves 1–7 done).
+3. ✅ HTTP API (Waves 1–6), then 🟡 the web and mobile app (section 5, one wave per screen; waves 1–8 done).
 
 ## Code review: what can be fixed in code
 
