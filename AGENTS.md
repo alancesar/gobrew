@@ -266,7 +266,7 @@ them unless the user asks:
 - [backend/README.md](backend/README.md): the formulas and the logbook rules as they are now.
   Keep it consolidated: state rules and their sources, not how they were
   reached. Record new decisions there.
-- [backend/seed/TODO.md](backend/seed/TODO.md): data-quality issues in the catalog sources
+- [backend/seed/NOTES.md](backend/seed/NOTES.md): data-quality notes on the catalog sources
   and what was applied in the generated SQL.
 - Bear notes "IBU Formulas" and "Fórmulas Simplificadas": the user's
   reference notes, kept in line with the README. Read them with

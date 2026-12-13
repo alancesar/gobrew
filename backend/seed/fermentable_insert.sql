@@ -4,7 +4,7 @@
 --
 -- Rows whose source PPG was entered as specific gravity (1.032, 1.037) are
 -- omitted, and Coopers Pale Ale kit is classified as Liquid Extract / Extract.
--- See seed/TODO.md.
+-- See seed/NOTES.md.
 
 BEGIN;
 
