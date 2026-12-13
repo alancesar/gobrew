@@ -387,13 +387,13 @@ Until the API has users, preferences (metric / imperial, pt-BR) live in
 | 7 | 04 · Fermentação & maturação | ✅ | Readings, projection chart, events, maturation |
 | 8 | 05 · Envase & degustação | ✅ | End of fermentation and final gravity, carbonation (keg forced or bottle priming), packaging, conditioning, result, tasting |
 | 9 | 09 · Copos por estilo | ✅ | Glassware by style, the colour scale, and the "Catálogos" pages (styles, hops, fermentables, yeasts) |
-| 10 | Leftovers | ❌ | "Calculadoras" page (API Wave 6), BeerXML import (parser and endpoint), server-side preferences if users are ever added |
+| 10 | Leftovers | 🟡 | ✅ "Calculadoras" page (API Wave 6). ❌ BeerXML import (parser and endpoint), server-side preferences if users are ever added |
 
 Wave 1 notes: the "Status" filter and the "Último lote" column are derived in
 the app from `GET /api/batches`. A batch refers to the recipe version it
 brewed, so for a recipe past version 1 the app also reads
 `/api/recipes/{id}/versions` to count and pick the last batch across versions.
-"Nova receita" and "Importar BeerXML" are shown disabled until waves 3 and 10.
+"Nova receita" came in wave 3; "Importar BeerXML" is still disabled (wave 10, not done).
 
 Wave 2 notes: below `lg` the page renders the mobile layout from the same
 queries (header, search, Estilo / Status chips, "Em andamento" cards, compact
@@ -521,6 +521,17 @@ unfiltered list and applied in the app), at most 150 rows shown, and a dialog
 the unit toggle. Left out: deep links to an entry, more filters (flavor, alpha
 level, tags) and the Paper artboards for the states of the catalog pages.
 
+Wave 10 notes: `/calculators` (link "Calculadoras" in the sidebar, "Calcular" in the mobile
+tab bar), tabs in `?tab=`: Álcool, Refratômetro, Carbonatação ("Barril · forçada" and
+"Garrafa · priming" in a `Tabs`), IBU, Cor and Eficiência. Each form (`components/calculators`)
+builds its request from the typed fields (`lib/calculators.ts`, pt-BR decimals) and sends it
+with a "Calcular" button, so the API's `POST /api/calculators/*` answer is shown in the dark
+card beside it, or its 400 message. Pressure, temperature, elevation, volume and mass fields
+follow the unit toggle and go to the API in bar, °C, m, L and g. Color, efficiency and IBU
+take rows (fermentables or hops) that can be filled from a catalog search. Below `lg` the
+result card stacks under the form. Left out: BeerXML import (parser and endpoint) and the
+Paper artboards (the wireframes have no Calculadoras screen).
+
 ## Suggested order
 
 1. ✅ Library: BU:GU, GU and IBU per item, a Garetz `Method`, priming,
@@ -545,7 +556,7 @@ level, tags) and the Paper artboards for the states of the catalog pages.
    override or mean, tasting date, impressions and next-time notes) and
    optional maturation (racking/vessel, wood barrel, additions and sour pH
    tracking). Nothing open in sections 2 or 3.
-3. ✅ HTTP API (Waves 1–6), then 🟡 the web and mobile app (section 5, one wave per screen; waves 1–9 done).
+3. ✅ HTTP API (Waves 1–6), then 🟡 the web and mobile app (section 5, one wave per screen; waves 1–9 done, 10 only partly: calculators yes, BeerXML no).
 
 ## Code review: what can be fixed in code
 

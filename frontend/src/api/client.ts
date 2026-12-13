@@ -1,4 +1,5 @@
 import type {
+  AlcoholResult,
   Batch,
   BatchLog,
   BatchReport,
@@ -6,8 +7,11 @@ import type {
   CatalogKind,
   CatalogHop,
   CatalogYeast,
+  ColorResult,
+  EfficiencyResult,
   Equipment,
   EventRecord,
+  ForcedCarbonationResult,
   Glassware,
   IbuResult,
   Incident,
@@ -16,7 +20,9 @@ import type {
   Measurement,
   Photo,
   PhotoUpload,
+  PrimingResult,
   Recipe,
+  RefractometerResult,
   Style,
 } from "./types";
 
@@ -181,6 +187,51 @@ export interface IncidentBody {
   severity: string;
 }
 
+export interface AlcoholRequest {
+  og: number;
+  fg: number;
+  gravity_unit: "sg" | "brix";
+}
+
+export interface RefractometerRequest {
+  og_brix: number;
+  fg_brix?: number;
+  wort_correction?: number;
+}
+
+export interface ForcedCarbonationRequest {
+  pressure_bar: number;
+  temperature_c: number;
+  elevation_m: number;
+}
+
+export interface PrimingRequest {
+  target_volumes: number;
+  temperature_c: number;
+  volume_l: number;
+  sugar: "sucrose" | "dextrose";
+}
+
+export interface GristItem {
+  category: string;
+  quantity_g: number;
+  color_lovibond: number;
+  ppg: number;
+  late_addition?: boolean;
+}
+
+export interface ColorRequest {
+  batch_size_l: number;
+  fermentables: GristItem[];
+}
+
+export interface EfficiencyRequest {
+  measured_gravity: number;
+  volume_l: number;
+  pre_boil: boolean;
+  fermentables: GristItem[];
+}
+
 export interface IbuRequest {
   method: string;
   wort_gravity: number;
@@ -300,4 +351,15 @@ export const api = {
     get<T>(`/api/catalog/${kind}/${encodeURIComponent(slug)}`),
 
   ibu: (body: IbuRequest) => request<IbuResult>("POST", "/api/calculators/ibu", body),
+  alcohol: (body: AlcoholRequest) =>
+    request<AlcoholResult>("POST", "/api/calculators/alcohol", body),
+  refractometer: (body: RefractometerRequest) =>
+    request<RefractometerResult>("POST", "/api/calculators/refractometer", body),
+  forcedCarbonation: (body: ForcedCarbonationRequest) =>
+    request<ForcedCarbonationResult>("POST", "/api/calculators/carbonation/forced", body),
+  priming: (body: PrimingRequest) =>
+    request<PrimingResult>("POST", "/api/calculators/carbonation/priming", body),
+  color: (body: ColorRequest) => request<ColorResult>("POST", "/api/calculators/color", body),
+  efficiency: (body: EfficiencyRequest) =>
+    request<EfficiencyResult>("POST", "/api/calculators/efficiency", body),
 };

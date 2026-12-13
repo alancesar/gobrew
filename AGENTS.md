@@ -140,7 +140,7 @@ which sits beside it.
   under recipes), `src/components` (`ui/` is shadcn, radix base, configured in
   `components.json`; `cn` is in `src/lib/utils.ts`; `ferment/` is the
   fermentation tab, `package/` the packaging and tasting tab, `catalog/` the
-  glassware and catalog pages), `src/pages`. Tokens of the Paper file are the shadcn
+  glassware and catalog pages, `calculators/` the calculators page), `src/pages`. Tokens of the Paper file are the shadcn
   variables and Tailwind `@theme` in `src/styles.css`. `npx shadcn add` also
   installs a wrong `cn` npm package and imports it: rewrite those imports to
   `@/lib/utils` and `npm uninstall cn`.

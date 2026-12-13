@@ -383,6 +383,35 @@ export interface IbuResult {
   bu_gu: number;
 }
 
+export interface AlcoholResult {
+  abv: number;
+  abw: number;
+  attenuation: number;
+}
+
+export interface RefractometerResult {
+  og_sg: number;
+  fg_sg?: number;
+}
+
+export interface ForcedCarbonationResult {
+  volumes_co2: number;
+}
+
+export interface PrimingResult {
+  residual_co2: number;
+  sugar: string;
+  sugar_g: number;
+}
+
+export interface ColorResult {
+  color: { srm: number; ebc: number; hex: string };
+}
+
+export interface EfficiencyResult {
+  efficiency: number;
+}
+
 export type EventKind = "pitch" | "krausen" | "dry_hop" | "diacetyl_rest" | "cold_crash";
 
 /** Something planned for, or done to, a batch over a range of days Dn. */
