@@ -1,0 +1,30 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(.env)",
+      "Read(.env.*)",
+      "Edit(.env)",
+      "Edit(.env.*)",
+      "Write(.env)",
+      "Write(.env.*)",
+      "Edit(backend/seed/*_insert.sql)",
+      "Write(backend/seed/*_insert.sql)",
+      "Bash(git push --force*)",
+      "Bash(git push -f *)",
+      "Bash(rm -rf*)"
+    ],
+    "ask": [
+      "Edit(backend/seed/*_schema.sql)",
+      "Write(backend/seed/*_schema.sql)",
+      "Edit(backend/go.mod)",
+      "Write(backend/go.mod)",
+      "Edit(frontend/package.json)",
+      "Write(frontend/package.json)",
+      "Bash(make db-reset*)",
+      "Bash(make db-down*)",
+      "Bash(docker compose down -v*)",
+      "Bash(git reset --hard*)",
+      "Bash(psql*)"
+    ]
+  }
+}

@@ -29,13 +29,16 @@ go.work.sum
 *~
 .DS_Store
 
-# Local Claude Code settings
+# Local Claude Code settings and multi-session scratch memory
 .claude/settings.local.json
 .claude/worktrees/
+PROGRESS.md
 
-# Keep agent skills committed (ignore other local state under .agents/)
+# Keep agent skills, subagents and hooks committed (ignore other local state under .agents/)
 .agents/*
 !.agents/skills/
+!.agents/agents/
+!.agents/hooks/
 
 # Environment files
 .env
