@@ -1,3 +1,5 @@
+<img src="docs/brand/icon.svg" alt="gobrew logo: a gopher in a beer mug" width="160">
+
 # gobrew
 
 [![Go Version](https://img.shields.io/github/go-mod/go-version/alancesar/gobrew?filename=backend/go.mod)](https://go.dev/)
@@ -34,3 +36,7 @@ and Node.js. The full list of targets is in [AGENTS.md](AGENTS.md).
 ## License
 
 [MIT](LICENSE)
+
+The logo is inspired by the [Go gopher](https://go.dev/blog/gopher), designed by
+Renée French and licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
