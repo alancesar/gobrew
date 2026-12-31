@@ -20,7 +20,7 @@ skimmed past.
 | `.claude/settings.json` `permissions.deny` | Harness (Wall) | `.claude/settings.json` | Reading/editing `.env*`, hand-editing generated `backend/seed/*_insert.sql`, `rm -rf`, force-push |
 | `.claude/settings.json` `permissions.ask` | Harness / Graph (No-undo gate) | `.claude/settings.json` | Unapproved edits to `backend/seed/*_schema.sql`, `backend/go.mod`, or `frontend/package.json`; volume resets (`db-reset`/`db-down`); `git reset --hard`; direct `psql` |
 | `reviewer` subagent (`model: inherit`, no `Edit`/`Write`) | Graph (L2 Judge) | `.agents/agents/reviewer.md` (symlinked in `.claude/agents/reviewer.md`) | Same-context self-review blind spots, missed caller regressions, ADR reversals, and test weakening on Cleanup-undo diffs |
-| Curated `.agents/skills/` (pruned against manifests) | Harness (Context hygiene) | `.agents/skills/` (symlinked in `.claude/skills/`), `skills-lock.json` | Unused library skills (`samber/*`, `wire/dig/fx`, `grpc/graphql`, `cobra/viper`, `testify`) bloating context and steering agents toward unapproved dependencies |
+| Curated `.agents/skills/` (pruned against manifests) | Harness (Context hygiene) | `.agents/skills/` (symlinked in `.claude/skills/`), `skills-lock.json` | Unused library skills (`wire/dig/fx`, `grpc/graphql`, `cobra/viper`, `testify`, unused `samber/*`) bloating context and steering agents toward unapproved dependencies |
 | `docs/decisions.md` + local `PROGRESS.md` | Harness (Memory) | `docs/decisions.md`, `.gitignore`, `AGENTS.md` | Re-litigating settled brewing formulas/ADRs or losing dead ends across sessions |
 
 ---
