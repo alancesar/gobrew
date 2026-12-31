@@ -22,11 +22,25 @@ kept). The earlier `../data/homebrew/*.json` export was dropped.
 
 ### Accented letters lost in slugs
 
-Brewer's Friend's URLs drop or replace accented letters, and the slugs keep
-them as they are: `agrria-pale-ale-malt` (Agrária),
-`castle-malting-ch-teau-abbey` (Château),
+Brewer's Friend's URLs drop or replace accented letters across 38 rows:
+`agrria-pale-ale-malt` (Agrária), `castle-malting-ch-teau-abbey` and
+`castle-malting-chteau-biscuit` (Château),
 `candi-syrup-belgian-candi-syrup-brun-l-ger` (Léger),
-`canada-malting-qubcoise-malt` (Québécoise).
+`canada-malting-qubcoise-malt` (Québécoise), `german-k-lsch` (Kölsch),
+`innomalt-ble-rouge-malt-red-wheat-malt` (Malté),
+`les-maltiers-malt-de-bl` (Blé), and
+`les-maltiers-miserable-fish-malt-mlanodin` (Mélanoïdin).
+
+- **Applied:** `cmd/fermentablegen` derives slugs for rows whose name contains
+  accented Latin letters by transliterating those letters to ASCII while
+  preserving any origin prefix carried by the source URL (so `german-k-lsch`
+  becomes `german-kolsch`), leaving non-accented rows untouched.
+- **Applied:** `Castle Malting - Château Cara Gold` (Grain / Crystal malt,
+  1,590 recipes) collided with the unaccented duplicate
+  `Castle Malting - Chateau Cara Gold` (miscategorized as Fruit / Crystal malt,
+  109 recipes); the Grain entry owns `castle-malting-chateau-cara-gold` and the
+  Fruit duplicate is disambiguated as `castle-malting-chateau-cara-gold-0`
+  (tracked for deduplication in #119).
 
 ### Non-mashed ingredients in the Adjunct category
 

@@ -70,6 +70,32 @@ var (
 		"coopers-pale-ale-kit": {"Liquid Extract", "Extract"},
 	}
 
+	// slugOverrides disambiguates source rows whose raw slug would collide with
+	// a transliterated accented slug. Castle Malting's miscategorized Fruit
+	// duplicate keeps a -0 suffix so the real Grain entry owns the canonical slug.
+	slugOverrides = map[string]string{
+		"castle-malting-chateau-cara-gold": "castle-malting-chateau-cara-gold-0",
+	}
+
+	// accentedRunes maps accented Latin letters to their ASCII equivalents.
+	// Non-letter symbols such as °, º, ®, ’, and – are intentionally omitted.
+	accentedRunes = map[rune]string{
+		'À': "a", 'Á': "a", 'Â': "a", 'Ã': "a", 'Ä': "a", 'Å': "a", 'Æ': "ae",
+		'à': "a", 'á': "a", 'â': "a", 'ã': "a", 'ä': "a", 'å': "a", 'æ': "ae",
+		'Ç': "c", 'ç': "c",
+		'È': "e", 'É': "e", 'Ê': "e", 'Ë': "e",
+		'è': "e", 'é': "e", 'ê': "e", 'ë': "e",
+		'Ì': "i", 'Í': "i", 'Î': "i", 'Ï': "i",
+		'ì': "i", 'í': "i", 'î': "i", 'ï': "i",
+		'Ñ': "n", 'ñ': "n",
+		'Ò': "o", 'Ó': "o", 'Ô': "o", 'Õ': "o", 'Ö': "o", 'Ø': "o", 'Œ': "oe",
+		'ò': "o", 'ó': "o", 'ô': "o", 'õ': "o", 'ö': "o", 'ø': "o", 'œ': "oe",
+		'ß': "ss",
+		'Ù': "u", 'Ú': "u", 'Û': "u", 'Ü': "u",
+		'ù': "u", 'ú': "u", 'û': "u", 'ü': "u",
+		'Ý': "y", 'ý': "y", 'ÿ': "y",
+	}
+
 	nonSlug   = regexp.MustCompile(`[^a-z0-9]+`)
 	validSlug = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 )
@@ -95,7 +121,7 @@ type (
 )
 
 func newFermentable(p Page) (Fermentable, string, error) {
-	slug, err := cleanSlug(p.Slug)
+	slug, err := deriveSlug(p.Slug, p.Name)
 	if err != nil {
 		return Fermentable{}, "", err
 	}
@@ -179,6 +205,39 @@ func Build(pages []Page) (Catalog, error) {
 	return c, nil
 }
 
+func deriveSlug(rawSlug, name string) (string, error) {
+	if fixed, ok := slugOverrides[rawSlug]; ok {
+		return cleanSlug(fixed)
+	}
+
+	slug, err := cleanSlug(rawSlug)
+	if err != nil {
+		return "", err
+	}
+
+	if !hasAccentedRune(name) {
+		return slug, nil
+	}
+
+	nameSlug, err := cleanSlug(replaceAccents(name, func(ascii string) string { return ascii }))
+	if err != nil {
+		return "", err
+	}
+
+	for _, mode := range []string{"-", ""} {
+		mangled, err := cleanSlug(replaceAccents(name, func(string) string { return mode }))
+		if err != nil {
+			continue
+		}
+
+		if prefix, ok := strings.CutSuffix(slug, "-"+mangled); ok {
+			return prefix + "-" + nameSlug, nil
+		}
+	}
+
+	return nameSlug, nil
+}
+
 func cleanSlug(raw string) (string, error) {
 	slug := strings.Trim(nonSlug.ReplaceAllString(strings.ToLower(raw), "-"), "-")
 	if !validSlug.MatchString(slug) {
@@ -186,4 +245,29 @@ func cleanSlug(raw string) (string, error) {
 	}
 
 	return slug, nil
+}
+
+func hasAccentedRune(s string) bool {
+	for _, r := range s {
+		if _, ok := accentedRunes[r]; ok {
+			return true
+		}
+	}
+
+	return false
+}
+
+func replaceAccents(s string, replacement func(ascii string) string) string {
+	var sb strings.Builder
+	sb.Grow(len(s))
+
+	for _, r := range s {
+		if ascii, ok := accentedRunes[r]; ok {
+			sb.WriteString(replacement(ascii))
+		} else {
+			sb.WriteRune(r)
+		}
+	}
+
+	return sb.String()
 }
