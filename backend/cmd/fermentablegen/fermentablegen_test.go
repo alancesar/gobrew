@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -111,7 +112,11 @@ func TestBuild(t *testing.T) {
 		},
 	}
 
-	c, err := Build(pages)
+	coopers := map[string]Override{
+		"coopers-pale-ale-kit": {Category: "Liquid Extract", Type: "Extract"},
+	}
+
+	c, err := Build(pages, coopers)
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
@@ -199,7 +204,7 @@ func TestBuild_AccentedSlugs(t *testing.T) {
 		},
 	}
 
-	c, err := Build(pages)
+	c, err := Build(pages, nil)
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
@@ -254,9 +259,157 @@ func TestBuild_Errors(t *testing.T) {
 	}
 
 	for name, pages := range cases {
-		if _, err := Build(pages); err == nil {
+		if _, err := Build(pages, nil); err == nil {
 			t.Errorf("Build(%s) error = nil", name)
 		}
+	}
+}
+
+func TestReadOverrides(t *testing.T) {
+	t.Parallel()
+
+	input := strings.Join([]string{
+		"slug,category,type,country,color,ppg",
+		"coopers-pale-ale-kit,Liquid Extract,Extract,,,",
+		"brewferm-spraymalt-light,,,,,44",
+		"sekado-sekado-czech-2-row,,,CZE,,",
+		"zero-values,,,,0,0",
+		"full-row,Sugar,Sugar,BEL,80,32.5",
+	}, "\n") + "\n"
+
+	got, err := ReadOverrides(strings.NewReader(input))
+	if err != nil {
+		t.Fatalf("ReadOverrides() error = %v", err)
+	}
+
+	zeroInt, zeroFloat := 0, 0.0
+	color80 := 80
+	ppg44, ppg325 := 44.0, 32.5
+
+	want := map[string]Override{
+		"coopers-pale-ale-kit":      {Category: "Liquid Extract", Type: "Extract"},
+		"brewferm-spraymalt-light":  {PPG: &ppg44},
+		"sekado-sekado-czech-2-row": {Country: "CZE"},
+		"zero-values":               {Color: &zeroInt, PPG: &zeroFloat},
+		"full-row":                  {Category: "Sugar", Type: "Sugar", Country: "BEL", Color: &color80, PPG: &ppg325},
+	}
+
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("ReadOverrides() = %+v, want %+v", got, want)
+	}
+}
+
+func TestReadOverrides_Errors(t *testing.T) {
+	t.Parallel()
+
+	hdr := "slug,category,type,country,color,ppg\n"
+	cases := map[string]string{
+		"wrong header":      "slug,country\na,USA\n",
+		"wrong field count": hdr + "a,USA\n",
+		"invalid slug":      hdr + "Bad_Slug,,,USA,,\n",
+		"duplicate slug":    hdr + "a,,,USA,,\na,,,BEL,,\n",
+		"empty row":         hdr + "a,,,,,\n",
+		"unknown category":  hdr + "a,Herb,,,,\n",
+		"unknown type":      hdr + "a,,Magic,,,\n",
+		"short country":     hdr + "a,,,US,,\n",
+		"lower country":     hdr + "a,,,usa,,\n",
+		"numeric country":   hdr + "a,,,123,,\n",
+		"negative color":    hdr + "a,,,,-1,\n",
+		"non-int color":     hdr + "a,,,,3.5,\n",
+		"negative ppg":      hdr + "a,,,,,-1\n",
+		"non-float ppg":     hdr + "a,,,,,abc\n",
+		"sg-like ppg":       hdr + "a,,,,,1.032\n",
+	}
+
+	for name, input := range cases {
+		if _, err := ReadOverrides(strings.NewReader(input)); err == nil {
+			t.Errorf("ReadOverrides(%s) error = nil", name)
+		}
+	}
+}
+
+func TestBuild_Overrides(t *testing.T) {
+	t.Parallel()
+
+	pages := []Page{
+		{
+			Slug: "candi-syrup-belgian-candi-syrup-brun-fonc-", Name: "Candi Syrup - Belgian Candi Syrup - Brun Foncé", Country: "",
+			Category: "Sugar", Type: "Sugar", Color: "22", PPG: "42",
+		},
+		{
+			Slug: "candi-syrup-cascade-beer-candi-syrup-thai-ginger", Name: "Candi Syrup - Cascade Beer Candi Syrup - Thai Ginger", Country: "United States",
+			Category: "Sugar", Type: "Sugar", Color: "7", PPG: "1.032",
+		},
+		{
+			Slug: "the-swaen-goldswaen-hell", Name: "The Swaen - Goldswaen Hell", Country: "Netherlands",
+			Category: "Grain", Type: "Crystal malt", Color: "10", PPG: "0",
+		},
+		{
+			Slug: "color-fix", Name: "Color Fix Malt", Country: "Germany",
+			Category: "Grain", Type: "Roasted malt", Color: "1000", PPG: "32",
+		},
+	}
+
+	ppg32 := 32.0
+	ppg35 := 35.0
+	color500 := 500
+
+	ov := map[string]Override{
+		"candi-syrup-belgian-candi-syrup-brun-fonce":       {Country: "USA"},
+		"candi-syrup-cascade-beer-candi-syrup-thai-ginger": {PPG: &ppg32},
+		"the-swaen-goldswaen-hell":                         {PPG: &ppg35},
+		"color-fix":                                        {Color: &color500},
+	}
+
+	c, err := Build(pages, ov)
+	if err != nil {
+		t.Fatalf("Build() error = %v", err)
+	}
+
+	if len(c.Dropped) != 0 {
+		t.Errorf("Build().Dropped = %v, want empty", c.Dropped)
+	}
+
+	want := []Fermentable{
+		{
+			Slug: "candi-syrup-belgian-candi-syrup-brun-fonce", Name: "Candi Syrup - Belgian Candi Syrup - Brun Foncé",
+			Category: "Sugar", Type: "Sugar", Country: "USA", Color: 22, PPG: 42,
+		},
+		{
+			Slug: "candi-syrup-cascade-beer-candi-syrup-thai-ginger", Name: "Candi Syrup - Cascade Beer Candi Syrup - Thai Ginger",
+			Category: "Sugar", Type: "Sugar", Country: "USA", Color: 7, PPG: 32,
+		},
+		{
+			Slug: "color-fix", Name: "Color Fix Malt",
+			Category: "Grain", Type: "Roasted malt", Country: "DEU", Color: 500, PPG: 32,
+		},
+		{
+			Slug: "the-swaen-goldswaen-hell", Name: "The Swaen - Goldswaen Hell",
+			Category: "Grain", Type: "Crystal malt", Country: "NLD", Color: 10, PPG: 35,
+		},
+	}
+
+	if !slices.Equal(c.Fermentables, want) {
+		t.Errorf("Build().Fermentables = %+v, want %+v", c.Fermentables, want)
+	}
+}
+
+func TestBuild_UnmatchedOverride(t *testing.T) {
+	t.Parallel()
+
+	pages := []Page{
+		{
+			Slug: "pale-malt", Name: "Pale Malt", Country: "Spain",
+			Category: "Grain", Type: "Base malt", Color: "2", PPG: "37",
+		},
+	}
+
+	ov := map[string]Override{
+		"no-such-fermentable": {Country: "USA"},
+	}
+
+	if _, err := Build(pages, ov); err == nil || !strings.Contains(err.Error(), "no-such-fermentable") {
+		t.Errorf("Build(unmatched override) error = %v, want error naming no-such-fermentable", err)
 	}
 }
 
