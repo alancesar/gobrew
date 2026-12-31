@@ -2,7 +2,6 @@ import { BookOpen, Calculator, FlaskConical, List } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import type { Batch, Recipe } from "../api/types";
-import { useUnits } from "../lib/units";
 import { MobileTabBar } from "./MobileTabBar";
 import { UnitToggle } from "./UnitToggle";
 
@@ -21,7 +20,6 @@ export function AppShell({
   crumb?: string;
   children: ReactNode;
 }) {
-  const { units } = useUnits();
   const path = useLocation().pathname;
   const inRecipes = path === "/" || path.startsWith("/recipes");
 
@@ -87,18 +85,6 @@ export function AppShell({
             ))}
           </nav>
         )}
-
-        <div className="mt-auto flex items-center gap-2.5 border-t border-border px-2 pt-4">
-          <span className="grid size-8 place-items-center rounded-full bg-primary-soft text-xs font-medium text-primary">
-            AC
-          </span>
-          <div className="leading-tight">
-            <div className="font-medium">Alan Cesar</div>
-            <div className="text-xs text-muted-foreground">
-              {units === "metric" ? "Métrico" : "Imperial"} · pt-BR
-            </div>
-          </div>
-        </div>
       </aside>
 
       <div className="min-w-0 flex-1">
