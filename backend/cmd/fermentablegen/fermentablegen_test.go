@@ -269,12 +269,13 @@ func TestReadOverrides(t *testing.T) {
 	t.Parallel()
 
 	input := strings.Join([]string{
-		"slug,category,type,country,color,ppg",
-		"coopers-pale-ale-kit,Liquid Extract,Extract,,,",
-		"brewferm-spraymalt-light,,,,,44",
-		"sekado-sekado-czech-2-row,,,CZE,,",
-		"zero-values,,,,0,0",
-		"full-row,Sugar,Sugar,BEL,80,32.5",
+		"slug,category,type,country,color,ppg,drop",
+		"coopers-pale-ale-kit,Liquid Extract,Extract,,,,",
+		"brewferm-spraymalt-light,,,,,44,",
+		"sekado-sekado-czech-2-row,,,CZE,,,",
+		"zero-values,,,,0,0,",
+		"full-row,Sugar,Sugar,BEL,80,32.5,",
+		"maple-syrup-0,,,,,,true",
 	}, "\n") + "\n"
 
 	got, err := ReadOverrides(strings.NewReader(input))
@@ -292,6 +293,7 @@ func TestReadOverrides(t *testing.T) {
 		"sekado-sekado-czech-2-row": {Country: "CZE"},
 		"zero-values":               {Color: &zeroInt, PPG: &zeroFloat},
 		"full-row":                  {Category: "Sugar", Type: "Sugar", Country: "BEL", Color: &color80, PPG: &ppg325},
+		"maple-syrup-0":             {Drop: true},
 	}
 
 	if !reflect.DeepEqual(got, want) {
@@ -302,23 +304,31 @@ func TestReadOverrides(t *testing.T) {
 func TestReadOverrides_Errors(t *testing.T) {
 	t.Parallel()
 
-	hdr := "slug,category,type,country,color,ppg\n"
+	hdr := "slug,category,type,country,color,ppg,drop\n"
 	cases := map[string]string{
-		"wrong header":      "slug,country\na,USA\n",
-		"wrong field count": hdr + "a,USA\n",
-		"invalid slug":      hdr + "Bad_Slug,,,USA,,\n",
-		"duplicate slug":    hdr + "a,,,USA,,\na,,,BEL,,\n",
-		"empty row":         hdr + "a,,,,,\n",
-		"unknown category":  hdr + "a,Herb,,,,\n",
-		"unknown type":      hdr + "a,,Magic,,,\n",
-		"short country":     hdr + "a,,,US,,\n",
-		"lower country":     hdr + "a,,,usa,,\n",
-		"numeric country":   hdr + "a,,,123,,\n",
-		"negative color":    hdr + "a,,,,-1,\n",
-		"non-int color":     hdr + "a,,,,3.5,\n",
-		"negative ppg":      hdr + "a,,,,,-1\n",
-		"non-float ppg":     hdr + "a,,,,,abc\n",
-		"sg-like ppg":       hdr + "a,,,,,1.032\n",
+		"wrong header":           "slug,country\na,USA\n",
+		"wrong field count":      hdr + "a,USA\n",
+		"invalid slug":           hdr + "Bad_Slug,,,USA,,,\n",
+		"duplicate slug":         hdr + "a,,,USA,,,\na,,,BEL,,,\n",
+		"empty row":              hdr + "a,,,,,,\n",
+		"unknown category":       hdr + "a,Herb,,,,,\n",
+		"unknown type":           hdr + "a,,Magic,,,,\n",
+		"short country":          hdr + "a,,,US,,,\n",
+		"lower country":          hdr + "a,,,usa,,,\n",
+		"numeric country":        hdr + "a,,,123,,,\n",
+		"negative color":         hdr + "a,,,,-1,,\n",
+		"non-int color":          hdr + "a,,,,3.5,,\n",
+		"negative ppg":           hdr + "a,,,,,-1,\n",
+		"non-float ppg":          hdr + "a,,,,,abc,\n",
+		"sg-like ppg":            hdr + "a,,,,,1.032,\n",
+		"invalid drop false":     hdr + "a,,,,,,false\n",
+		"invalid drop yes":       hdr + "a,,,,,,yes\n",
+		"invalid drop uppercase": hdr + "a,,,,,,TRUE\n",
+		"drop with category":     hdr + "a,Fruit,,,,,true\n",
+		"drop with type":         hdr + "a,,Fruit,,,,true\n",
+		"drop with country":      hdr + "a,,,USA,,,true\n",
+		"drop with color":        hdr + "a,,,,5,,true\n",
+		"drop with ppg":          hdr + "a,,,,,35,true\n",
 	}
 
 	for name, input := range cases {
@@ -410,6 +420,71 @@ func TestBuild_UnmatchedOverride(t *testing.T) {
 
 	if _, err := Build(pages, ov); err == nil || !strings.Contains(err.Error(), "no-such-fermentable") {
 		t.Errorf("Build(unmatched override) error = %v, want error naming no-such-fermentable", err)
+	}
+}
+
+func TestBuild_Drop(t *testing.T) {
+	t.Parallel()
+
+	pages := []Page{
+		{
+			Slug: "maple-syrup", Name: "Maple Syrup", Country: "",
+			Category: "Sugar", Type: "Sugar", Color: "35", PPG: "30",
+		},
+		{
+			Slug: "maple-syrup-0", Name: "Maple Syrup", Country: "",
+			Category: "Fruit", Type: "Fruit", Color: "0", PPG: "29.8",
+		},
+		{
+			Slug: "castle-malting-ch-teau-cara-gold", Name: "Castle Malting - Château Cara Gold", Country: "Belgium",
+			Category: "Grain", Type: "Crystal malt", Color: "45", PPG: "34",
+		},
+		{
+			Slug: "castle-malting-chateau-cara-gold", Name: "Castle Malting - Chateau Cara Gold", Country: "Belgium",
+			Category: "Fruit", Type: "Crystal malt", Color: "45", PPG: "35.8",
+		},
+	}
+
+	ov := map[string]Override{
+		"maple-syrup-0":                      {Drop: true},
+		"castle-malting-chateau-cara-gold-0": {Drop: true},
+	}
+
+	c, err := Build(pages, ov)
+	if err != nil {
+		t.Fatalf("Build() error = %v", err)
+	}
+
+	want := []Fermentable{
+		{
+			Slug: "castle-malting-chateau-cara-gold", Name: "Castle Malting - Château Cara Gold",
+			Category: "Grain", Type: "Crystal malt", Country: "BEL", Color: 45, PPG: 34,
+		},
+		{
+			Slug: "maple-syrup", Name: "Maple Syrup",
+			Category: "Sugar", Type: "Sugar", Country: "", Color: 35, PPG: 30,
+		},
+	}
+
+	if !slices.Equal(c.Fermentables, want) {
+		t.Errorf("Build().Fermentables = %+v, want %+v", c.Fermentables, want)
+	}
+
+	wantDropped := []string{
+		"maple-syrup-0: dropped by override",
+		"castle-malting-chateau-cara-gold-0: dropped by override",
+	}
+	if !slices.Equal(c.Dropped, wantDropped) {
+		t.Errorf("Build().Dropped = %q, want %q", c.Dropped, wantDropped)
+	}
+
+	if _, err := Build(pages[:1], map[string]Override{"no-such-drop": {Drop: true}}); err == nil || !strings.Contains(err.Error(), "no-such-drop") {
+		t.Errorf("Build(unmatched drop) error = %v, want error naming no-such-drop", err)
+	}
+
+	dupPages := []Page{pages[1], pages[1]}
+	if _, err := Build(dupPages, map[string]Override{"maple-syrup-0": {Drop: true}}); err == nil || !strings.Contains(err.Error(), "slug repeated") {
+		t.Errorf("Build(duplicate dropped slug) error = %v, want slug repeated error", err)
 	}
 }
 
