@@ -99,7 +99,7 @@ type (
 	// Catalog is the fermentable catalog to insert, sorted by slug.
 	Catalog struct {
 		Fermentables []Fermentable
-		// Dropped lists the rows left out as invalid, one per row.
+		// Dropped lists the rows left out as invalid or dropped by override, one per row.
 		Dropped []string
 	}
 
@@ -165,9 +165,10 @@ func newFermentable(slug string, p Page, ov Override) (Fermentable, string, erro
 }
 
 // Build turns the extracted pages into the catalog, applying any manual
-// overrides keyed by derived slug. Rows with an un-overridden SG-like PPG are
-// left out and listed in Dropped; unknown countries, categories, types, invalid
-// numbers, repeated slugs, or overrides that match no page are errors.
+// overrides keyed by derived slug. Rows dropped by override or with an
+// un-overridden SG-like PPG are left out and listed in Dropped; unknown
+// countries, categories, types, invalid numbers, repeated slugs, or overrides
+// that match no page are errors.
 func Build(pages []Page, overrides map[string]Override) (Catalog, error) {
 	var c Catalog
 
@@ -180,9 +181,20 @@ func Build(pages []Page, overrides map[string]Override) (Catalog, error) {
 			return Catalog{}, fmt.Errorf("%s: %w", p.Slug, err)
 		}
 
+		if slugs[slug] {
+			return Catalog{}, fmt.Errorf("%s: slug repeated", slug)
+		}
+
+		slugs[slug] = true
+
 		ov, hasOv := overrides[slug]
 		if hasOv {
 			used[slug] = true
+		}
+
+		if ov.Drop {
+			c.Dropped = append(c.Dropped, slug+": dropped by override")
+			continue
 		}
 
 		f, dropReason, err := newFermentable(slug, p, ov)
@@ -195,11 +207,6 @@ func Build(pages []Page, overrides map[string]Override) (Catalog, error) {
 			continue
 		}
 
-		if slugs[f.Slug] {
-			return Catalog{}, fmt.Errorf("%s: slug repeated", f.Slug)
-		}
-
-		slugs[f.Slug] = true
 		c.Fermentables = append(c.Fermentables, f)
 	}
 

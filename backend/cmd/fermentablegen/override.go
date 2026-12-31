@@ -14,7 +14,7 @@ import (
 
 var (
 	// overridesHeader is the header of seed/fermentable_overrides.csv.
-	overridesHeader = []string{"slug", "category", "type", "country", "color", "ppg"}
+	overridesHeader = []string{"slug", "category", "type", "country", "color", "ppg", "drop"}
 
 	validCountry = regexp.MustCompile(`^[A-Z]{3}$`)
 )
@@ -22,12 +22,14 @@ var (
 type (
 	// Override holds manual data fixes applied on top of fermentable_pages.csv,
 	// keyed by the derived catalog slug. Blank/nil fields preserve the source.
+	// Drop excludes the row from the catalog and cannot be combined with other fields.
 	Override struct {
 		Category string
 		Type     string
 		Country  string
 		Color    *int
 		PPG      *float64
+		Drop     bool
 	}
 )
 
@@ -72,9 +74,23 @@ func ReadOverrides(r io.Reader) (map[string]Override, error) {
 }
 
 func parseOverride(fields []string) (Override, error) {
-	category, kind, country, colorText, ppgText := fields[0], fields[1], fields[2], fields[3], fields[4]
+	category, kind, country, colorText, ppgText, dropText := fields[0], fields[1], fields[2], fields[3], fields[4], fields[5]
 
-	if category == "" && kind == "" && country == "" && colorText == "" && ppgText == "" {
+	drop, err := parseOptionalDrop(dropText)
+	if err != nil {
+		return Override{}, err
+	}
+
+	hasField := slices.ContainsFunc(fields[:5], func(s string) bool { return s != "" })
+	if drop {
+		if hasField {
+			return Override{}, errors.New("drop cannot be combined with other overrides")
+		}
+
+		return Override{Drop: true}, nil
+	}
+
+	if !hasField {
 		return Override{}, errors.New("empty override")
 	}
 
@@ -137,4 +153,15 @@ func parseOptionalPPG(raw string) (*float64, error) {
 	}
 
 	return &v, nil
+}
+
+func parseOptionalDrop(raw string) (bool, error) {
+	switch raw {
+	case "":
+		return false, nil
+	case "true":
+		return true, nil
+	default:
+		return false, fmt.Errorf("invalid drop %q", raw)
+	}
 }
