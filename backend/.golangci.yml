@@ -24,8 +24,9 @@ linters:
     - dupword
     - predeclared
     - errname
-    # layout (cmd/layout, run by make lint, covers the rest)
+    # layout & architecture (cmd/layout, run by make lint, covers the rest)
     - decorder
+    - depguard
     - grouper
     - funcorder
     # complexity
@@ -57,6 +58,62 @@ linters:
       # The count check is left to grouper: decorder v0.4.2 crashes with a
       # concurrent map write when it is on.
       disable-dec-num-check: true
+    depguard:
+      rules:
+        pkg-pure:
+          files:
+            - "**/pkg/**/*.go"
+          deny:
+            - pkg: "gobrew/internal"
+              desc: "pkg/* domain packages must not import internal/* implementation layers"
+            - pkg: "github.com/jackc/pgx"
+              desc: "pkg/* domain packages must stay database-driver agnostic"
+            - pkg: "github.com/jmoiron/sqlx"
+              desc: "pkg/* domain packages must stay database-driver agnostic"
+            - pkg: "github.com/go-chi"
+              desc: "pkg/* domain packages must stay HTTP-framework agnostic"
+            - pkg: "github.com/aws"
+              desc: "pkg/* domain packages must stay object-storage agnostic"
+        foundation-pure:
+          files:
+            - "**/pkg/numeric/**/*.go"
+            - "**/pkg/measure/**/*.go"
+          deny:
+            - pkg: "gobrew/pkg/recipe"
+              desc: "numeric and measure are foundational and must not depend on recipe"
+            - pkg: "gobrew/pkg/batch"
+              desc: "numeric and measure are foundational and must not depend on batch"
+            - pkg: "gobrew/pkg/catalog"
+              desc: "numeric and measure are foundational and must not depend on catalog"
+            - pkg: "gobrew/pkg/usecase"
+              desc: "numeric and measure are foundational and must not depend on usecase"
+        handler-boundary:
+          files:
+            - "**/internal/handler/**/*.go"
+            - "**/internal/presenter/**/*.go"
+          deny:
+            - pkg: "gobrew/internal/repository"
+              desc: "handlers and presenters must go through pkg/usecase, never internal/repository"
+            - pkg: "gobrew/internal/objectstore"
+              desc: "handlers and presenters must go through pkg/usecase, never internal/objectstore"
+            - pkg: "database/sql"
+              desc: "handlers and presenters must not touch database/sql directly"
+            - pkg: "github.com/jmoiron/sqlx"
+              desc: "handlers and presenters must not touch sqlx directly"
+            - pkg: "github.com/jackc/pgx"
+              desc: "handlers and presenters must not touch pgx directly"
+        entity-pure:
+          files:
+            - "**/internal/repository/postgres/entity/**/*.go"
+          deny:
+            - pkg: "github.com/jmoiron/sqlx"
+              desc: "entity conversions must stay pure; database lookups belong in repository"
+            - pkg: "gobrew/internal/handler"
+              desc: "entity must not import handlers"
+            - pkg: "gobrew/internal/objectstore"
+              desc: "entity must not import objectstore"
+            - pkg: "gobrew/pkg/usecase"
+              desc: "entity must not import usecase"
     grouper:
       const-require-single-const: true
       const-require-grouping: true

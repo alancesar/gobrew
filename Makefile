@@ -1,4 +1,4 @@
-.PHONY: build test cover lint fmt check vuln skills api frontend-install frontend-dev frontend-build frontend-test frontend-lint frontend-check db-up db-down db-reset test-integration \
+.PHONY: build test cover lint fmt check check-all vuln skills api frontend-install frontend-dev frontend-build frontend-test frontend-lint frontend-check db-up db-down db-reset test-integration \
 	seed seed-styles seed-fermentables seed-hops seed-yeasts
 
 DATABASE_URL ?= postgres://gobrew:gobrew@localhost:5432/gobrew?sslmode=disable
@@ -29,6 +29,8 @@ fmt:
 	cd backend && golangci-lint fmt ./...
 
 check: build lint test
+
+check-all: check frontend-check
 
 vuln:
 	cd backend && go run golang.org/x/vuln/cmd/govulncheck@latest ./...
