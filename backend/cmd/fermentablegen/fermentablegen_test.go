@@ -132,6 +132,108 @@ func TestBuild(t *testing.T) {
 	}
 }
 
+func TestBuild_AccentedSlugs(t *testing.T) {
+	t.Parallel()
+
+	pages := []Page{
+		{
+			Slug: "agrria-pale-ale-malt", Name: "Agrária - Pale Ale Malt", Country: "Brazil",
+			Category: "Grain", Type: "Base malt", Color: "3", PPG: "36",
+		},
+		{
+			Slug: "canada-malting-qubcoise-malt", Name: "Canada Malting - QUÉBÉCOISE MALT", Country: "Canada",
+			Category: "Grain", Type: "Base malt", Color: "2", PPG: "37",
+		},
+		{
+			Slug: "candi-syrup-belgian-candi-syrup-brun-fonc-", Name: "Candi Syrup - Belgian Candi Syrup - Brun Foncé", Country: "Belgium",
+			Category: "Sugar", Type: "Sugar", Color: "12", PPG: "32",
+		},
+		{
+			Slug: "candi-syrup-belgian-candi-syrup-brun-l-ger", Name: "Candi Syrup - Belgian Candi Syrup - Brun Léger", Country: "Belgium",
+			Category: "Sugar", Type: "Sugar", Color: "5", PPG: "32",
+		},
+		{
+			Slug: "castle-malting-ch-teau-abbey", Name: "Castle Malting - Château Abbey", Country: "Belgium",
+			Category: "Grain", Type: "Crystal malt", Color: "18", PPG: "33",
+		},
+		{
+			Slug: "castle-malting-ch-teau-cara-gold", Name: "Castle Malting - Château Cara Gold", Country: "Belgium",
+			Category: "Grain", Type: "Crystal malt", Color: "45", PPG: "34",
+		},
+		{
+			Slug: "castle-malting-chateau-cara-gold", Name: "Castle Malting - Chateau Cara Gold", Country: "Belgium",
+			Category: "Fruit", Type: "Crystal malt", Color: "45", PPG: "35.8",
+		},
+		{
+			Slug: "castle-malting-chteau-biscuit", Name: "Castle Malting - Château Biscuit", Country: "Belgium",
+			Category: "Grain", Type: "Specialty malt", Color: "17", PPG: "35",
+		},
+		{
+			Slug: "german-k-lsch", Name: "Kölsch", Country: "Germany",
+			Category: "Grain", Type: "Base malt", Color: "4", PPG: "37",
+		},
+		{
+			Slug: "innomalt-ble-rouge-malt-(red-wheat-malt)", Name: "Innomalt - Ble Rouge Malté (Red Wheat Malt)", Country: "Canada",
+			Category: "Grain", Type: "Base malt", Color: "3", PPG: "36",
+		},
+		{
+			Slug: "les-maltiers-malt-de-bl", Name: "Les Maltiers - Malt de Blé", Country: "France",
+			Category: "Grain", Type: "Base malt", Color: "2", PPG: "37",
+		},
+		{
+			Slug: "les-maltiers-miserable-fish-malt-mlanodin", Name: "Les Maltiers - Miserable Fish – Malt Mélanoïdin", Country: "France",
+			Category: "Grain", Type: "Specialty malt", Color: "30", PPG: "35",
+		},
+		// Non-ASCII symbols that are not accented letters must not alter existing slugs.
+		{
+			Slug: "bsg-belgian-candi-sugar-light-(0l)", Name: "BSG - Belgian Candi Sugar - Light (0°L)", Country: "Belgium",
+			Category: "Sugar", Type: "Sugar", Color: "0", PPG: "36",
+		},
+		{
+			Slug: "red-shed-biscuit-(18-l)", Name: "Red shed - Biscuit (18 ºL)", Country: "Canada",
+			Category: "Grain", Type: "Specialty malt", Color: "18", PPG: "35",
+		},
+		{
+			Slug: "stone-path-malt-noreast-pale", Name: "Stone Path Malt - Nor’East Pale", Country: "United States",
+			Category: "Grain", Type: "Base malt", Color: "2", PPG: "37",
+		},
+	}
+
+	c, err := Build(pages)
+	if err != nil {
+		t.Fatalf("Build() error = %v", err)
+	}
+
+	got := make(map[string]string, len(c.Fermentables))
+	for _, f := range c.Fermentables {
+		got[f.Name] = f.Slug
+	}
+
+	want := map[string]string{
+		"Agrária - Pale Ale Malt":                         "agraria-pale-ale-malt",
+		"Canada Malting - QUÉBÉCOISE MALT":                "canada-malting-quebecoise-malt",
+		"Candi Syrup - Belgian Candi Syrup - Brun Foncé":  "candi-syrup-belgian-candi-syrup-brun-fonce",
+		"Candi Syrup - Belgian Candi Syrup - Brun Léger":  "candi-syrup-belgian-candi-syrup-brun-leger",
+		"Castle Malting - Château Abbey":                  "castle-malting-chateau-abbey",
+		"Castle Malting - Château Cara Gold":              "castle-malting-chateau-cara-gold",
+		"Castle Malting - Chateau Cara Gold":              "castle-malting-chateau-cara-gold-0",
+		"Castle Malting - Château Biscuit":                "castle-malting-chateau-biscuit",
+		"Kölsch":                                          "german-kolsch",
+		"Innomalt - Ble Rouge Malté (Red Wheat Malt)":     "innomalt-ble-rouge-malte-red-wheat-malt",
+		"Les Maltiers - Malt de Blé":                      "les-maltiers-malt-de-ble",
+		"Les Maltiers - Miserable Fish – Malt Mélanoïdin": "les-maltiers-miserable-fish-malt-melanoidin",
+		"BSG - Belgian Candi Sugar - Light (0°L)":         "bsg-belgian-candi-sugar-light-0l",
+		"Red shed - Biscuit (18 ºL)":                      "red-shed-biscuit-18-l",
+		"Stone Path Malt - Nor’East Pale":                 "stone-path-malt-noreast-pale",
+	}
+
+	for name, wantSlug := range want {
+		if got[name] != wantSlug {
+			t.Errorf("slug(%q) = %q, want %q", name, got[name], wantSlug)
+		}
+	}
+}
+
 func TestBuild_Errors(t *testing.T) {
 	t.Parallel()
 

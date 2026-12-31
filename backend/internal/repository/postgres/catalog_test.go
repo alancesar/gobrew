@@ -195,7 +195,7 @@ func TestCatalogRepository_Fermentables(t *testing.T) {
 	ctx := t.Context()
 	uc := usecase.NewCatalog(postgres.NewCatalogRepository(open(t)))
 
-	got, err := uc.GetFermentable(ctx, "agrria-pale-ale-malt")
+	got, err := uc.GetFermentable(ctx, "agraria-pale-ale-malt")
 	if err != nil {
 		t.Fatalf("GetFermentable() error = %v", err)
 	}
