@@ -65,11 +65,6 @@ var (
 		"Sugar":            true,
 	}
 
-	// overrides fixes rows whose source category or type is missing or wrong.
-	overrides = map[string][2]string{
-		"coopers-pale-ale-kit": {"Liquid Extract", "Extract"},
-	}
-
 	// slugOverrides disambiguates source rows whose raw slug would collide with
 	// a transliterated accented slug. Castle Malting's miscategorized Fruit
 	// duplicate keeps a -0 suffix so the real Grain entry owns the canonical slug.
@@ -120,12 +115,7 @@ type (
 	}
 )
 
-func newFermentable(p Page) (Fermentable, string, error) {
-	slug, err := deriveSlug(p.Slug, p.Name)
-	if err != nil {
-		return Fermentable{}, "", err
-	}
-
+func newFermentable(slug string, p Page, ov Override) (Fermentable, string, error) {
 	if p.Name == "" {
 		return Fermentable{}, "", errors.New("empty name")
 	}
@@ -135,27 +125,28 @@ func newFermentable(p Page) (Fermentable, string, error) {
 		return Fermentable{}, "", fmt.Errorf("unknown country %q", p.Country)
 	}
 
-	category, kind := p.Category, p.Type
-	if fixed, ok := overrides[slug]; ok {
-		category, kind = fixed[0], fixed[1]
+	if ov.Country != "" {
+		country = ov.Country
 	}
 
+	category := firstNonEmpty(ov.Category, p.Category)
 	if !categories[category] {
 		return Fermentable{}, "", fmt.Errorf("unknown category %q", category)
 	}
 
+	kind := firstNonEmpty(ov.Type, p.Type)
 	if !types[kind] {
 		return Fermentable{}, "", fmt.Errorf("unknown type %q", kind)
 	}
 
-	color, err := strconv.Atoi(p.Color)
-	if err != nil || color < 0 {
-		return Fermentable{}, "", fmt.Errorf("invalid color %q", p.Color)
+	color, err := resolveColor(p.Color, ov.Color)
+	if err != nil {
+		return Fermentable{}, "", err
 	}
 
-	ppg, err := strconv.ParseFloat(p.PPG, 64)
-	if err != nil || ppg < 0 {
-		return Fermentable{}, "", fmt.Errorf("invalid ppg %q", p.PPG)
+	ppg, err := resolvePPG(p.PPG, ov.PPG)
+	if err != nil {
+		return Fermentable{}, "", err
 	}
 
 	if ppg > sgMin && ppg < sgMax {
@@ -173,16 +164,28 @@ func newFermentable(p Page) (Fermentable, string, error) {
 	}, "", nil
 }
 
-// Build turns the extracted pages into the catalog. Rows with an SG-like PPG
-// are left out and listed in Dropped; unknown countries, categories, types,
-// invalid numbers or repeated slugs are errors.
-func Build(pages []Page) (Catalog, error) {
+// Build turns the extracted pages into the catalog, applying any manual
+// overrides keyed by derived slug. Rows with an un-overridden SG-like PPG are
+// left out and listed in Dropped; unknown countries, categories, types, invalid
+// numbers, repeated slugs, or overrides that match no page are errors.
+func Build(pages []Page, overrides map[string]Override) (Catalog, error) {
 	var c Catalog
 
 	slugs := make(map[string]bool, len(pages))
+	used := make(map[string]bool, len(overrides))
 
 	for _, p := range pages {
-		f, dropReason, err := newFermentable(p)
+		slug, err := deriveSlug(p.Slug, p.Name)
+		if err != nil {
+			return Catalog{}, fmt.Errorf("%s: %w", p.Slug, err)
+		}
+
+		ov, hasOv := overrides[slug]
+		if hasOv {
+			used[slug] = true
+		}
+
+		f, dropReason, err := newFermentable(slug, p, ov)
 		if err != nil {
 			return Catalog{}, fmt.Errorf("%s: %w", p.Slug, err)
 		}
@@ -200,9 +203,69 @@ func Build(pages []Page) (Catalog, error) {
 		c.Fermentables = append(c.Fermentables, f)
 	}
 
+	var unmatched []string
+	for slug := range overrides {
+		if !used[slug] {
+			unmatched = append(unmatched, slug)
+		}
+	}
+
+	if len(unmatched) > 0 {
+		slices.Sort(unmatched)
+
+		errs := make([]error, len(unmatched))
+		for i, slug := range unmatched {
+			errs[i] = fmt.Errorf("override %s matches no fermentable", slug)
+		}
+
+		return Catalog{}, errors.Join(errs...)
+	}
+
 	slices.SortFunc(c.Fermentables, func(a, b Fermentable) int { return strings.Compare(a.Slug, b.Slug) })
 
 	return c, nil
+}
+
+func firstNonEmpty(primary, fallback string) string {
+	if primary != "" {
+		return primary
+	}
+
+	return fallback
+}
+
+func resolveColor(raw string, override *int) (int, error) {
+	if override != nil {
+		if *override < 0 {
+			return 0, fmt.Errorf("invalid color %d", *override)
+		}
+
+		return *override, nil
+	}
+
+	color, err := strconv.Atoi(raw)
+	if err != nil || color < 0 {
+		return 0, fmt.Errorf("invalid color %q", raw)
+	}
+
+	return color, nil
+}
+
+func resolvePPG(raw string, override *float64) (float64, error) {
+	if override != nil {
+		if *override < 0 {
+			return 0, fmt.Errorf("invalid ppg %g", *override)
+		}
+
+		return *override, nil
+	}
+
+	ppg, err := strconv.ParseFloat(raw, 64)
+	if err != nil || ppg < 0 {
+		return 0, fmt.Errorf("invalid ppg %q", raw)
+	}
+
+	return ppg, nil
 }
 
 func deriveSlug(rawSlug, name string) (string, error) {

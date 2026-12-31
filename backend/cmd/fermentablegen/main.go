@@ -1,5 +1,6 @@
 // Command fermentablegen generates seed/fermentable_insert.sql from Brewer's
-// Friend's fermentables table, extracted into seed/fermentable_pages.csv.
+// Friend's fermentables table, extracted into seed/fermentable_pages.csv, and
+// manual data overrides in seed/fermentable_overrides.csv.
 //
 // To take a new snapshot of the table, save the page as HTML and extract it:
 //
@@ -67,6 +68,7 @@ func extract(args []string) error {
 func generate(args []string) error {
 	fs := flag.NewFlagSet("fermentablegen", flag.ExitOnError)
 	pagesPath := fs.String("pages", "seed/fermentable_pages.csv", "the fermentables table, extracted")
+	overridesPath := fs.String("overrides", "seed/fermentable_overrides.csv", "manual data overrides per fermentable")
 	out := fs.String("out", "seed/fermentable_insert.sql", "SQL file to write")
 	_ = fs.Parse(args)
 
@@ -82,7 +84,19 @@ func generate(args []string) error {
 		return fmt.Errorf("%s: %w", *pagesPath, err)
 	}
 
-	c, err := Build(pages)
+	of, err := os.Open(*overridesPath) // #nosec G304 -- path given by the user
+	if err != nil {
+		return err
+	}
+
+	overrides, err := ReadOverrides(of)
+	_ = of.Close()
+
+	if err != nil {
+		return fmt.Errorf("%s: %w", *overridesPath, err)
+	}
+
+	c, err := Build(pages, overrides)
 	if err != nil {
 		return err
 	}
