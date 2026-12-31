@@ -210,8 +210,8 @@ enforced by ESLint `no-restricted-imports`).
 
 ## Design (Paper) & Reference Documents
 
-- **Paper wireframes** ("gobrew — Diário de bordo"):
-  <https://app.paper.design/file/01M8Z4R81221QDTR8210TX3F4V/p-1-0>
+- **Paper wireframes**, in the maintainer's private file "gobrew — Diário de
+  bordo":
   - Desktop: `01 Receitas`, `02 Dashboard da receita`, `03 Brassagem (D0)`,
     `04 Fermentação & maturação`, `05 Envase & degustação`,
     `09 Copos por estilo`.
@@ -222,9 +222,6 @@ enforced by ESLint `no-restricted-imports`).
     brewing formulas, sources, and logbook rules.
   - [`backend/seed/NOTES.md`](../backend/seed/NOTES.md): catalog data-quality
     notes and generator overrides.
-  - Bear notes `"IBU Formulas"` and `"Fórmulas Simplificadas"`: user's
-    reference notes kept in line with `backend/README.md` (read via
-    `/Applications/Bear.app/Contents/MacOS/bearcli cat --title "<title>"`).
 - **Pending work** is tracked in GitHub issues, not in repository files: the
   repository keeps only documentation of facts.
 
