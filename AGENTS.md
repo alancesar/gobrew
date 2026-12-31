@@ -46,7 +46,7 @@ incident photos.
 | `backend/cmd/` | HTTP API (`api`), layout checker (`layout`), catalog seed generators (`*gen`) |
 | `backend/seed/` | PostgreSQL schemas (`*_schema.sql`) and generated catalog inserts (`*_insert.sql`) |
 | `frontend/` | Vite + React + TypeScript + Tailwind v4 + shadcn/ui app |
-| `docs/` | Detailed architecture, conventions, ADRs, and harness registry |
+| `docs/` | Detailed architecture, conventions, ADRs, harness registry, and brand assets (`brand/`; the favicon lives in `frontend/public/`) |
 | `.agents/` | Canonical skills, subagents, and hooks (symlinked into `.claude/`) |
 
 ## Quick Commands

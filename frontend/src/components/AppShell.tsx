@@ -29,7 +29,7 @@ export function AppShell({
     <div className="flex min-h-screen">
       <aside className="hidden w-60 shrink-0 flex-col gap-6 border-r border-border bg-sidebar px-3 py-5 lg:flex">
         <div className="flex items-center gap-2.5 px-2">
-          <span className="grid size-7 place-items-center rounded-[7px] bg-foreground text-sm">🍺</span>
+          <img src="/favicon.svg" alt="" className="size-7" />
           <div className="leading-tight">
             <div className="text-[15px] font-semibold">gobrew</div>
             <div className="text-xs text-muted-foreground">Diário de bordo</div>
