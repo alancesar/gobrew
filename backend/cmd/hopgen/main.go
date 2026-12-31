@@ -1,6 +1,7 @@
 // Command hopgen generates seed/hop_insert.sql from beer-analytics: the
 // site's hop pages, extracted into seed/hop_pages.csv, with the countries of
-// hops.csv and the flavor categories of flavors.csv.
+// hops.csv, the flavor categories of flavors.csv, and grower-verified acid
+// overrides in seed/hop_overrides.csv.
 //
 // To take a new snapshot of the pages, save them and extract them:
 //
@@ -73,6 +74,7 @@ func generate(args []string) error {
 	csvPath := fs.String("csv", "", "hops.csv of beer-analytics, for the countries")
 	flavorsPath := fs.String("flavors", "", "flavors.csv of beer-analytics, for the flavor categories")
 	pagesPath := fs.String("pages", "seed/hop_pages.csv", "the hop pages, extracted")
+	overridesPath := fs.String("overrides", "seed/hop_overrides.csv", "grower acid overrides per hop")
 	out := fs.String("out", "seed/hop_insert.sql", "SQL file to write")
 	_ = fs.Parse(args)
 
@@ -96,7 +98,12 @@ func generate(args []string) error {
 		return err
 	}
 
-	c, err := Build(pages, origin, flavors)
+	overrides, err := parseFile(*overridesPath, ReadOverrides)
+	if err != nil {
+		return err
+	}
+
+	c, err := Build(pages, origin, flavors, overrides)
 	if err != nil {
 		return err
 	}
@@ -186,7 +193,7 @@ func report(c Catalog) {
 		pairings += len(h.Pairings)
 	}
 
-	fmt.Fprintf(os.Stderr, "hopgen: %d hops, %d flavors; %d with alpha acids, %d with beta acids, "+
+	fmt.Fprintf(os.Stderr, "hopgen: %d hops (%d overridden), %d flavors; %d with alpha acids, %d with beta acids, "+
 		"%d with a description, %d with alternative names; %d pairings\n",
-		len(c.Hops), len(c.Flavors), alpha, beta, described, aliased, pairings)
+		len(c.Hops), c.Overridden, len(c.Flavors), alpha, beta, described, aliased, pairings)
 }
