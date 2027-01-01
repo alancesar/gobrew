@@ -240,7 +240,7 @@ func TestCatalogRepository_GetYeast(t *testing.T) {
 		Slug: "white-labs-california-ale-wlp001", Name: "California Ale", Laboratory: "White Labs",
 		Product: "WLP001", Type: "Ale", Form: yeast.LiquidForm, Flocculation: yeast.MediumFlocculation,
 		Temperature:      &yeast.TemperatureRange{Min: temperature.NewInCelsius(20), Max: temperature.NewInCelsius(23)},
-		Attenuation:      &yeast.AttenuationRange{Min: 0.765, Max: 0.765},
+		Attenuation:      &yeast.AttenuationRange{Min: 0.73, Max: 0.80},
 		AlcoholTolerance: "high",
 		AltNames:         []string{},
 	}

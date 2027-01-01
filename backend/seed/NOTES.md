@@ -539,16 +539,61 @@ The pages hold the same values as `yeasts.csv` (707 rows), but for:
 ### One attenuation value
 
 The site gives one apparent attenuation per strain, apparently the midpoint
-of the laboratory's range (76.5% for WLP001, whose range is 73–80%).
+(or, for several Imperial Yeast strains, the lower bound) of the laboratory's
+range (76.5% for WLP001, whose range is 73–80%).
 
-- **Applied:** stored as `attenuation_min = attenuation_max`.
+- **Applied:** `yeast_overrides.csv` supplies laboratory-verified apparent
+  attenuation ranges (`attenuation_min < attenuation_max`) for **120** strains
+  (2 already added during the invalid/missing-spec pass — `aeb-fermoale-ay3`
+  75–83% and `white-labs-premium-bitter-ale-wlp026` 70–75% — plus 118 major
+  brewing strains across seven laboratories):
+  - **Imperial Yeast** (`imperialyeast.com`, 29): all 29 active strains already
+    overridden for alcohol tolerance (`A01`, `A04`, `A07` 73–77%, `A09`, `A10`,
+    `A15`, `A18`, `A20`, `A24`, `A31`, `A43`, `B44`, `B45`, `B48`, `B51`,
+    `B53` [renamed *Precious*], `B56`, `B63`, `B64`, `G01`, `G02`, `G03`,
+    `L02`, `L05`, `L09`, `L11`, `L13`, `L17`, `L28`).
+  - **Wyeast** (`wyeastlab.com`, 25): core commercial brewing strains (`1007`,
+    `1010`, `1028`, `1056` 73–77%, `1084`, `1098`, `1214`, `1272`, `1318`
+    71–75%, `1388`, `1728`, `1968`, `2112`, `2124`, `2206`, `2278`, `2308`,
+    `2565`, `3068`, `3522`, `3711`, `3724`, `3726`, `3787`, `3944`).
+  - **White Labs** (`whitelabs.com`, 25 including `WLP026`): core commercial
+    brewing strains (`WLP001` 73–80%, `WLP002`, `WLP004`, `WLP005`, `WLP007`,
+    `WLP013`, `WLP026`, `WLP028`, `WLP029`, `WLP051`, `WLP066`, `WLP090`,
+    `WLP300`, `WLP380`, `WLP400`, `WLP500`, `WLP530`, `WLP550`, `WLP565`,
+    `WLP800`, `WLP810`, `WLP820`, `WLP830`, `WLP833`, `WLP840`).
+  - **Mangrove Jack's** (`mangrovejacks.com`, 15): all 15 active Craft Series
+    beer strains (`M12`, `M15`, `M20`, `M21`, `M29`, `M31`, `M36`, `M41`,
+    `M42`, `M44` 77–85%, `M47`, `M54`, `M66`, `M76`, `M84`).
+  - **Fermentis** (`fermentis.com`, 11): all 11 active brewing strains with
+    closed `< 100%` TDS ranges (`BE-134`, `BE-256`, `K-97`, `S-04` 74–82%,
+    `S-23`, `S-33`, `S-189`, `T-58`, `US-05` 78–82%, `W-34/70` 80–84%,
+    `WB-06`).
+  - **Omega Yeast Labs** (`omegayeast.com`, 10): core flagships using Omega's
+    current published attenuation tiers (`Low-Medium` 74–80%, `Medium` 76–82%,
+    `Medium-High` 78–84%: `OYL-004`, `OYL-006`, `OYL-011`, `OYL-052`,
+    `OYL-057`, `OYL-061`, `OYL-071`, `OYL-091`, `OYL-100`, `OYL-106`).
+  - **Lallemand** (`lallemandbrewing.com`, 4): the LalBrew strains with
+    published numeric ranges (`Abbaye` 77–83%, `Diamond` 77–83%, `Nottingham`
+    78–84%, `Windsor` 65–72%).
+- **Left as single value (`attenuation_min = attenuation_max`, 555 strains):**
+  remaining strains across the catalog, plus strains from the seven labs above
+  whose official TDS publishes only qualitative attenuation (e.g., most
+  LalBrew strains such as `BRY-97`, `Belle Saison`, `Verdant IPA`, `Voss`,
+  `London`), an open-ended lower bound (`WLP644` `85%+`), or an upper bound
+  `>= 100%` (`Fermentis SafBrew HA-18` `98–102%`, `Mangrove Jack's M02`/`M05`
+  `95–100%`, `Omega High` tier `82–100%`, which cannot be stored under
+  `attenuation_max < 1`). Nineteen strains remain `NULL` as documented below
+  (120 distinct ranges + 555 equal min/max + 19 `NULL` = 694).
 
 ### Invalid, doubtful, and missing values
 
-`yeast_overrides.csv` overrides 61 yeasts from official laboratory technical
-data sheets (raising temperature coverage from 692 to 694, flocculation from
-671 to 673, and alcohol tolerance from 570 to 618, with 0 dropped source
-values):
+In addition to the attenuation ranges above (bringing `yeast_overrides.csv` to
+134 overridden yeasts in total: 61 for invalid/doubtful/missing specs — 47 of
+which also carry lab attenuation ranges — plus 73 attenuation-range-only rows,
+for 120 distinct attenuation ranges in total), 61 yeasts are overridden from
+official laboratory technical data sheets (raising temperature coverage from
+692 to 694, flocculation from 671 to 673, and alcohol tolerance from 570 to
+618, with 0 dropped source values):
 
 | Yeast | Source (`yeast_pages.csv`) | Applied (`yeast_overrides.csv`) |
 |---|---|---|
