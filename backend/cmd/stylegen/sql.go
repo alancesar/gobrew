@@ -22,8 +22,11 @@ const (
 -- 21B entry; 27A Historical Beers without their own entry instructions take those of
 -- category 27. Local styles (Appendix B) have no category_id; suggested_category_id is
 -- where they are entered, and only their English text is kept.
--- Tags follow the "Style Tag Reference" table: they are lower-cased, and
--- wild-fermentation (28A-28C) is normalized to wild-fermented.
+-- Tags follow the "Style Tag Reference" table: they are lower-cased,
+-- wild-fermentation (28A-28C) is normalized to wild-fermented, and
+-- specialty-family (21B) is normalized to specialty-beer.
+-- Commercial examples drop prose-only fields and "None" placeholders and strip
+-- variant-label prefixes (09A, 10C, 20C, 27A Kellerbier).
 `
 )
 

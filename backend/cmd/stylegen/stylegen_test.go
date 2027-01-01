@@ -71,7 +71,7 @@ Mouthfeel: Thick.
 Vital Statistics: OG: 1.076 – 1.120
 IBUs: 0 – 15 FG: 1.016 – 1.038
 SRM: 4 – 22 ABV: 7.0 – 11.0%
-Commercial examples: Now made by several breweries.
+Commercial examples: Now made year-round by several breweries in Finland.
 Tags: Standard-strength, wild-fermentation.
 INTRODUCTION TO SPECIALTY-TYPE BEER
 Not part of Sahti.
@@ -268,6 +268,9 @@ func TestBuild(t *testing.T) {
 	if got := strings.Join(c.Rows[0].CommercialExamples, "|"); got != "Bud Light|Coors Light" {
 		t.Errorf("commercial examples = %s", got)
 	}
+	if len(sahti.CommercialExamples) != 0 {
+		t.Errorf("Sahti commercial examples = %v, want none", sahti.CommercialExamples)
+	}
 }
 
 func TestBuild_OverridesMustMatch(t *testing.T) {
@@ -332,11 +335,14 @@ func TestWriteSQL(t *testing.T) {
 		"25, 40, " + strings.Repeat("NULL, ", 3), // blank carbonation_min, carbonation_max and notes
 		"(SELECT id FROM glassware WHERE slug = 'shaker')),",
 		"('dorada-pampeana', 'X1', NULL, 18, 'Dorada Pampeana', 'ARG', 0.043, 0.055, ",
-		"('sahti', 1, 'Now made by several breweries')\n) AS v (slug, position, name)",
+		"('american-light-lager', 2, 'Coors Light')\n) AS v (slug, position, name)",
 	} {
 		if !strings.Contains(sql, want) {
 			t.Errorf("SQL lacks %q", want)
 		}
+	}
+	if strings.Contains(sql, "Now made year-round") {
+		t.Error("SQL contains Sahti prose commercial example")
 	}
 }
 
@@ -376,6 +382,137 @@ func TestParse_CellLayout(t *testing.T) {
 	}
 	if _, err := ParseStats(s.Fields[labelVitalStatistics]); err != nil {
 		t.Errorf("ParseStats: %v", err)
+	}
+}
+
+func TestSplitTags(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name, text string
+		want       string
+	}{
+		{
+			name: "specialty-family normalized to specialty-beer",
+			text: "high-strength, pale-color, ipa-family, specialty-family, hoppy",
+			want: "high-strength,pale-color,ipa-family,specialty-beer,hoppy",
+		},
+		{
+			name: "deduplicates after normalization",
+			text: "ipa-family, specialty-family, specialty-beer",
+			want: "ipa-family,specialty-beer",
+		},
+		{
+			name: "wild-fermentation normalized to wild-fermented",
+			text: "Standard-strength, wild-fermentation.",
+			want: "standard-strength,wild-fermented",
+		},
+		{
+			name: "mixed case and trailing period",
+			text: "Specialty-beer, Fruit.",
+			want: "specialty-beer,fruit",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := strings.Join(splitTags(tt.text), ","); got != tt.want {
+				t.Errorf("splitTags(%q) = %q, want %q", tt.text, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestSplitExamples(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name, text string
+		want       string
+	}{
+		{
+			name: "doppelbock variant labels",
+			text: "Dark Versions – Andechs Doppelbock Dunkel, Ayinger Celebrator; " +
+				"Pale Versions – Eggenberg Urbock 23º, Meinel Doppelbock Hell",
+			want: "Andechs Doppelbock Dunkel|Ayinger Celebrator|Eggenberg Urbock 23º|Meinel Doppelbock Hell",
+		},
+		{
+			name: "weizenbock missing space after en-dash",
+			text: "Dark – Plank Bavarian Dunkler Weizenbock, Penn Weizenbock; " +
+				"Pale –Ayinger Weizenbock, Weihenstephaner Vitus",
+			want: "Plank Bavarian Dunkler Weizenbock|Penn Weizenbock|Ayinger Weizenbock|Weihenstephaner Vitus",
+		},
+		{
+			name: "imperial stout variant labels",
+			text: "American – Bell’s Expedition Stout, Oskar Blues Ten Fidy; " +
+				"English – 2SP Brewing Co The Russian, Samuel Smith Imperial Stout",
+			want: "Bell’s Expedition Stout|Oskar Blues Ten Fidy|2SP Brewing Co The Russian|Samuel Smith Imperial Stout",
+		},
+		{
+			name: "kellerbier four variant groups",
+			text: "Märzen – Faust Kräusen Naturtrüb, Mahrs Bräu aU Ungespundet Kellerbier; " +
+				"Dunkel – Engel Kellerbier Dunkel; Helles – ABK Kellerbier Naturtrüb; " +
+				"Pils – Giesinger Feines Pilschen, Ketterer Zwickel-Pils",
+			want: "Faust Kräusen Naturtrüb|Mahrs Bräu aU Ungespundet Kellerbier|" +
+				"Engel Kellerbier Dunkel|ABK Kellerbier Naturtrüb|" +
+				"Giesinger Feines Pilschen|Ketterer Zwickel-Pils",
+		},
+		{
+			name: "lambic prose trimmed to named beer",
+			text: "Cantillon Grand Cru Bruocsella. In the Brussels area, many specialty cafés " +
+				"have draught lambic from Boon, De Cam, Cantillon, Drie Fonteinen, Lindemans, " +
+				"Timmermans, Girardin and others.",
+			want: "Cantillon Grand Cru Bruocsella",
+		},
+		{
+			name: "sahti prose dropped",
+			text: "Now made year-round by several breweries in Finland.",
+			want: "",
+		},
+		{
+			name: "straight sour beer prose dropped",
+			text: "Rarely found, as this style is typically the base for other Specialty-Type Beers.",
+			want: "",
+		},
+		{
+			name: "experimental beer none dropped",
+			text: "None",
+			want: "",
+		},
+		{
+			name: "none case-insensitive with period",
+			text: "none.",
+			want: "",
+		},
+		{
+			name: "empty field",
+			text: "",
+			want: "",
+		},
+		{
+			name: "valid list with trailing period",
+			text: "Antares Ipa Argenta, Kerze Ipa Argenta.",
+			want: "Antares Ipa Argenta|Kerze Ipa Argenta",
+		},
+		{
+			name: "hyphens colons periods and parens preserved",
+			text: "Hacker-Pschorr Münchner Gold, Einbecker Mai-Ur-Bock, Birrificio Barley BB5-10, " +
+				"McEwan's 60/-, Brewery: Special Ale, St. Bernardus Wit, J.W. Lees Moonraker, " +
+				"Coniston No. 9 Barley Wine, Stone Pale Ale 2.0, Girardin Gueuze 1882 (Black label), " +
+				"pFriem Schwarzbier, Březňák světlé výčepní pivo",
+			want: "Hacker-Pschorr Münchner Gold|Einbecker Mai-Ur-Bock|Birrificio Barley BB5-10|" +
+				"McEwan's 60/-|Brewery: Special Ale|St. Bernardus Wit|J.W. Lees Moonraker|" +
+				"Coniston No. 9 Barley Wine|Stone Pale Ale 2.0|Girardin Gueuze 1882 (Black label)|" +
+				"pFriem Schwarzbier|Březňák světlé výčepní pivo",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := strings.Join(splitExamples(tt.text), "|"); got != tt.want {
+				t.Errorf("splitExamples(%q) = %q, want %q", tt.text, got, tt.want)
+			}
+		})
 	}
 }
 

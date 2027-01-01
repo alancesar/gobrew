@@ -14,7 +14,18 @@ var (
 	// tagFixes maps tag spellings found in some styles to the names of the
 	// "Style Tag Reference" table.
 	tagFixes = map[string]string{
+		"specialty-family":  "specialty-beer",
 		"wild-fermentation": "wild-fermented",
+	}
+
+	// exampleFixes replaces BJCP 2021 Commercial Examples fields that contain
+	// prose sentences instead of (or in addition to) commercial beer names.
+	exampleFixes = map[string]string{
+		"Cantillon Grand Cru Bruocsella. In the Brussels area, many specialty cafés " +
+			"have draught lambic from Boon, De Cam, Cantillon, Drie Fonteinen, " +
+			"Lindemans, Timmermans, Girardin and others.": "Cantillon Grand Cru Bruocsella",
+		"Now made year-round by several breweries in Finland.":                              "",
+		"Rarely found, as this style is typically the base for other Specialty-Type Beers.": "",
 	}
 
 	// requiredFields must be present in every style.
@@ -160,16 +171,40 @@ func buildRow(s Style, o Override) (Row, error) {
 	}, nil
 }
 
-// splitExamples splits the commercial examples at commas and semicolons.
+// splitExamples splits the commercial examples into beer names, dropping
+// prose-only fields and "None" placeholders and stripping leading variant
+// labels ("Dark Versions –", "Pale –", "American –", "Märzen –") from each
+// semicolon-delimited group.
 func splitExamples(text string) []string {
+	text = strings.TrimSpace(text)
+	if fixed, ok := exampleFixes[text]; ok {
+		text = fixed
+	}
+	trimmed := strings.TrimSuffix(text, ".")
+	if trimmed == "" || strings.EqualFold(trimmed, "none") {
+		return nil
+	}
 	var out []string
-	for _, e := range strings.FieldsFunc(text, func(r rune) bool { return r == ',' || r == ';' }) {
-		e = strings.TrimSuffix(strings.TrimSpace(e), ".")
-		if e != "" {
-			out = append(out, e)
+	for group := range strings.SplitSeq(text, ";") {
+		group = stripVariantLabel(strings.TrimSpace(group))
+		for e := range strings.SplitSeq(group, ",") {
+			e = strings.TrimSuffix(strings.TrimSpace(e), ".")
+			if e != "" {
+				out = append(out, e)
+			}
 		}
 	}
 	return out
+}
+
+// stripVariantLabel removes a leading "<Variant> –" prefix from a
+// semicolon-delimited example group when the en-dash precedes any comma.
+func stripVariantLabel(group string) string {
+	first, _, _ := strings.Cut(group, ",")
+	if before, after, ok := strings.Cut(group, " –"); ok && strings.Contains(first, " –") && before != "" {
+		return strings.TrimSpace(after)
+	}
+	return group
 }
 
 // splitTags splits the tags, lower-cases them and fixes known variants.

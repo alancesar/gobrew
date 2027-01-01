@@ -331,9 +331,11 @@ text in Spanish or Portuguese before the English one.
 
 - **Applied:** `bjcp_id` accepts `X1`-`X9`, `category_id` is `NULL` exactly
   for them, and `suggested_category_id` holds the "Suggested style placement"
-  (18, 21, 29 and 12; X3 gives none). Only the English text is kept, and the
+  (18, 21, 29 and 12; X3 gives none). Only the English text is kept; the
   English alternative names that precede it ("Pampas Golden Ale",
-  "Argentine IPA") are dropped. X2 and X3 have no Comments, so
+  "Argentine IPA") remain dropped with no `alt_names` column added to
+  `style_schema.sql`. X1 Dorada Pampeana has no Commercial Examples in BJCP
+  2021 (0 rows in `style_commercial_example`). X2 and X3 have no Comments, so
   `style.comments` is nullable.
 
 ### Styles without vital statistics
@@ -378,9 +380,10 @@ Tags follow the guidelines' "Style Tag Reference" table.
 - **Applied:** tags are lower-cased ("Specialty-beer, Fruit" in X3), and
   `wild-fermentation` (28A, 28B, 28C) is normalized to `wild-fermented`, the
   form the table defines.
-- **Applied:** `specialty-family` (the seven Specialty IPAs) is used but not
-  listed in the reference table. It is kept, since it is not a variant of
-  another tag.
+- **Applied:** `specialty-family` (the seven 21B Specialty IPAs, none of which
+  carry `specialty-beer`) is normalized to `specialty-beer`, the Style Family
+  tag defined in the reference table. All 48 tags in `style_tag` match the
+  reference table with zero unlisted tags.
 
 ### Glassware
 
@@ -468,16 +471,28 @@ alpha-3 and are now kept in `style_overrides.csv`.
 - "Australian" -> `AUS`.
 - Specialty-type styles, the international lagers and 09C Baltic Porter
   -> `NULL`.
+- **Applied:** kept `country = GBR` only; no free-text `region` column is
+  added to `style_schema.sql`.
 
-### Commercial examples that are prose
+### Commercial examples that are prose or carry variant labels
 
-Commercial examples are split at commas and semicolons. Some entries are
-sentences, not beer names (23D Lambic, 27A Sahti, 28D Straight Sour Beer).
-Others carry variant labels such as "Dark Versions –" (09A Doppelbock),
-"Dark –" (10C Weizenbock), "American –" (20C Imperial Stout) or
-"Märzen –" (27A Kellerbier).
+Commercial examples are split by semicolon-delimited variant groups and commas.
+Some entries in the guidelines are prose sentences or a `"None"` placeholder
+rather than beer names (`23D Lambic`, `27A Sahti`, `28D Straight Sour Beer`,
+`34C Experimental Beer`). Others carry variant-label prefixes such as
+`"Dark Versions –"` / `"Pale Versions –"` (`09A Doppelbock`),
+`"Dark –"` / `"Pale –"` (`10C Weizenbock`), `"American –"` / `"English –"`
+(`20C Imperial Stout`), and `"Märzen –"` / `"Dunkel –"` / `"Helles –"` /
+`"Pils –"` (`27A Kellerbier`).
 
-- **Applied:** kept as given.
+- **Applied:** `cmd/stylegen` drops prose-only entries (`27A Sahti`,
+  `28D Straight Sour Beer`) and `"None"` (`34C Experimental Beer`), trims
+  `23D Lambic` to `Cantillon Grand Cru Bruocsella` (dropping the trailing
+  sentence about Brussels cafés serving draught lambic), and strips leading
+  variant-label prefixes without adding a variant-label column to
+  `style_commercial_example`. Four styles have 0 commercial examples
+  (`27A Sahti`, `28D Straight Sour Beer`, `34C Experimental Beer`,
+  `X1 Dorada Pampeana`).
 ### Other notes
 
 - EBC is SRM × 1.97, so only SRM is stored (`color_min` / `color_max`).
