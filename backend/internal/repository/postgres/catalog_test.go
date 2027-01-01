@@ -378,10 +378,16 @@ func TestCatalogRepository_DefaultGlassware(t *testing.T) {
 		}
 	}
 
-	// 34C Experimental Beer recommends no glass (base-beer-dependent) and falls
-	// back to the default shaker; 01C Cream Ale recommends a pint explicitly.
+	// 34C Experimental Beer and 32A Classic Style Smoked Beer recommend no glass
+	// (base-beer-dependent) and fall back to the default shaker; resolved styles
+	// return their explicitly mapped glasses.
 	assertStyleGlassware(t, uc, "experimental-beer", "shaker", true)
+	assertStyleGlassware(t, uc, "classic-style-smoked-beer", "shaker", true)
 	assertStyleGlassware(t, uc, "cream-ale", "pint", false)
+	assertStyleGlassware(t, uc, "rauchbier", "seidel", false)
+	assertStyleGlassware(t, uc, "belgian-dark-strong-ale", "chalice", false)
+	assertStyleGlassware(t, uc, "flanders-red-ale", "tulip", false)
+	assertStyleGlassware(t, uc, "american-lager", "pilsner", false)
 }
 
 func assertStyleGlassware(t *testing.T, uc *usecase.Catalog, slug, wantGlass string, wantDefault bool) {
