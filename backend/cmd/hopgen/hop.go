@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -46,6 +47,8 @@ type (
 	Catalog struct {
 		Flavors []FlavorRow
 		Hops    []Hop
+		// Overridden is the number of hops that received a manual override.
+		Overridden int
 		// SelfLinks lists the substitutes and pairings left out because a
 		// page links to itself.
 		SelfLinks []string
@@ -82,15 +85,22 @@ type (
 	}
 )
 
-// newHop makes the hop of a page.
-func (c *Catalog) newHop(p Page, origin Origin, known map[string]string, slugs map[string]bool) (Hop, error) {
+// newHop makes the hop of a page, applying any override.
+func (c *Catalog) newHop(
+	p Page, origin Origin, known map[string]string, slugs map[string]bool, ov Override,
+) (Hop, error) {
 	use, ok := purposes[p.Purpose]
 	if !ok {
 		return Hop{}, fmt.Errorf("unknown purpose %q", p.Purpose)
 	}
 
-	if p.AlphaLevel != "" && !slices.Contains(alphaLevels, p.AlphaLevel) {
-		return Hop{}, fmt.Errorf("unknown alpha level %q", p.AlphaLevel)
+	alphaLevel := p.AlphaLevel
+	if ov.AlphaLevel != "" {
+		alphaLevel = ov.AlphaLevel
+	}
+
+	if alphaLevel != "" && !slices.Contains(alphaLevels, alphaLevel) {
+		return Hop{}, fmt.Errorf("unknown alpha level %q", alphaLevel)
 	}
 
 	alpha, err := p.AlphaAcids.Range()
@@ -98,9 +108,20 @@ func (c *Catalog) newHop(p Page, origin Origin, known map[string]string, slugs m
 		return Hop{}, fmt.Errorf("alpha acids: %w", err)
 	}
 
+	if ov.AlphaAcids.Valid {
+		alpha = ov.AlphaAcids
+		if alphaLevel == "" {
+			return Hop{}, errors.New("alpha acids override requires alpha_level")
+		}
+	}
+
 	beta, err := p.BetaAcids.Range()
 	if err != nil {
 		return Hop{}, fmt.Errorf("beta acids: %w", err)
+	}
+
+	if ov.BetaAcids.Valid {
+		beta = ov.BetaAcids
 	}
 
 	country, err := firstCountry(origin[p.Name])
@@ -109,7 +130,7 @@ func (c *Catalog) newHop(p Page, origin Origin, known map[string]string, slugs m
 	}
 
 	h := Hop{
-		Slug: p.Slug, Name: p.Name, Country: country, AlphaLevel: p.AlphaLevel, AlphaAcids: alpha,
+		Slug: p.Slug, Name: p.Name, Country: country, AlphaLevel: alphaLevel, AlphaAcids: alpha,
 		BetaAcids: beta, AltNames: p.AltNames, Purposes: use, Description: p.Description,
 	}
 
@@ -152,10 +173,11 @@ func (c *Catalog) linked(slug, kind string, links []string, slugs map[string]boo
 	return out, nil
 }
 
-// Build makes the catalog of the pages, with the country of hops.csv and
-// the flavors of flavors.csv. A page that links to no saved page, or names
-// a flavor flavors.csv lacks, is an error.
-func Build(pages []Page, origin Origin, flavors []FlavorRow) (Catalog, error) {
+// Build makes the catalog of the pages, with the country of hops.csv,
+// the flavors of flavors.csv, and any grower acid overrides. A page that links
+// to no saved page, names a flavor flavors.csv lacks, or an override matching
+// no page is an error.
+func Build(pages []Page, origin Origin, flavors []FlavorRow, overrides map[string]Override) (Catalog, error) {
 	c := Catalog{Flavors: slices.Clone(flavors)}
 	slices.SortFunc(c.Flavors, func(a, b FlavorRow) int { return strings.Compare(a.Name, b.Name) })
 
@@ -173,8 +195,16 @@ func Build(pages []Page, origin Origin, flavors []FlavorRow) (Catalog, error) {
 		slugs[p.Slug] = true
 	}
 
+	used := make(map[string]bool, len(overrides))
+
 	for _, p := range pages {
-		h, err := c.newHop(p, origin, known, slugs)
+		ov, hasOv := overrides[p.Slug]
+		if hasOv {
+			used[p.Slug] = true
+			c.Overridden++
+		}
+
+		h, err := c.newHop(p, origin, known, slugs, ov)
 		if err != nil {
 			return Catalog{}, fmt.Errorf("%s: %w", p.Slug, err)
 		}
@@ -182,9 +212,35 @@ func Build(pages []Page, origin Origin, flavors []FlavorRow) (Catalog, error) {
 		c.Hops = append(c.Hops, h)
 	}
 
+	if err := checkUnmatchedOverrides(overrides, used); err != nil {
+		return Catalog{}, err
+	}
+
 	slices.SortFunc(c.Hops, func(a, b Hop) int { return strings.Compare(a.Slug, b.Slug) })
 
 	return c, nil
+}
+
+func checkUnmatchedOverrides(overrides map[string]Override, used map[string]bool) error {
+	var unmatched []string
+	for slug := range overrides {
+		if !used[slug] {
+			unmatched = append(unmatched, slug)
+		}
+	}
+
+	if len(unmatched) == 0 {
+		return nil
+	}
+
+	slices.Sort(unmatched)
+
+	errs := make([]error, len(unmatched))
+	for i, slug := range unmatched {
+		errs[i] = fmt.Errorf("override %s matches no hop", slug)
+	}
+
+	return errors.Join(errs...)
 }
 
 // flavorNames maps the flavors, lowercased, to their names, checking

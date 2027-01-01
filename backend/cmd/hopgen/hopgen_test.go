@@ -155,11 +155,192 @@ func TestBuild_Errors(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			if _, err := Build(pages, origin, flavors); err == nil {
+			if _, err := Build(pages, origin, flavors, nil); err == nil {
 				t.Error("Build() error = nil")
 			}
 		})
 	}
+}
+
+func TestReadOverrides(t *testing.T) {
+	t.Parallel()
+
+	input := strings.Join([]string{
+		"slug,alpha_level,alpha_acid_min,alpha_acid_max,beta_acid_min,beta_acid_max",
+		"citra,,10.0,16.0,3.0,4.5",
+		"outeniqua,High,12.0,13.5,4.1,5.1",
+		"talus,,,,7.0,11.0",
+		"symphony,Low,,,,",
+		"  cascade , Moderate , 4.0 , 9.0 , , ",
+	}, "\n") + "\n"
+
+	got, err := ReadOverrides(strings.NewReader(input))
+	if err != nil {
+		t.Fatalf("ReadOverrides() error = %v", err)
+	}
+
+	if len(got) != 5 {
+		t.Fatalf("ReadOverrides() = %d overrides, want 5", len(got))
+	}
+
+	want := map[string]Override{
+		"citra": {
+			AlphaAcids: Range{Valid: true, Min: 0.1, Max: 0.16},
+			BetaAcids:  Range{Valid: true, Min: 0.03, Max: 0.045},
+		},
+		"outeniqua": {
+			AlphaLevel: "High",
+			AlphaAcids: Range{Valid: true, Min: 0.12, Max: 0.135},
+			BetaAcids:  Range{Valid: true, Min: 0.041, Max: 0.051},
+		},
+		"talus": {
+			BetaAcids: Range{Valid: true, Min: 0.07, Max: 0.11},
+		},
+		"symphony": {
+			AlphaLevel: "Low",
+		},
+		"cascade": {
+			AlphaLevel: "Moderate",
+			AlphaAcids: Range{Valid: true, Min: 0.04, Max: 0.09},
+		},
+	}
+
+	for slug, w := range want {
+		if g, ok := got[slug]; !ok || g != w {
+			t.Errorf("ReadOverrides()[%q] = %+v (ok=%v), want %+v", slug, g, ok, w)
+		}
+	}
+}
+
+func TestReadOverrides_Errors(t *testing.T) {
+	t.Parallel()
+
+	const hdr = "slug,alpha_level,alpha_acid_min,alpha_acid_max,beta_acid_min,beta_acid_max\n"
+
+	tests := map[string]string{
+		"empty file":          "",
+		"wrong header":        "slug,alpha_min,alpha_max\ncitra,10,16\n",
+		"wrong column count":  hdr + "citra,,10.0,16.0\n",
+		"invalid slug":        hdr + "Citra,,10.0,16.0,,\n",
+		"empty slug":          hdr + ",,10.0,16.0,,\n",
+		"duplicate slug":      hdr + "citra,,10.0,16.0,,\ncitra,,,,3.0,4.5\n",
+		"empty override":      hdr + "citra,,,,,\n",
+		"unknown alpha level": hdr + "citra,Extreme,10.0,16.0,,\n",
+		"unpaired alpha min":  hdr + "citra,,10.0,,,\n",
+		"unpaired alpha max":  hdr + "citra,,,16.0,,\n",
+		"unpaired beta min":   hdr + "citra,,,,3.0,\n",
+		"unpaired beta max":   hdr + "citra,,,,,4.5\n",
+		"non-numeric alpha":   hdr + "citra,,abc,16.0,,\n",
+		"nan alpha":           hdr + "citra,,NaN,16.0,,\n",
+		"inf beta":            hdr + "citra,,,,3.0,+Inf\n",
+		"negative alpha":      hdr + "citra,,-1.0,16.0,,\n",
+		"over 100 alpha":      hdr + "citra,,10.0,101.0,,\n",
+		"reversed alpha":      hdr + "citra,,16.0,10.0,,\n",
+		"reversed beta":       hdr + "citra,,,,9.0,3.0\n",
+	}
+
+	for name, input := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			if _, err := ReadOverrides(strings.NewReader(input)); err == nil {
+				t.Errorf("ReadOverrides(%s) error = nil", name)
+			}
+		})
+	}
+}
+
+func TestBuild_Overrides(t *testing.T) {
+	t.Parallel()
+
+	overrides := map[string]Override{
+		// Replace alpha and beta while preserving existing alpha_level ("Moderate").
+		"talus": {
+			AlphaAcids: Range{Valid: true, Min: 0.05, Max: 0.1},
+			BetaAcids:  Range{Valid: true, Min: 0.07, Max: 0.11},
+		},
+		// Fill a previously missing-alpha hop with alpha_level, alpha, and beta.
+		"symphony": {
+			AlphaLevel: "High",
+			AlphaAcids: Range{Valid: true, Min: 0.12, Max: 0.135},
+			BetaAcids:  Range{Valid: true, Min: 0.041, Max: 0.051},
+		},
+		// Partial override: beta only, preserving source alpha_level ("Low").
+		"hallertauer-mittelfrueh": {
+			BetaAcids: Range{Valid: true, Min: 0.03, Max: 0.05},
+		},
+	}
+
+	c := buildWithOverrides(t, samplePages(t), overrides)
+
+	if c.Overridden != 3 {
+		t.Errorf("Build() Overridden = %d, want 3", c.Overridden)
+	}
+
+	talus := find(t, c, "talus")
+	if talus.AlphaLevel != "Moderate" ||
+		talus.AlphaAcids != (Range{Valid: true, Min: 0.05, Max: 0.1}) ||
+		talus.BetaAcids != (Range{Valid: true, Min: 0.07, Max: 0.11}) {
+		t.Errorf("Build() overridden talus = %+v", talus)
+	}
+
+	symphony := find(t, c, "symphony")
+	if symphony.AlphaLevel != "High" ||
+		symphony.AlphaAcids != (Range{Valid: true, Min: 0.12, Max: 0.135}) ||
+		symphony.BetaAcids != (Range{Valid: true, Min: 0.041, Max: 0.051}) {
+		t.Errorf("Build() overridden symphony = %+v", symphony)
+	}
+
+	mittelfrueh := find(t, c, "hallertauer-mittelfrueh")
+	if mittelfrueh.AlphaLevel != "Low" ||
+		mittelfrueh.AlphaAcids.Valid ||
+		mittelfrueh.BetaAcids != (Range{Valid: true, Min: 0.03, Max: 0.05}) {
+		t.Errorf("Build() overridden hallertauer-mittelfrueh = %+v", mittelfrueh)
+	}
+}
+
+func TestBuild_OverrideErrors(t *testing.T) {
+	t.Parallel()
+
+	origin, err := ParseCSV(strings.NewReader(sampleCSV))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	flavors, err := ParseFlavors(strings.NewReader(sampleFlavors))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Run("unmatched slugs", func(t *testing.T) {
+		t.Parallel()
+
+		overrides := map[string]Override{
+			"no-such-hop": {AlphaLevel: "Low"},
+			"another-hop": {AlphaLevel: "High"},
+		}
+
+		_, err := Build(samplePages(t), origin, flavors, overrides)
+		if err == nil {
+			t.Fatal("Build() error = nil, want unmatched override error")
+		}
+
+		if !strings.Contains(err.Error(), "another-hop") || !strings.Contains(err.Error(), "no-such-hop") {
+			t.Errorf("Build() error = %v, want both unmatched slugs", err)
+		}
+	})
+
+	t.Run("missing alpha level when filling alpha acids", func(t *testing.T) {
+		t.Parallel()
+
+		overrides := map[string]Override{
+			"symphony": {AlphaAcids: Range{Valid: true, Min: 0.1, Max: 0.12}},
+		}
+
+		if _, err := Build(samplePages(t), origin, flavors, overrides); err == nil {
+			t.Error("Build() error = nil, want missing alpha_level error")
+		}
+	})
 }
 
 func TestWriteSQL(t *testing.T) {
@@ -216,6 +397,12 @@ func samplePages(t *testing.T) []Page {
 func build(t *testing.T, pages []Page) Catalog {
 	t.Helper()
 
+	return buildWithOverrides(t, pages, nil)
+}
+
+func buildWithOverrides(t *testing.T, pages []Page, overrides map[string]Override) Catalog {
+	t.Helper()
+
 	origin, err := ParseCSV(strings.NewReader(sampleCSV))
 	if err != nil {
 		t.Fatal(err)
@@ -226,7 +413,7 @@ func build(t *testing.T, pages []Page) Catalog {
 		t.Fatal(err)
 	}
 
-	c, err := Build(pages, origin, flavors)
+	c, err := Build(pages, origin, flavors, overrides)
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
