@@ -1,15 +1,15 @@
 bjcp_id,name,slug,country,glassware,carbonation_min,carbonation_max
-01A,American Light Lager,american-light-lager,USA,shaker,2.5,2.8
-01B,American Lager,american-lager,USA,shaker,2.5,2.8
+01A,American Light Lager,american-light-lager,USA,pilsner,2.5,2.8
+01B,American Lager,american-lager,USA,pilsner,2.5,2.8
 01C,Cream Ale,cream-ale,USA,pint,2.5,2.8
 01D,American Wheat Beer,american-wheat-beer,USA,weizen,2.3,2.7
-02A,International Pale Lager,international-pale-lager,,shaker,2.4,2.8
+02A,International Pale Lager,international-pale-lager,,pilsner,2.4,2.8
 02B,International Amber Lager,international-amber-lager,,pilsner,2.4,2.7
 02C,International Dark Lager,international-dark-lager,,mug,2.4,2.7
 03A,Czech Pale Lager,czech-pale-lager,CZE,pilsner,2.3,2.7
 03B,Czech Premium Pale Lager,czech-premium-pale-lager,CZE,pilsner,2.3,2.7
-03C,Czech Amber Lager,czech-amber-lager,CZE,pilsner,2.2,2.6
-03D,Czech Dark Lager,czech-dark-lager,CZE,pilsner,2.2,2.6
+03C,Czech Amber Lager,czech-amber-lager,CZE,mug,2.2,2.6
+03D,Czech Dark Lager,czech-dark-lager,CZE,mug,2.2,2.6
 04A,Munich Helles,munich-helles,DEU,mug,2.3,2.7
 04B,Festbier,festbier,DEU,mug,2.4,2.7
 04C,Helles Bock,helles-bock,DEU,chalice,2.2,2.7
@@ -18,7 +18,7 @@ bjcp_id,name,slug,country,glassware,carbonation_min,carbonation_max
 05C,German Helles Exportbier,german-helles-exportbier,DEU,pilsner,2.4,2.7
 05D,German Pils,german-pils,DEU,pilsner,2.4,2.8
 06A,Märzen,maerzen,DEU,mug,2.3,2.7
-06B,Rauchbier,rauchbier,DEU,,2.2,2.6
+06B,Rauchbier,rauchbier,DEU,seidel,2.2,2.6
 06C,Dunkles Bock,dunkles-bock,DEU,chalice,2.2,2.7
 07A,Vienna Lager,vienna-lager,AUT,mug,2.4,2.6
 07B,Altbier,altbier,DEU,stange,2.2,2.8
@@ -75,8 +75,8 @@ bjcp_id,name,slug,country,glassware,carbonation_min,carbonation_max
 22C,American Barleywine,american-barleywine,USA,snifter,1.8,2.4
 22D,Wheatwine,wheatwine,USA,snifter,2.0,2.6
 23A,Berliner Weisse,berliner-weisse,DEU,chalice,3.0,3.8
-23B,Flanders Red Ale,flanders-red-ale,BEL,flute,2.0,2.5
-23C,Oud Bruin,oud-bruin,BEL,flute,2.0,2.5
+23B,Flanders Red Ale,flanders-red-ale,BEL,tulip,2.0,2.5
+23C,Oud Bruin,oud-bruin,BEL,tulip,2.0,2.5
 23D,Lambic,lambic,BEL,flute,1.5,2.2
 23E,Gueuze,gueuze,BEL,flute,3.0,4.5
 23F,Fruit Lambic,fruit-lambic,BEL,flute,2.6,3.8
@@ -90,7 +90,7 @@ bjcp_id,name,slug,country,glassware,carbonation_min,carbonation_max
 26A,Belgian Single,belgian-single,BEL,chalice,2.6,3.2
 26B,Belgian Dubbel,belgian-dubbel,BEL,chalice,2.5,3.2
 26C,Belgian Tripel,belgian-tripel,BEL,chalice,2.8,3.5
-26D,Belgian Dark Strong Ale,belgian-dark-strong-ale,BEL,tulip,2.5,3.2
+26D,Belgian Dark Strong Ale,belgian-dark-strong-ale,BEL,chalice,2.5,3.2
 27A,Kellerbier,kellerbier,DEU,mug,,
 27A,Kentucky Common,kentucky-common,USA,pint,2.3,2.7
 27A,Lichtenhainer,lichtenhainer,DEU,weizen,2.5,3.2

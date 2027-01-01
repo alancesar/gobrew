@@ -396,7 +396,8 @@ glasses.
 
 - **Applied:** `glassware` (12 glasses, 17 after the review below) and a nullable
   `style.glassware_id`, set for 61 of the 127 styles (83 after the 2026-12-13
-  review, 109 after the unmapped-styles audit); the remaining 18 stay `NULL`.
+  review, 109 after the unmapped-styles audit, 110 after the glassware-conflicts
+  resolution); the remaining 17 stay `NULL`.
   They are served in the default glass, the Shaker
   (caldereta, American pint), marked by `glassware.is_default`; the
   repository falls back to it when it reads a style. The glass is the `glassware` column of
@@ -438,12 +439,7 @@ glasses.
   - Gose -> Stange.
   Five glasses with no style were added (Stemmed, Oversized Wine, Seidel,
   Beer Boot, Taster): the sources do not recommend them for any BJCP style.
-  **Conflicts between sources**, left as they were: Czech lagers (Pilsner vs. Mug or
-  Tübinger), Altbier (Stange vs. Willi Becher), Rauchbier and 32A (Stange vs.
-  Seidel), 26D (Tulip vs. Chalice), Double IPA (IPA glass vs. Snifter or
-  Tulip), American Light and American Lager and International Pale Lager
-  (Shaker vs. Pilsner), Flanders Red and Oud Bruin (Flute vs. Tulip or
-  Chalice).
+  Seven source conflicts flagged during that review were later resolved below.
 - **Unmapped-styles audit:** all 44 styles previously at `NULL` were audited
   against BeerAdvocate, CraftBeer.com / Brewers Association, *Brew Your Own*,
   *Craft Beer & Brewing*, the BJCP 2021 guidelines, and regional serving
@@ -462,16 +458,63 @@ glasses.
   - **Weizen (2):** `27A` Lichtenhainer, `27A` Roggenbier.
   - **Oversized Wine (2):** `29D` Grape Ale, `X3` Italian Grape Ale (both have
     fixed vital statistics in BJCP 2021 and a wine-beer hybrid serving
-    tradition; 4 glasses in `style_schema.sql` remain unused: Stemmed, Seidel,
-    Beer Boot, Taster).
+    tradition).
   - **Flute (1):** `27A` Piwo Grodziskie (BJCP 2021 specifies tall conical
     glassware for its high carbonation and clarity).
-  **Remaining `NULL` (18 styles, served in default Shaker):** 16
-  base-beer-dependent specialty styles without fixed vital statistics (`28A`,
-  `28C`, `29B`, `29C`, `30A`, `30B`, `30C`, `30D`, `31A`, `31B`, `32B`, `33A`,
-  `33B`, `34A`, `34B`, `34C`) plus 2 smoked styles (`06B` Rauchbier and `32A`
-  Classic Style Smoked Beer) left untouched for the `Stange vs. Seidel`
-  conflict resolution (#126).
+- **Glassware conflicts & tie-breaks resolution:** all 7 source conflicts from
+  the 2026-12-13 review were resolved strictly within the 17 existing glasses in
+  `style_schema.sql` against BeerAdvocate, CraftBeer.com / Brewers Association,
+  Cicerone, *Brew Your Own*, *Craft Beer & Brewing*, and regional serving
+  traditions, updating 9 rows in `style_overrides.csv` and bringing coverage to
+  **110** of 127 styles (`17` `NULL`):
+  - **Czech lagers (`03A`–`03D`, Pilsner vs. Mug / Tübinger):** split by color
+    and serving style — `03A` Czech Pale Lager and `03B` Czech Premium Pale
+    Lager stay `pilsner` (BeerAdvocate/Cicerone for Bohemian Pilsner, showcasing
+    clarity and head), while malty `03C` Czech Amber Lager and `03D` Czech Dark
+    Lager move to `mug` (closest existing handled vessel to the Czech
+    *Tübinger*/*půllitr* mug; aligns with BeerAdvocate and catalog siblings
+    `02C`, `06A`, `07A`, `08A`).
+  - **Altbier (`07B`, Stange vs. Willi Becher):** stays `stange` (Willi Becher
+    is not in `style_schema.sql`; Düsseldorf tradition, BeerAdvocate, and
+    Cicerone all specify the cylindrical *Stange*/*Altglas*).
+  - **Rauchbier (`06B`) & Classic Style Smoked Beer (`32A`, Stange vs. Seidel):**
+    `06B` Rauchbier moves from `NULL` → `seidel` (Bamberg Franconian 0.5 L
+    handled glass tankard, matching Schlenkerla/Spezial and Cicerone; brings
+    `seidel` from `0 → 1`), while `32A` Classic Style Smoked Beer stays `NULL`
+    because BJCP 2021 defines it as variable by base beer with no fixed vital
+    statistics (consistent with `32B` and all other variable-base specialty
+    styles).
+  - **Belgian Dark Strong Ale (`26D`, Tulip vs. Chalice):** moves from `tulip`
+    → `chalice` (BeerAdvocate and Cicerone; authentic Trappist Quadrupel /
+    Abbey serving vessel, unifying all of Category 26 Monastic Ale `26A`–`26D`
+    on `chalice` while keeping `25C` Belgian Golden Strong Ale on `tulip`).
+  - **Double IPA (`22A`, IPA glass vs. Snifter / Tulip):** stays `ipa-glass`
+    (Spiegelau's purpose-built glass co-developed with Sierra Nevada and Dogfish
+    Head for hop-forward IPAs/Double IPAs; keeps `ipa-glass` at `1` style).
+  - **American Light Lager (`01A`), American Lager (`01B`) & International Pale
+    Lager (`02A`, Shaker vs. Pilsner):** all 3 move from `shaker` → `pilsner`
+    (BeerAdvocate, CraftBeer.com, Cicerone, and *Brew Your Own* favor tall
+    slender lager glassware over a Shaker pint; aligns with `02B`, `05A`, `05C`,
+    `05D`, `27A` Pre-Prohibition Lager, and `X5`). Explicit `shaker` mappings
+    drop `3 → 0`, leaving `shaker` (`is_default = true`) purely as the default
+    fallback glass.
+  - **Flanders Red Ale (`23B`) & Oud Bruin (`23C`, Flute vs. Tulip / Chalice):**
+    both move from `flute` → `tulip` (unanimous consensus across CraftBeer.com,
+    BeerAdvocate, and Cicerone for moderate-carbonation oak/vinous Belgian
+    sours; aligns with `28B`, `28D`, and `X4`, while `flute` retains 5
+    high-carbonation/lambic styles).
+  - **Existing tie-breaks reviewed and kept:** Porter (`13C`, `20A` → `pint`;
+    stronger `09C` Baltic Porter → `snifter`) and IPA (`12C`, `21A`, `21B` ×7,
+    `21C`, `X2` → `tulip`; `22A` → `ipa-glass`).
+  - **Final distribution (127 styles across 17 glasses):** **110** mapped styles
+    (`pint` 27, `tulip` 25, `pilsner` 12, `snifter` 10, `mug` 9, `chalice` 8,
+    `weizen` 6, `flute` 5, `stange` 3, `oversized-wine` 2, `ipa-glass` 1,
+    `seidel` 1, `tumbler` 1; `0` explicit `shaker`), **17** `NULL`
+    base-beer-dependent specialty styles without fixed vital statistics (`28A`,
+    `28C`, `29B`, `29C`, `30A`, `30B`, `30C`, `30D`, `31A`, `31B`, `32A`, `32B`,
+    `33A`, `33B`, `34A`, `34B`, `34C`) served in the default `shaker`, and **3**
+    unused non-default glasses in `style_schema.sql` (`beer-boot`, `stemmed`,
+    `taster`).
 
 ### Carbonation
 
