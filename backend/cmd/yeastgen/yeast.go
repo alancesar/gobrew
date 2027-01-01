@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -44,6 +45,8 @@ type (
 		Laboratories []string
 		Types        []string
 		Yeasts       []Yeast
+		// Overridden is the number of yeasts that received a manual override.
+		Overridden int
 		// Dropped lists the values left out as invalid, one per value.
 		Dropped []string
 	}
@@ -59,9 +62,10 @@ type (
 		// Form is dry or liquid, as yeast.Form.
 		Form        string
 		Temperature Range
-		// Attenuation is the apparent attenuation, a decimal fraction. The
-		// site gives a single value.
-		Attenuation  float64
+		// Attenuation is the apparent attenuation range as decimal fractions.
+		// Pages give a single value (stored as min = max); overrides may supply
+		// a distinct min/max range or clear it to NULL.
+		Attenuation  Range
 		Flocculation string
 		// Tolerance is the alcohol tolerance level; ToleranceABV the
 		// tolerance as a decimal fraction of alcohol by volume.
@@ -71,18 +75,16 @@ type (
 		Description  string
 	}
 
-	// Range is a fermentation temperature range in °C; zero when unknown.
+	// Range is an inclusive numeric range; NULL when not Valid.
 	Range struct {
 		Valid    bool
 		Min, Max float64
 	}
 )
 
-// newYeast reads the page. It returns the invalid values left out, and an
-// error for a value it does not know.
-func newYeast(p Page) (Yeast, []string, error) {
-	var dropped []string
-
+// newYeast reads the page and applies any override. It returns the invalid
+// values left out, and an error for a value it does not know.
+func newYeast(p Page, ov Override) (Yeast, []string, error) {
 	kind, ok := types[p.Type]
 	if !ok {
 		return Yeast{}, nil, fmt.Errorf("unknown type %q", p.Type)
@@ -103,20 +105,11 @@ func newYeast(p Page) (Yeast, []string, error) {
 		return Yeast{}, nil, fmt.Errorf("unknown tolerance %q", p.Tolerance)
 	}
 
-	temperature, err := parseTemperature(p.TemperatureMin, p.TemperatureMax)
-	if err != nil {
-		dropped = append(dropped, err.Error())
-	}
+	var dropped []string
 
-	attenuation, err := parsePercent(p.Attenuation, 10)
-	if err != nil {
-		dropped = append(dropped, "attenuation "+err.Error())
-	}
-
-	abv, err := parsePercent(p.TolerancePercent, 1)
-	if err != nil {
-		dropped = append(dropped, "tolerance "+err.Error())
-	}
+	temperature := resolveTemperature(p, ov, &dropped)
+	attenuation := resolveAttenuation(p, ov, &dropped)
+	tolerance, abv := resolveTolerance(tolerance, p.TolerancePercent, ov, &dropped)
 
 	return Yeast{
 		Slug:         p.Slug,
@@ -124,10 +117,10 @@ func newYeast(p Page) (Yeast, []string, error) {
 		Laboratory:   p.Laboratory,
 		Product:      p.Product,
 		Type:         kind,
-		Form:         form,
+		Form:         overrideString(form, ov.Form),
 		Temperature:  temperature,
 		Attenuation:  attenuation,
-		Flocculation: flocculation,
+		Flocculation: overrideString(flocculation, ov.Flocculation),
 		Tolerance:    tolerance,
 		ToleranceABV: abv,
 		AltNames:     p.AltNames,
@@ -135,12 +128,14 @@ func newYeast(p Page) (Yeast, []string, error) {
 	}, dropped, nil
 }
 
-// Build turns the pages into the catalog. Invalid values are left out and
-// listed in Dropped; an unknown value or a slug repeated is an error.
-func Build(pages []Page) (Catalog, error) {
+// Build turns the pages into the catalog, applying any manual overrides.
+// Invalid un-overridden values are left out and listed in Dropped; an unknown
+// value, a repeated slug, or an override matching no page is an error.
+func Build(pages []Page, overrides map[string]Override) (Catalog, error) {
 	var c Catalog
 
 	slugs := make(map[string]bool, len(pages))
+	used := make(map[string]bool, len(overrides))
 	labs := make(map[string]bool)
 	kinds := make(map[string]bool)
 
@@ -151,7 +146,13 @@ func Build(pages []Page) (Catalog, error) {
 
 		slugs[p.Slug] = true
 
-		y, dropped, err := newYeast(p)
+		ov, hasOv := overrides[p.Slug]
+		if hasOv {
+			used[p.Slug] = true
+			c.Overridden++
+		}
+
+		y, dropped, err := newYeast(p, ov)
 		if err != nil {
 			return Catalog{}, fmt.Errorf("%s: %w", p.Slug, err)
 		}
@@ -165,11 +166,37 @@ func Build(pages []Page) (Catalog, error) {
 		c.Yeasts = append(c.Yeasts, y)
 	}
 
+	if err := checkUnmatchedOverrides(overrides, used); err != nil {
+		return Catalog{}, err
+	}
+
 	c.Laboratories = sortedKeys(labs)
 	c.Types = sortedKeys(kinds)
 	slices.SortFunc(c.Yeasts, func(a, b Yeast) int { return strings.Compare(a.Slug, b.Slug) })
 
 	return c, nil
+}
+
+func checkUnmatchedOverrides(overrides map[string]Override, used map[string]bool) error {
+	var unmatched []string
+	for slug := range overrides {
+		if !used[slug] {
+			unmatched = append(unmatched, slug)
+		}
+	}
+
+	if len(unmatched) == 0 {
+		return nil
+	}
+
+	slices.Sort(unmatched)
+
+	errs := make([]error, len(unmatched))
+	for i, slug := range unmatched {
+		errs[i] = fmt.Errorf("override %s matches no yeast", slug)
+	}
+
+	return errors.Join(errs...)
 }
 
 // parseTemperature reads the range in °C. A missing end, or a reversed
@@ -212,7 +239,66 @@ func parsePercent(s string, minimum float64) (float64, error) {
 		return 0, fmt.Errorf("%s%% out of range", s)
 	}
 
-	return v / 100, nil
+	return fraction(v), nil
+}
+
+func resolveTemperature(p Page, ov Override, dropped *[]string) Range {
+	if ov.Temperature.Valid {
+		return ov.Temperature
+	}
+
+	r, err := parseTemperature(p.TemperatureMin, p.TemperatureMax)
+	if err != nil {
+		*dropped = append(*dropped, err.Error())
+	}
+
+	return r
+}
+
+func resolveAttenuation(p Page, ov Override, dropped *[]string) Range {
+	switch {
+	case ov.ClearAttenuation:
+		return Range{}
+	case ov.Attenuation.Valid:
+		return ov.Attenuation
+	default:
+		v, err := parsePercent(p.Attenuation, 10)
+		if err != nil {
+			*dropped = append(*dropped, "attenuation "+err.Error())
+
+			return Range{}
+		}
+
+		if v == 0 {
+			return Range{}
+		}
+
+		return Range{Valid: true, Min: v, Max: v}
+	}
+}
+
+func resolveTolerance(sourceLevel, sourcePct string, ov Override, dropped *[]string) (string, float64) {
+	switch {
+	case ov.Tolerance != "":
+		return ov.Tolerance, 0
+	case ov.ToleranceABV > 0:
+		return "", ov.ToleranceABV
+	default:
+		abv, err := parsePercent(sourcePct, 1)
+		if err != nil {
+			*dropped = append(*dropped, "tolerance "+err.Error())
+		}
+
+		return sourceLevel, abv
+	}
+}
+
+func overrideString(base, replacement string) string {
+	if replacement != "" {
+		return replacement
+	}
+
+	return base
 }
 
 func sortedKeys(set map[string]bool) []string {

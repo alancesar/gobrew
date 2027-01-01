@@ -1,6 +1,7 @@
 // Command yeastgen generates seed/yeast_insert.sql from beer-analytics: the
 // site's yeast pages, extracted into seed/yeast_pages.csv with the
-// alternative names of its yeast list.
+// alternative names of its yeast list, and laboratory-verified overrides in
+// seed/yeast_overrides.csv.
 //
 // To take a new snapshot of the pages, save them and the yeast list, and
 // extract them:
@@ -20,6 +21,7 @@ import (
 	"bytes"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 )
@@ -93,22 +95,21 @@ func extract(args []string) error {
 func generate(args []string) error {
 	fs := flag.NewFlagSet("yeastgen", flag.ExitOnError)
 	pagesPath := fs.String("pages", "seed/yeast_pages.csv", "the yeast pages, extracted")
+	overridesPath := fs.String("overrides", "seed/yeast_overrides.csv", "laboratory-verified overrides per yeast")
 	out := fs.String("out", "seed/yeast_insert.sql", "SQL file to write")
 	_ = fs.Parse(args)
 
-	f, err := os.Open(*pagesPath) // #nosec G304 -- path given by the user
+	pages, err := parseFile(*pagesPath, ParsePages)
 	if err != nil {
 		return err
 	}
 
-	pages, err := ParsePages(f)
-	_ = f.Close()
-
+	overrides, err := parseFile(*overridesPath, ReadOverrides)
 	if err != nil {
-		return fmt.Errorf("%s: %w", *pagesPath, err)
+		return err
 	}
 
-	c, err := Build(pages)
+	c, err := Build(pages, overrides)
 	if err != nil {
 		return err
 	}
@@ -121,6 +122,24 @@ func generate(args []string) error {
 	}
 
 	return os.WriteFile(*out, buf.Bytes(), 0o644) // #nosec G306 -- a seed file in the repository
+}
+
+func parseFile[T any](path string, parse func(io.Reader) (T, error)) (T, error) {
+	var zero T
+
+	f, err := os.Open(path) // #nosec G304 -- path given by the user
+	if err != nil {
+		return zero, err
+	}
+
+	defer func() { _ = f.Close() }()
+
+	values, err := parse(f)
+	if err != nil {
+		return zero, fmt.Errorf("%s: %w", path, err)
+	}
+
+	return values, nil
 }
 
 // readPages parses the .html files of the directory.
@@ -174,7 +193,7 @@ func report(c Catalog) {
 		}
 	}
 
-	fmt.Fprintf(os.Stderr, "yeastgen: %d yeasts, %d laboratories; %d with a product code, "+
+	fmt.Fprintf(os.Stderr, "yeastgen: %d yeasts (%d overridden), %d laboratories; %d with a product code, "+
 		"%d with an alcohol tolerance, %d with alternative names\n",
-		len(c.Yeasts), len(c.Laboratories), products, tolerance, aliased)
+		len(c.Yeasts), c.Overridden, len(c.Laboratories), products, tolerance, aliased)
 }

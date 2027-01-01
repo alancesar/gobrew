@@ -230,11 +230,7 @@ func TestCatalogRepository_GetYeast(t *testing.T) {
 	ctx := t.Context()
 	uc := usecase.NewCatalog(postgres.NewCatalogRepository(open(t)))
 
-	got, err := uc.GetYeast(ctx, "white-labs-california-ale-wlp001")
-	if err != nil {
-		t.Fatalf("GetYeast() error = %v", err)
-	}
-
+	got := mustGetYeast(t, uc, "white-labs-california-ale-wlp001")
 	if got.Description == "" {
 		t.Error("GetYeast() has no description")
 	}
@@ -255,33 +251,32 @@ func TestCatalogRepository_GetYeast(t *testing.T) {
 
 	// A tolerance in percent.
 	abv := 0.105
-	saflager, err := uc.GetYeast(ctx, "fermentis-saflager-swiss-lager-s-189")
-	if err != nil {
-		t.Fatalf("GetYeast() error = %v", err)
-	}
+	saflager := mustGetYeast(t, uc, "fermentis-saflager-swiss-lager-s-189")
 
 	if saflager.AlcoholTolerance != "" || saflager.AlcoholToleranceABV == nil || *saflager.AlcoholToleranceABV != abv {
 		t.Errorf("GetYeast() = %+v, want a tolerance of %v", saflager, abv)
 	}
 
 	// An alternative name.
-	voyager, err := uc.GetYeast(ctx, "imperial-yeast-voyager-a05")
-	if err != nil {
-		t.Fatalf("GetYeast() error = %v", err)
-	}
-
+	voyager := mustGetYeast(t, uc, "imperial-yeast-voyager-a05")
 	if !slices.Equal(voyager.AltNames, []string{"Four Square"}) {
 		t.Errorf("GetYeast() alternative names = %q, want [Four Square]", voyager.AltNames)
 	}
 
-	// A reversed temperature range in the source.
-	unknown, err := uc.GetYeast(ctx, "white-labs-premium-bitter-ale-wlp026")
-	if err != nil {
-		t.Fatalf("GetYeast() error = %v", err)
+	// A reversed temperature range in the source, fixed by yeast_overrides.csv.
+	wlp026 := mustGetYeast(t, uc, "white-labs-premium-bitter-ale-wlp026")
+	wantTemp := &yeast.TemperatureRange{Min: temperature.NewInCelsius(19), Max: temperature.NewInCelsius(21)}
+	wantAtt := &yeast.AttenuationRange{Min: 0.7, Max: 0.75}
+
+	if !reflect.DeepEqual(wlp026.Temperature, wantTemp) || !reflect.DeepEqual(wlp026.Attenuation, wantAtt) {
+		t.Errorf("GetYeast(wlp026) = %+v, want temperature %+v and attenuation %+v", wlp026, wantTemp, wantAtt)
 	}
 
-	if unknown.Temperature != nil || unknown.Attenuation == nil {
-		t.Errorf("GetYeast() = %+v, want no temperature range", unknown)
+	// A pure bacteria culture with genuinely NULL attenuation, flocculation, and tolerance.
+	bacteria := mustGetYeast(t, uc, "escarpment-labs-lactobacillus-brevis")
+	if bacteria.Temperature == nil || bacteria.Attenuation != nil ||
+		bacteria.Flocculation != "" || bacteria.AlcoholTolerance != "" || bacteria.AlcoholToleranceABV != nil {
+		t.Errorf("GetYeast(lactobacillus-brevis) = %+v, want temperature only", bacteria)
 	}
 
 	if _, err := uc.GetYeast(ctx, "no-such-yeast"); !errors.Is(err, usecase.ErrNotFound) {
@@ -392,4 +387,15 @@ func TestCatalogRepository_DefaultGlassware(t *testing.T) {
 	if cream.Glassware == nil || cream.Glassware.Slug != "shaker" || !cream.Glassware.Default {
 		t.Errorf("GetStyle(cream-ale) glassware = %v, want the default shaker", cream.Glassware)
 	}
+}
+
+func mustGetYeast(t *testing.T, uc *usecase.Catalog, slug string) catalog.Yeast {
+	t.Helper()
+
+	y, err := uc.GetYeast(t.Context(), slug)
+	if err != nil {
+		t.Fatalf("GetYeast(%s) error = %v", slug, err)
+	}
+
+	return y
 }

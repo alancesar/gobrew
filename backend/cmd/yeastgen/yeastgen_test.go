@@ -154,7 +154,7 @@ func TestPages_RoundTrip(t *testing.T) {
 func TestBuild(t *testing.T) {
 	t.Parallel()
 
-	c, err := Build(samplePages())
+	c, err := Build(samplePages(), nil)
 	if err != nil {
 		t.Fatalf("Build() error = %v", err)
 	}
@@ -175,14 +175,15 @@ func TestBuild(t *testing.T) {
 func TestBuild_Yeasts(t *testing.T) {
 	t.Parallel()
 
-	c, err := Build(samplePages())
+	c, err := Build(samplePages(), nil)
 	if err != nil || len(c.Yeasts) != 3 {
 		t.Fatalf("Build() = %+v, %v", c, err)
 	}
 
 	s04 := c.Yeasts[0]
 	if s04.Form != "dry" || s04.Flocculation != "medium high" || s04.ToleranceABV != 0.098 ||
-		s04.Tolerance != "" || s04.Attenuation != 0.75 || s04.Temperature != (Range{Valid: true, Min: 12, Max: 25}) {
+		s04.Tolerance != "" || s04.Attenuation != (Range{Valid: true, Min: 0.75, Max: 0.75}) ||
+		s04.Temperature != (Range{Valid: true, Min: 12, Max: 25}) {
 		t.Errorf("Build() S-04 = %+v", s04)
 	}
 
@@ -193,7 +194,7 @@ func TestBuild_Yeasts(t *testing.T) {
 
 	// The reversed range and the attenuation of 4% are left out.
 	brevis := c.Yeasts[2]
-	if brevis.Temperature.Valid || brevis.Attenuation != 0 || len(c.Dropped) != 2 {
+	if brevis.Temperature.Valid || brevis.Attenuation.Valid || len(c.Dropped) != 2 {
 		t.Errorf("Build() brevis = %+v, dropped %q", brevis, c.Dropped)
 	}
 }
@@ -212,7 +213,7 @@ func TestBuild_Errors(t *testing.T) {
 		pages := samplePages()
 		edit(&pages[0])
 
-		if _, err := Build(pages); err == nil {
+		if _, err := Build(pages, nil); err == nil {
 			t.Errorf("Build(unknown %s) error = nil", name)
 		}
 	}
@@ -220,15 +221,149 @@ func TestBuild_Errors(t *testing.T) {
 	pages := samplePages()
 	pages[1].Slug = pages[0].Slug
 
-	if _, err := Build(pages); err == nil {
+	if _, err := Build(pages, nil); err == nil {
 		t.Error("Build(repeated slug) error = nil")
+	}
+}
+
+func TestReadOverrides(t *testing.T) {
+	t.Parallel()
+
+	const hdr = "slug,form,temperature_min_c,temperature_max_c,attenuation_min,attenuation_max," +
+		"flocculation,alcohol_tolerance,alcohol_tolerance_abv\n"
+
+	validCSV := hdr +
+		"white-labs-wlp026,,19,21,70,75,,,\n" +
+		"lallemand-lalvin-icv-d47,dry,,,NULL,NULL,,,15\n" +
+		"escarpment-labs-spooky-saison,,25,30,,,low,high,\n" +
+		"mangrove-jacks-cider-m02,,,,,,,,17.5\n"
+
+	got, err := ReadOverrides(strings.NewReader(validCSV))
+	if err != nil {
+		t.Fatalf("ReadOverrides() error = %v", err)
+	}
+
+	wantWLP026 := Override{
+		Temperature: Range{Valid: true, Min: 19, Max: 21},
+		Attenuation: Range{Valid: true, Min: 0.7, Max: 0.75},
+	}
+	if got["white-labs-wlp026"] != wantWLP026 {
+		t.Errorf("ReadOverrides()[wlp026] = %+v, want %+v", got["white-labs-wlp026"], wantWLP026)
+	}
+
+	wantD47 := Override{Form: "dry", ClearAttenuation: true, ToleranceABV: 0.15}
+	if got["lallemand-lalvin-icv-d47"] != wantD47 {
+		t.Errorf("ReadOverrides()[d47] = %+v, want %+v", got["lallemand-lalvin-icv-d47"], wantD47)
+	}
+
+	wantSpooky := Override{
+		Temperature:  Range{Valid: true, Min: 25, Max: 30},
+		Flocculation: "low",
+		Tolerance:    "high",
+	}
+	if got["escarpment-labs-spooky-saison"] != wantSpooky {
+		t.Errorf("ReadOverrides()[spooky] = %+v, want %+v", got["escarpment-labs-spooky-saison"], wantSpooky)
+	}
+
+	if got["mangrove-jacks-cider-m02"].ToleranceABV != 0.175 {
+		t.Errorf("ReadOverrides()[m02].ToleranceABV = %v, want 0.175", got["mangrove-jacks-cider-m02"].ToleranceABV)
+	}
+
+	invalid := map[string]string{
+		"wrong header":           "slug,form\na,dry\n",
+		"bad slug":               hdr + "Bad_Slug,dry,,,,,,,\n",
+		"duplicate slug":         hdr + "a,dry,,,,,,,\na,liquid,,,,,,,\n",
+		"empty row":              hdr + "a,,,,,,,,\n",
+		"unknown form":           hdr + "a,slant,,,,,,,\n",
+		"unknown flocculation":   hdr + "a,,,,,,medium-high,,\n",
+		"unknown tolerance":      hdr + "a,,,,,,,extreme,\n",
+		"unpaired temp":          hdr + "a,,19,,,,,,\n",
+		"reversed temp":          hdr + "a,,25,18,,,,,\n",
+		"temp out of range":      hdr + "a,,-5,20,,,,,\n",
+		"unpaired attenuation":   hdr + "a,,,,70,,,,\n",
+		"half NULL attenuation":  hdr + "a,,,,NULL,75,,,\n",
+		"reversed attenuation":   hdr + "a,,,,80,70,,,\n",
+		"attenuation zero":       hdr + "a,,,,0,70,,,\n",
+		"attenuation 100":        hdr + "a,,,,70,100,,,\n",
+		"attenuation rounds 1.0": hdr + "a,,,,70,99.96,,,\n",
+		"abv zero":               hdr + "a,,,,,,,,0\n",
+		"abv 100":                hdr + "a,,,,,,,,100\n",
+		"abv rounds 1.0":         hdr + "a,,,,,,,,99.96\n",
+		"both tolerances":        hdr + "a,,,,,,,high,12\n",
+	}
+
+	for name, input := range invalid {
+		if _, err := ReadOverrides(strings.NewReader(input)); err == nil {
+			t.Errorf("ReadOverrides(%s) error = nil", name)
+		}
+	}
+}
+
+func TestBuild_Overrides(t *testing.T) {
+	t.Parallel()
+
+	overrides := map[string]Override{
+		"fermentis-safale-english-ale-s-04": {
+			Attenuation: Range{Valid: true, Min: 0.72, Max: 0.78},
+			Tolerance:   "medium",
+		},
+		"mangrove-jacks-uk-dark-ale-m03": {
+			Form:         "liquid",
+			Flocculation: "medium",
+			ToleranceABV: 0.09,
+		},
+		"white-labs-lactobacillus-brevis": {
+			Temperature:      Range{Valid: true, Min: 21, Max: 32},
+			ClearAttenuation: true,
+		},
+	}
+
+	c, err := Build(samplePages(), overrides)
+	if err != nil {
+		t.Fatalf("Build() error = %v", err)
+	}
+
+	if c.Overridden != 3 {
+		t.Errorf("Overridden = %d, want 3", c.Overridden)
+	}
+
+	if len(c.Dropped) != 0 {
+		t.Errorf("Dropped = %q, want empty when invalid source fields are overridden", c.Dropped)
+	}
+
+	// Tolerance level override clears source ToleranceABV; attenuation becomes a distinct range.
+	s04 := c.Yeasts[0]
+	if s04.Attenuation != (Range{Valid: true, Min: 0.72, Max: 0.78}) ||
+		s04.Tolerance != "medium" || s04.ToleranceABV != 0 {
+		t.Errorf("Build() S-04 = %+v", s04)
+	}
+
+	// ToleranceABV override clears source Tolerance level.
+	m03 := c.Yeasts[1]
+	if m03.Form != "liquid" || m03.Flocculation != "medium" ||
+		m03.Tolerance != "" || m03.ToleranceABV != 0.09 {
+		t.Errorf("Build() M03 = %+v", m03)
+	}
+
+	// Reversed temperature fixed and 4% attenuation explicitly cleared to NULL.
+	brevis := c.Yeasts[2]
+	if brevis.Temperature != (Range{Valid: true, Min: 21, Max: 32}) || brevis.Attenuation.Valid {
+		t.Errorf("Build() brevis = %+v", brevis)
+	}
+
+	if _, err := Build(samplePages(), map[string]Override{"no-such-yeast": {Form: "dry"}}); err == nil {
+		t.Error("Build(unmatched override) error = nil")
 	}
 }
 
 func TestWriteSQL(t *testing.T) {
 	t.Parallel()
 
-	c, err := Build(samplePages())
+	c, err := Build(samplePages(), map[string]Override{
+		"fermentis-safale-english-ale-s-04": {
+			Attenuation: Range{Valid: true, Min: 0.72, Max: 0.78},
+		},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -244,7 +379,7 @@ func TestWriteSQL(t *testing.T) {
 		"    (2, 'Mangrove Jack''s'),",
 		"    (2, 'Brett & Bacteria');",
 		"    ('fermentis-safale-english-ale-s-04', 'Safale English Ale', 1, 'S-04', 1, 'dry', 12, 25, " +
-			"0.75, 0.75, 'medium high', NULL, 0.098, '{}', 'Clean.'),",
+			"0.72, 0.78, 'medium high', NULL, 0.098, '{}', 'Clean.'),",
 		"    ('mangrove-jacks-uk-dark-ale-m03', 'UK Dark Ale', 2, 'M03', 1, 'dry', 18, 22, " +
 			nulls(3) + "'very high', NULL, ARRAY['Newcastle Dark Ale Yeast'], NULL),",
 		"    ('white-labs-lactobacillus-brevis', 'Lactobacillus brevis', 3, NULL, 2, 'liquid', " +
