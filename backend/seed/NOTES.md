@@ -395,8 +395,9 @@ sua" infographic. It recommends 12 glasses for generic style names
 glasses.
 
 - **Applied:** `glassware` (12 glasses, 17 after the review below) and a nullable
-  `style.glassware_id`, set for 61 of the 127 styles (83 after the review); the others are not mentioned in the guide
-  and stay `NULL`. They are served in the default glass, the Shaker
+  `style.glassware_id`, set for 61 of the 127 styles (83 after the 2026-12-13
+  review, 109 after the unmapped-styles audit); the remaining 18 stay `NULL`.
+  They are served in the default glass, the Shaker
   (caldereta, American pint), marked by `glassware.is_default`; the
   repository falls back to it when it reads a style. The glass is the `glassware` column of
   `style_overrides.csv`. One glass per style, chosen like this:
@@ -442,9 +443,35 @@ glasses.
   Seidel), 26D (Tulip vs. Chalice), Double IPA (IPA glass vs. Snifter or
   Tulip), American Light and American Lager and International Pale Lager
   (Shaker vs. Pilsner), Flanders Red and Oud Bruin (Flute vs. Tulip or
-  Chalice). The styles that depend on the base beer (categories 29-34, X3)
-  stay in the default glass, and so do 28D Straight Sour Beer, 29D Grape Ale,
-  30D Specialty Spice Beer and the local styles X1-X5.
+  Chalice).
+- **Unmapped-styles audit:** all 44 styles previously at `NULL` were audited
+  against BeerAdvocate, CraftBeer.com / Brewers Association, *Brew Your Own*,
+  *Craft Beer & Brewing*, the BJCP 2021 guidelines, and regional serving
+  traditions (Unionbirrai, Brazilian craft beer authorities). **26** standalone
+  / fixed-profile styles received a glass from the 17 existing `glassware` rows,
+  raising coverage from **83 → 109** of 127 styles (`44 → 18` `NULL`):
+  - **Pint (10):** `01C` Cream Ale, `12B` Australian Sparkling Ale, `15A` Irish
+    Red Ale, `18A` Blonde Ale, `19B` California Common, `19C` American Brown
+    Ale, `27A` Kentucky Common, `27A` London Brown Ale, `27A` Pre-Prohibition
+    Porter, `X1` Dorada Pampeana.
+  - **Pilsner (4):** `02B` International Amber Lager, `05A` German Leichtbier,
+    `27A` Pre-Prohibition Lager, `X5` New Zealand Pilsner.
+  - **Tulip (4):** `24C` Bière de Garde, `28D` Straight Sour Beer, `X2` IPA
+    Argenta, `X4` Catharina Sour.
+  - **Snifter (3):** `09B` Eisbock, `22B` American Strong Ale, `27A` Sahti.
+  - **Weizen (2):** `27A` Lichtenhainer, `27A` Roggenbier.
+  - **Oversized Wine (2):** `29D` Grape Ale, `X3` Italian Grape Ale (both have
+    fixed vital statistics in BJCP 2021 and a wine-beer hybrid serving
+    tradition; 4 glasses in `style_schema.sql` remain unused: Stemmed, Seidel,
+    Beer Boot, Taster).
+  - **Flute (1):** `27A` Piwo Grodziskie (BJCP 2021 specifies tall conical
+    glassware for its high carbonation and clarity).
+  **Remaining `NULL` (18 styles, served in default Shaker):** 16
+  base-beer-dependent specialty styles without fixed vital statistics (`28A`,
+  `28C`, `29B`, `29C`, `30A`, `30B`, `30C`, `30D`, `31A`, `31B`, `32B`, `33A`,
+  `33B`, `34A`, `34B`, `34C`) plus 2 smoked styles (`06B` Rauchbier and `32A`
+  Classic Style Smoked Beer) left untouched for the `Stange vs. Seidel`
+  conflict resolution (#126).
 
 ### Carbonation
 

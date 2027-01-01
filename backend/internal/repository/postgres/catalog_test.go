@@ -378,14 +378,22 @@ func TestCatalogRepository_DefaultGlassware(t *testing.T) {
 		}
 	}
 
-	// 01C Cream Ale recommends no glass: it is served in the default one.
-	cream, err := uc.GetStyle(ctx, "cream-ale")
+	// 34C Experimental Beer recommends no glass (base-beer-dependent) and falls
+	// back to the default shaker; 01C Cream Ale recommends a pint explicitly.
+	assertStyleGlassware(t, uc, "experimental-beer", "shaker", true)
+	assertStyleGlassware(t, uc, "cream-ale", "pint", false)
+}
+
+func assertStyleGlassware(t *testing.T, uc *usecase.Catalog, slug, wantGlass string, wantDefault bool) {
+	t.Helper()
+
+	s, err := uc.GetStyle(t.Context(), slug)
 	if err != nil {
-		t.Fatalf("GetStyle(cream-ale) error = %v", err)
+		t.Fatalf("GetStyle(%s) error = %v", slug, err)
 	}
 
-	if cream.Glassware == nil || cream.Glassware.Slug != "shaker" || !cream.Glassware.Default {
-		t.Errorf("GetStyle(cream-ale) glassware = %v, want the default shaker", cream.Glassware)
+	if s.Glassware == nil || s.Glassware.Slug != wantGlass || s.Glassware.Default != wantDefault {
+		t.Errorf("GetStyle(%s) glassware = %v, want %s (default=%v)", slug, s.Glassware, wantGlass, wantDefault)
 	}
 }
 
