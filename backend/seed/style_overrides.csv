@@ -1,10 +1,10 @@
 bjcp_id,name,slug,country,glassware,carbonation_min,carbonation_max
 01A,American Light Lager,american-light-lager,USA,shaker,2.5,2.8
 01B,American Lager,american-lager,USA,shaker,2.5,2.8
-01C,Cream Ale,cream-ale,USA,,2.5,2.8
+01C,Cream Ale,cream-ale,USA,pint,2.5,2.8
 01D,American Wheat Beer,american-wheat-beer,USA,weizen,2.3,2.7
 02A,International Pale Lager,international-pale-lager,,shaker,2.4,2.8
-02B,International Amber Lager,international-amber-lager,,,2.4,2.7
+02B,International Amber Lager,international-amber-lager,,pilsner,2.4,2.7
 02C,International Dark Lager,international-dark-lager,,mug,2.4,2.7
 03A,Czech Pale Lager,czech-pale-lager,CZE,pilsner,2.3,2.7
 03B,Czech Premium Pale Lager,czech-premium-pale-lager,CZE,pilsner,2.3,2.7
@@ -13,7 +13,7 @@ bjcp_id,name,slug,country,glassware,carbonation_min,carbonation_max
 04A,Munich Helles,munich-helles,DEU,mug,2.3,2.7
 04B,Festbier,festbier,DEU,mug,2.4,2.7
 04C,Helles Bock,helles-bock,DEU,chalice,2.2,2.7
-05A,German Leichtbier,german-leichtbier,DEU,,2.5,2.8
+05A,German Leichtbier,german-leichtbier,DEU,pilsner,2.5,2.8
 05B,Kölsch,koelsch,DEU,stange,2.4,2.8
 05C,German Helles Exportbier,german-helles-exportbier,DEU,pilsner,2.4,2.7
 05D,German Pils,german-pils,DEU,pilsner,2.4,2.8
@@ -25,7 +25,7 @@ bjcp_id,name,slug,country,glassware,carbonation_min,carbonation_max
 08A,Munich Dunkel,munich-dunkel,DEU,mug,2.2,2.7
 08B,Schwarzbier,schwarzbier,DEU,pilsner,2.2,2.7
 09A,Doppelbock,doppelbock,DEU,chalice,2.2,2.6
-09B,Eisbock,eisbock,DEU,,2.0,2.5
+09B,Eisbock,eisbock,DEU,snifter,2.0,2.5
 09C,Baltic Porter,baltic-porter,,snifter,2.2,2.6
 10A,Weissbier,weissbier,DEU,weizen,3.3,4.5
 10B,Dunkles Weissbier,dunkles-weissbier,DEU,weizen,3.3,4.5
@@ -34,7 +34,7 @@ bjcp_id,name,slug,country,glassware,carbonation_min,carbonation_max
 11B,Best Bitter,best-bitter,GBR,pint,1.5,2.0
 11C,Strong Bitter,strong-bitter,GBR,pint,1.5,2.1
 12A,British Golden Ale,british-golden-ale,GBR,pint,2.0,2.5
-12B,Australian Sparkling Ale,australian-sparkling-ale,AUS,,2.5,3.2
+12B,Australian Sparkling Ale,australian-sparkling-ale,AUS,pint,2.5,3.2
 12C,English IPA,english-ipa,GBR,tulip,1.8,2.3
 13A,Dark Mild,dark-mild,GBR,pint,1.5,2.0
 13B,British Brown Ale,british-brown-ale,GBR,pint,1.5,2.2
@@ -42,7 +42,7 @@ bjcp_id,name,slug,country,glassware,carbonation_min,carbonation_max
 14A,Scottish Light,scottish-light,GBR,tulip,1.5,2.1
 14B,Scottish Heavy,scottish-heavy,GBR,tulip,1.5,2.1
 14C,Scottish Export,scottish-export,GBR,tulip,1.5,2.1
-15A,Irish Red Ale,irish-red-ale,IRL,,2.0,2.5
+15A,Irish Red Ale,irish-red-ale,IRL,pint,2.0,2.5
 15B,Irish Stout,irish-stout,IRL,pint,1.6,2.0
 15C,Irish Extra Stout,irish-extra-stout,IRL,pint,1.8,2.3
 16A,Sweet Stout,sweet-stout,GBR,pint,2.0,2.4
@@ -53,11 +53,11 @@ bjcp_id,name,slug,country,glassware,carbonation_min,carbonation_max
 17B,Old Ale,old-ale,GBR,snifter,1.5,2.2
 17C,Wee Heavy,wee-heavy,GBR,tulip,1.5,2.2
 17D,English Barley Wine,english-barleywine,GBR,snifter,1.5,2.2
-18A,Blonde Ale,blonde-ale,USA,,2.3,2.7
+18A,Blonde Ale,blonde-ale,USA,pint,2.3,2.7
 18B,American Pale Ale,american-pale-ale,USA,pint,2.2,2.7
 19A,American Amber Ale,american-amber-ale,USA,pint,2.2,2.7
-19B,California Common,california-common,USA,,2.4,2.8
-19C,American Brown Ale,american-brown-ale,USA,,2.0,2.5
+19B,California Common,california-common,USA,pint,2.4,2.8
+19C,American Brown Ale,american-brown-ale,USA,pint,2.0,2.5
 20A,American Porter,american-porter,USA,pint,1.8,2.5
 20B,American Stout,american-stout,USA,pint,2.0,2.6
 20C,Imperial Stout,imperial-stout,GBR,snifter,1.8,2.3
@@ -71,7 +71,7 @@ bjcp_id,name,slug,country,glassware,carbonation_min,carbonation_max
 21B,Specialty IPA - White IPA,specialty-ipa-white-ipa,USA,tulip,2.4,2.9
 21C,Hazy IPA,hazy-ipa,USA,tulip,2.2,2.6
 22A,Double IPA,double-ipa,USA,ipa-glass,2.2,2.7
-22B,American Strong Ale,american-strong-ale,USA,,2.2,2.6
+22B,American Strong Ale,american-strong-ale,USA,snifter,2.2,2.6
 22C,American Barleywine,american-barleywine,USA,snifter,1.8,2.4
 22D,Wheatwine,wheatwine,USA,snifter,2.0,2.6
 23A,Berliner Weisse,berliner-weisse,DEU,chalice,3.0,3.8
@@ -83,7 +83,7 @@ bjcp_id,name,slug,country,glassware,carbonation_min,carbonation_max
 23G,Gose,gose,DEU,stange,2.6,3.3
 24A,Witbier,witbier,BEL,tumbler,2.4,3.2
 24B,Belgian Pale Ale,belgian-pale-ale,BEL,tulip,2.2,2.7
-24C,Bière de Garde,biere-de-garde,FRA,,2.3,2.8
+24C,Bière de Garde,biere-de-garde,FRA,tulip,2.3,2.8
 25A,Belgian Blond Ale,belgian-blond-ale,BEL,tulip,2.5,3.2
 25B,Saison,saison,BEL,tulip,2.8,3.5
 25C,Belgian Golden Strong Ale,belgian-golden-strong-ale,BEL,tulip,2.8,3.5
@@ -92,22 +92,22 @@ bjcp_id,name,slug,country,glassware,carbonation_min,carbonation_max
 26C,Belgian Tripel,belgian-tripel,BEL,chalice,2.8,3.5
 26D,Belgian Dark Strong Ale,belgian-dark-strong-ale,BEL,tulip,2.5,3.2
 27A,Kellerbier,kellerbier,DEU,mug,,
-27A,Kentucky Common,kentucky-common,USA,,2.3,2.7
-27A,Lichtenhainer,lichtenhainer,DEU,,2.5,3.2
-27A,London Brown Ale,london-brown-ale,GBR,,1.5,2.2
-27A,Piwo Grodziskie,piwo-grodziskie,POL,,3.0,3.8
-27A,Pre-Prohibition Lager,pre-prohibition-lager,USA,,2.5,2.8
-27A,Pre-Prohibition Porter,pre-prohibition-porter,USA,,2.0,2.5
-27A,Roggenbier,roggenbier,DEU,,2.8,3.5
-27A,Sahti,sahti,FIN,,1.5,2.0
+27A,Kentucky Common,kentucky-common,USA,pint,2.3,2.7
+27A,Lichtenhainer,lichtenhainer,DEU,weizen,2.5,3.2
+27A,London Brown Ale,london-brown-ale,GBR,pint,1.5,2.2
+27A,Piwo Grodziskie,piwo-grodziskie,POL,flute,3.0,3.8
+27A,Pre-Prohibition Lager,pre-prohibition-lager,USA,pilsner,2.5,2.8
+27A,Pre-Prohibition Porter,pre-prohibition-porter,USA,pint,2.0,2.5
+27A,Roggenbier,roggenbier,DEU,weizen,2.8,3.5
+27A,Sahti,sahti,FIN,snifter,1.5,2.0
 28A,Brett Beer,brett-beer,,,,
 28B,Mixed-Fermentation Sour Beer,mixed-fermentation-sour-beer,,tulip,,
 28C,Wild Specialty Beer,wild-specialty-beer,,,,
-28D,Straight Sour Beer,straight-sour-beer,,,2.5,3.2
+28D,Straight Sour Beer,straight-sour-beer,,tulip,2.5,3.2
 29A,Fruit Beer,fruit-beer,,flute,,
 29B,Fruit and Spice Beer,fruit-and-spice-beer,,,,
 29C,Specialty Fruit Beer,specialty-fruit-beer,,,,
-29D,Grape Ale,grape-ale,,,2.4,3.2
+29D,Grape Ale,grape-ale,,oversized-wine,2.4,3.2
 30A,"Spice, Herb, or Vegetable Beer",spice-herb-or-vegetable-beer,,,,
 30B,Autumn Seasonal Beer,autumn-seasonal-beer,,,,
 30C,Winter Seasonal Beer,winter-seasonal-beer,,,,
@@ -121,8 +121,8 @@ bjcp_id,name,slug,country,glassware,carbonation_min,carbonation_max
 34A,Commercial Specialty Beer,commercial-specialty-beer,,,,
 34B,Mixed-Style Beer,mixed-style-beer,,,,
 34C,Experimental Beer,experimental-beer,,,,
-X1,Dorada Pampeana,dorada-pampeana,ARG,,2.3,2.7
-X2,IPA Argenta,ipa-argenta,ARG,,2.2,2.7
-X3,Italian Grape Ale,italian-grape-ale,ITA,,2.4,3.2
-X4,Catharina Sour,catharina-sour,BRA,,2.6,3.3
-X5,New Zealand Pilsner,new-zealand-pilsner,NZL,,2.5,2.8
+X1,Dorada Pampeana,dorada-pampeana,ARG,pint,2.3,2.7
+X2,IPA Argenta,ipa-argenta,ARG,tulip,2.2,2.7
+X3,Italian Grape Ale,italian-grape-ale,ITA,oversized-wine,2.4,3.2
+X4,Catharina Sour,catharina-sour,BRA,tulip,2.6,3.3
+X5,New Zealand Pilsner,new-zealand-pilsner,NZL,pilsner,2.5,2.8
