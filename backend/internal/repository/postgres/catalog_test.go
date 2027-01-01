@@ -54,14 +54,15 @@ func TestCatalogRepository_GetStyle_Carbonation(t *testing.T) {
 	ctx := t.Context()
 	uc := usecase.NewCatalog(postgres.NewCatalogRepository(open(t)))
 
-	apa, err := uc.GetStyle(ctx, "american-pale-ale")
-	if err != nil {
-		t.Fatalf("GetStyle(american-pale-ale) error = %v", err)
-	}
-
-	if apa.Carbonation == nil || apa.Carbonation.Min != 2.2 || apa.Carbonation.Max != 2.7 {
-		t.Errorf("GetStyle(american-pale-ale) carbonation = %+v, want 2.2–2.7", apa.Carbonation)
-	}
+	assertStyleCarbonation(t, uc, "american-pale-ale", 2.2, 2.7)
+	assertStyleCarbonation(t, uc, "ordinary-bitter", 1.2, 2.0)
+	assertStyleCarbonation(t, uc, "british-golden-ale", 1.3, 2.5)
+	assertStyleCarbonation(t, uc, "british-brown-ale", 2.0, 2.5)
+	assertStyleCarbonation(t, uc, "sweet-stout", 1.6, 2.3)
+	assertStyleCarbonation(t, uc, "oatmeal-stout", 2.0, 2.5)
+	assertStyleCarbonation(t, uc, "wee-heavy", 1.8, 2.4)
+	assertStyleCarbonation(t, uc, "catharina-sour", 2.5, 3.5)
+	assertStyleCarbonation(t, uc, "new-zealand-pilsner", 2.4, 2.7)
 
 	brett, err := uc.GetStyle(ctx, "brett-beer")
 	if err != nil {
@@ -388,6 +389,19 @@ func TestCatalogRepository_DefaultGlassware(t *testing.T) {
 	assertStyleGlassware(t, uc, "belgian-dark-strong-ale", "chalice", false)
 	assertStyleGlassware(t, uc, "flanders-red-ale", "tulip", false)
 	assertStyleGlassware(t, uc, "american-lager", "pilsner", false)
+}
+
+func assertStyleCarbonation(t *testing.T, uc *usecase.Catalog, slug string, wantMin, wantMax float64) {
+	t.Helper()
+
+	s, err := uc.GetStyle(t.Context(), slug)
+	if err != nil {
+		t.Fatalf("GetStyle(%s) error = %v", slug, err)
+	}
+
+	if s.Carbonation == nil || s.Carbonation.Min != wantMin || s.Carbonation.Max != wantMax {
+		t.Errorf("GetStyle(%s) carbonation = %+v, want %.1f–%.1f", slug, s.Carbonation, wantMin, wantMax)
+	}
 }
 
 func assertStyleGlassware(t *testing.T, uc *usecase.Catalog, slug, wantGlass string, wantDefault bool) {

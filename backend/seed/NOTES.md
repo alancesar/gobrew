@@ -523,14 +523,56 @@ The BJCP 2021 guidelines describe carbonation qualitatively in each style's
 
 - **Applied:** `style.carbonation_min` and `style.carbonation_max` (volumes of
   CO₂) come from `seed/style_overrides.csv` for all 107 styles with fixed vital
-  statistics, following standard brewing style tables (BeerSmith, Brewer's
-  Friend, Palmer) cross-checked against each style's BJCP *Mouthfeel*
-  description (e.g. `18B American Pale Ale` 2.2–2.7, `15B Irish Stout` 1.6–2.0,
-  `10A Weissbier` 3.3–4.5). The 20 styles whose vital statistics vary with the
-  base beer (`27A Kellerbier` and the 19 specialty styles without numeric ranges
-  in categories 28–34) stay `NULL`.
-- **Note:** British cask styles use the standard bottled/kegged targets (such
-  as 1.5–2.0 for Bitters).
+  statistics, following standard brewing style tables (John Palmer *How to
+  Brew*, BeerSmith, Brewer's Friend, Brewfather, *Brew Your Own*, *Craft Beer &
+  Brewing*, and CAMRA / Brewlab UK cask benchmarks) cross-checked against each
+  style's BJCP *Mouthfeel* description (e.g. `18B American Pale Ale` 2.2–2.7,
+  `15B Irish Stout` 1.6–2.0, `10A Weissbier` 3.3–4.5). The 20 styles whose
+  vital statistics vary with the base beer (`27A Kellerbier` and the 19
+  specialty styles without numeric ranges in categories 28–34) stay `NULL`.
+- **British cask vs. bottled/kegged & local styles audit (29 styles audited:
+  `11A`–`17D`, `27A London Brown Ale`, and `X1`–`X5`; 17 updated, 12 kept):**
+  - **Policy (cask-to-packaged envelope):** Because `style` holds a single CO₂
+    range evaluated by `batch.CarbonationReport` for both forced kegging and
+    priming, classic cask-dispensed British session styles use a cask-inclusive
+    lower bound (`1.2`–`1.3` vol CO₂, matching CAMRA / Brewlab UK cask
+    dispense) paired with realistic bottled/kegged ceilings (`2.0`–`2.5` vol
+    CO₂) so neither cask/cellar-keg nor bottled/kegged brewers get false
+    out-of-style verdicts. Bottled-only and cellared strong styles stay at
+    bottled/kegged floors (`1.5+` vol CO₂), and `15B Irish Stout` stays at
+    `1.6–2.0` because `gobrew` models pure CO₂ rather than nitrogen/beer-gas
+    blends.
+  - **Cask-to-packaged bounds updated (7):** `11A` Ordinary Bitter (`1.5–2.0` →
+    `1.2–2.0`), `11B` Best Bitter (`1.5–2.0` → `1.2–2.0`), `11C` Strong Bitter
+    (`1.5–2.1` → `1.2–2.2`), `12A` British Golden Ale (`2.0–2.5` → `1.3–2.5`,
+    covering BJCP's "Low to moderate carbonation on draught" through higher
+    bottled versions), `13A` Dark Mild (`1.5–2.0` → `1.2–2.0`), `14A` Scottish
+    Light (`1.5–2.1` → `1.2–2.1`), and `14B` Scottish Heavy (`1.5–2.1` →
+    `1.2–2.1`).
+  - **BJCP *Mouthfeel* alignment fixes (8):** `12C` English IPA (`1.8–2.3` →
+    `1.8–2.5`, "Medium to medium-high"), `13B` British Brown Ale (`1.5–2.2` →
+    `2.0–2.5`, exclusively bottled and "Medium to medium-high"), `13C` English
+    Porter (`1.7–2.3` → `1.7–2.4`, "Moderately-low to moderately-high"), `14C`
+    Scottish Export (`1.5–2.1` → `1.5–2.2`, "Medium-low to medium", matching
+    `27A` London Brown Ale), `15C` Irish Extra Stout (`1.8–2.3` → `2.0–2.5`,
+    bottled and "Moderate", matching `15A`), `16A` Sweet Stout (`2.0–2.4` →
+    `1.6–2.3`, "Low to moderate"), `16B` Oatmeal Stout (`2.0–2.4` → `2.0–2.5`,
+    "Medium to medium-high"), and `17C` Wee Heavy (`1.5–2.2` → `1.8–2.4`,
+    "Moderate", distinguished from "Low to moderate" `17A`/`17B`/`17D`).
+  - **Local styles `X1`–`X5` (2 updated, 3 kept):** `X4` Catharina Sour
+    (`2.6–3.3` → `2.5–3.5`, covering both *Craft Beer & Brewing*'s `2.5` and
+    *BYO*'s `3.5` targets for elevated effervescent carbonation) and `X5` New
+    Zealand Pilsner (`2.5–2.8` → `2.4–2.7`, fixing the floor inversion above
+    crisper `05D` German Pils `2.4–2.8`). Kept `X1` Dorada Pampeana (`2.3–2.7`,
+    matching sibling `18A` Blonde Ale), `X2` IPA Argenta (`2.2–2.7`, matching
+    `21A` American IPA), and `X3` Italian Grape Ale (`2.4–3.2`, synchronized
+    with `29D` Grape Ale).
+  - **British/Commonwealth/Irish styles kept (9):** `12B` Australian Sparkling
+    Ale (`2.5–3.2`), `15A` Irish Red Ale (`2.0–2.5`), `15B` Irish Stout
+    (`1.6–2.0`), `16C` Tropical Stout (`2.2–2.6`), `16D` Foreign Extra Stout
+    (`2.2–2.6`), `17A` British Strong Ale (`1.5–2.2`), `17B` Old Ale
+    (`1.5–2.2`), `17D` English Barley Wine (`1.5–2.2`), and `27A` London Brown
+    Ale (`1.5–2.2`).
 
 ### Origins that are not countries
 
